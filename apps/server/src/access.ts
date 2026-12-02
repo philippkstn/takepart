@@ -1,3 +1,4 @@
+import { can, type Permission } from '@slides/shared';
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { accountOf, requireHost } from './auth.ts';
 import { one, type Db } from './db.ts';
@@ -7,10 +8,12 @@ import { one, type Db } from './db.ts';
  *
  * Jede Präsentation gehört einem Konto (`user_id`). Der Eigentümer kann sie mit
  * anderen Konten teilen (`presentation_shares`):
- *   view  – ansehen, für sich duplizieren
- *   edit  – zusätzlich Folien bearbeiten
- *   host  – zusätzlich Durchführungen starten, steuern und das Archiv sehen
- *   owner – zusätzlich löschen, teilen, Branding wählen
+ *   view  – nur ansehen
+ *   edit  – Folien bearbeiten, für sich duplizieren (nicht durchführen)
+ *   host  – Durchführungen starten, steuern, das Archiv sehen, für sich
+ *           duplizieren (nicht bearbeiten)
+ *   owner – alles, dazu löschen, teilen, Branding wählen
+ * Keine Rangfolge – was jede Rolle darf, steht in `can` (shared `editing.ts`).
  *
  * Ohne jeden Zugriff antworten Routen wie bei nicht vorhandenen Objekten (404),
  * damit sich nichts erraten lässt; mit zu kleiner Rolle 403.
@@ -21,9 +24,6 @@ export const ROLES = ['view', 'edit', 'host', 'owner'] as const;
 export type Role = (typeof ROLES)[number];
 export type ShareRole = Exclude<Role, 'owner'>;
 export const SHARE_ROLES = ['view', 'edit', 'host'] as const satisfies readonly ShareRole[];
-
-const RANK: Record<Role, number> = { view: 1, edit: 2, host: 3, owner: 4 };
-export const atLeast = (role: Role | null | undefined, min: Role) => !!role && RANK[role] >= RANK[min];
 
 /** Wie die Präsentation zu einem Objekt gefunden wird */
 const PRESENTATION_OF = {
@@ -62,20 +62,25 @@ export async function accessTo(db: Db, kind: AccessKind, key: string | number, u
   return role ? { presentationId: row.id, ownerId: row.user_id, role } : null;
 }
 
-export async function hasAccess(db: Db, kind: AccessKind, key: string | number, userId: number, min: Role): Promise<boolean> {
-  return atLeast((await accessTo(db, kind, key, userId))?.role, min);
+export async function hasAccess(db: Db, kind: AccessKind, key: string | number, userId: number, permission: Permission): Promise<boolean> {
+  return can((await accessTo(db, kind, key, userId))?.role, permission);
 }
 
 /**
- * preHandler: angemeldet und mindestens Rolle `min` für das Objekt aus dem
+ * preHandler: angemeldet und Recht `permission` am Objekt aus dem
  * Pfad-Parameter `param`. Legt das Ergebnis in `request.access` ab.
  */
-export function requireAccess(db: Db, kind: AccessKind, min: Role, param = 'id'): { preHandler: preHandlerAsyncHookHandler[] } {
+export function requireAccess(
+  db: Db,
+  kind: AccessKind,
+  permission: Permission,
+  param = 'id',
+): { preHandler: preHandlerAsyncHookHandler[] } {
   const check = async (request: FastifyRequest, reply: FastifyReply) => {
     const key = (request.params as Record<string, string | undefined>)[param];
     const access = key ? await accessTo(db, kind, key, accountOf(request).id) : null;
     if (!access) return reply.code(404).send({ error: PRESENTATION_OF[kind][1] });
-    if (!atLeast(access.role, min)) return reply.code(403).send({ error: 'Dafür fehlen dir die Rechte an dieser Präsentation' });
+    if (!can(access.role, permission)) return reply.code(403).send({ error: 'Dafür fehlen dir die Rechte an dieser Präsentation' });
     request.access = access;
   };
   return { preHandler: [requireHost(db), check] };

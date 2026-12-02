@@ -276,7 +276,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
   });
 
   // Auch mit Leserecht: die Kopie gehört dem eigenen Konto
-  app.post('/api/presentations/:id/duplicate', viewPresentation, async (request, reply) => {
+  app.post('/api/presentations/:id/duplicate', requireAccess(db, 'presentation', 'duplicate'), async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const pres = await one<{ title: string; brand_id: number | null; share_slides: number; target_minutes: number | null }>(
       db,

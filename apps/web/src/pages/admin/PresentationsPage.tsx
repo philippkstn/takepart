@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ROLE_LABELS, roleAtLeast, type PresentationRole } from '@slides/shared';
+import { ROLE_LABELS, can, type PresentationRole } from '@slides/shared';
 import { Copy, Download, Eye, FlaskConical, Pencil, Play, Plus, Radio, Sparkles, Trash2, Upload, UserMinus, Users } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -151,7 +151,7 @@ export default function PresentationsPage() {
                 </span>
               </Link>
               <div className="row">
-                {!roleAtLeast(p.role, 'host') ? null : p.liveRun ? (
+                {!can(p.role, 'host') ? null : p.liveRun ? (
                   <Link className="btn btn-primary" to={`/admin/live/${p.liveRun.id}`}>
                     <span className="dot dot-live dot-ink" />
                     Live · {formatCode(p.liveRun.code)}
@@ -165,15 +165,17 @@ export default function PresentationsPage() {
                 <Link
                   className="icon-btn"
                   to={`/admin/p/${p.id}`}
-                  aria-label={roleAtLeast(p.role, 'edit') ? 'Bearbeiten' : 'Ansehen'}
-                  title={roleAtLeast(p.role, 'edit') ? 'Bearbeiten' : 'Ansehen'}
+                  aria-label={can(p.role, 'edit') ? 'Bearbeiten' : 'Ansehen'}
+                  title={can(p.role, 'edit') ? 'Bearbeiten' : 'Ansehen'}
                 >
-                  {roleAtLeast(p.role, 'edit') ? <Pencil /> : <Eye />}
+                  {can(p.role, 'edit') ? <Pencil /> : <Eye />}
                 </Link>
-                <button className="icon-btn" onClick={() => duplicate.mutate(p.id)} aria-label="Duplizieren" title="Duplizieren">
-                  <Copy />
-                </button>
-                {roleAtLeast(p.role, 'edit') && (
+                {can(p.role, 'duplicate') && (
+                  <button className="icon-btn" onClick={() => duplicate.mutate(p.id)} aria-label="Duplizieren" title="Duplizieren">
+                    <Copy />
+                  </button>
+                )}
+                {can(p.role, 'edit') && (
                   <a
                     className="icon-btn"
                     href={`/api/presentations/${p.id}/export`}

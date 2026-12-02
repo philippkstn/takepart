@@ -13,13 +13,26 @@ export const ROLE_LABELS: Record<PresentationRole, string> = {
 };
 
 export const ROLE_HINTS: Record<Exclude<PresentationRole, 'owner'>, string> = {
-  view: 'Folien ansehen und für sich duplizieren',
-  edit: 'Folien bearbeiten, Versionen wiederherstellen, exportieren (mit allen Ergebnissen und Namen)',
-  host: 'Zusätzlich durchführen, steuern und das Archiv sehen',
+  view: 'Nur ansehen – nicht bearbeiten, duplizieren oder durchführen',
+  edit: 'Folien bearbeiten, duplizieren, Versionen wiederherstellen, exportieren (mit allen Ergebnissen und Namen)',
+  host: 'Durchführen, steuern, das Archiv sehen und duplizieren – nicht bearbeiten',
 };
 
-const RANK: Record<PresentationRole, number> = { view: 1, edit: 2, host: 3, owner: 4 };
-export const roleAtLeast = (role: PresentationRole | null | undefined, min: PresentationRole) => !!role && RANK[role] >= RANK[min];
+/** Was sich mit einer Präsentation tun lässt (Server prüft je Route, die Oberfläche blendet danach ein) */
+export type Permission = 'view' | 'duplicate' | 'edit' | 'host' | 'owner';
+
+/**
+ * Rechte je Rolle. Bewusst keine Rangfolge: Moderieren darf durchführen, aber
+ * nicht bearbeiten; Bearbeiten darf bearbeiten, aber nicht durchführen.
+ */
+const PERMISSIONS: Record<PresentationRole, readonly Permission[]> = {
+  view: ['view'],
+  edit: ['view', 'duplicate', 'edit'],
+  host: ['view', 'duplicate', 'host'],
+  owner: ['view', 'duplicate', 'edit', 'host', 'owner'],
+};
+
+export const can = (role: PresentationRole | null | undefined, permission: Permission) => !!role && PERMISSIONS[role].includes(permission);
 
 /** Wer gerade im Editor ist (nur flüchtig, an der Verbindung) */
 export interface EditorPresence {

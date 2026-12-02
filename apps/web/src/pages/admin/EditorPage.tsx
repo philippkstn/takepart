@@ -10,7 +10,7 @@ import {
   type Slide,
   type SlideType,
   ROLE_LABELS,
-  roleAtLeast,
+  can,
   type PresentationRole,
   type SectionChange,
 } from '@slides/shared';
@@ -116,8 +116,8 @@ export default function EditorPage() {
   const key = ['presentation', id];
   const pres = useQuery({ queryKey: key, queryFn: () => api<Presentation>(`/api/presentations/${id}`) });
   const role = pres.data?.role ?? 'view';
-  const canEdit = roleAtLeast(role, 'edit');
-  const canHost = roleAtLeast(role, 'host');
+  const canEdit = can(role, 'edit');
+  const canHost = can(role, 'host');
   const isOwner = role === 'owner';
   const runs = useQuery({
     queryKey: ['runs', id],
