@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planSync, type SyncPage, type SyncSlide } from './index.ts';
+import { planSync, syncedImageConfig, type SyncPage, type SyncSlide } from './index.ts';
 
 /**
  * Abgleich einer mit Google Slides verknüpften Präsentation: Die Seiten des
@@ -107,5 +107,57 @@ describe('planSync', () => {
       { page: 0, end: true },
       { page: 1, end: true },
     ]);
+  });
+});
+
+describe('Bildfolie beim Abgleich übernehmen', () => {
+  const A_OLD = 'a'.repeat(32);
+  const A_NEW = 'b'.repeat(32);
+  const S_OLD = 'c'.repeat(32);
+  const S_NEW = 'd'.repeat(32);
+  const region = { x: 0.1, y: 0.1, w: 0.2, h: 0.2, step: 0, at: 0, dur: 500, effect: 'fade' as const, fill: '#ffffff' };
+  const old = {
+    asset: A_OLD,
+    width: 1920,
+    height: 1080,
+    title: 'Agenda',
+    builds: { enabled: true, steps: 0, regions: [region], fitted: true, startImage: S_OLD },
+  };
+  const next = { ...old, asset: A_NEW, builds: { ...old.builds, startImage: S_NEW } };
+
+  it('lässt eine unveränderte Seite unangetastet, auch mit neu hochgeladenem Bild', () => {
+    expect(syncedImageConfig(old, next, true)).toBeNull();
+  });
+
+  it('übernimmt neue Animationen einer unveränderten Seite, behält aber ihr Bild', () => {
+    const builds = { ...next.builds, regions: [region, { ...region, at: 500 }] };
+    const config = syncedImageConfig(old, { ...next, builds }, true);
+    expect(config?.asset).toBe(A_OLD);
+    expect(config?.builds?.startImage).toBe(S_OLD);
+    expect(config?.builds?.regions).toHaveLength(2);
+  });
+
+  it('nimmt das neue Startbild, wenn es vorher keins gab', () => {
+    const { startImage: _, ...withoutStart } = old.builds;
+    const config = syncedImageConfig({ ...old, builds: withoutStart }, next, true);
+    expect(config?.builds?.startImage).toBe(S_NEW);
+  });
+
+  it('entfernt Animationen, die es nicht mehr gibt', () => {
+    const config = syncedImageConfig(old, { ...next, builds: undefined }, true);
+    expect(config).not.toBeNull();
+    expect(config?.builds).toBeUndefined();
+  });
+
+  it('nimmt bei geänderter Seite das neue Bild', () => {
+    const config = syncedImageConfig(old, next, false);
+    expect(config?.asset).toBe(A_NEW);
+    expect(config?.builds?.startImage).toBe(S_NEW);
+  });
+
+  it('übernimmt einen neuen Titel, ohne das Bild zu tauschen', () => {
+    const config = syncedImageConfig({ ...old, title: 'Alt' }, { ...next, title: 'Neu' }, true);
+    expect(config?.title).toBe('Neu');
+    expect(config?.asset).toBe(A_OLD);
   });
 });

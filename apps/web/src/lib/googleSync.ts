@@ -162,14 +162,15 @@ export async function syncFromGoogle(
   }
   // `insert` muss in Seitenreihenfolge bleiben – renderPdfPages liefert aufsteigend
   onProgress({ step: 'saving' });
-  const res = await api<{ kept: number[] }>(`/api/presentations/${presentationId}/source/apply`, {
+  const res = await api<{ kept: number[]; replaced: number }>(`/api/presentations/${presentationId}/source/apply`, {
     body: { baseHash, hash: pdf.hash, replace, keys, insert, remove: sync.remove },
   });
   return {
-    replaced: replace.length,
+    // Neu eingelesene, aber bytegleiche Seiten lässt der Server unangetastet – sie zählen als unverändert
+    replaced: res.replaced,
     inserted: insert.length,
     removed: sync.remove.length - res.kept.length,
     kept: res.kept.length,
-    unchanged,
+    unchanged: unchanged + replace.length - res.replaced,
   };
 }
