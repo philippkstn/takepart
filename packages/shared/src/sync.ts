@@ -14,6 +14,9 @@
  * Google-Kennung, deren Seite es nicht mehr gibt; Bildfolien ohne Kennung bleiben.
  */
 
+import { sameValue } from './editing.ts';
+import { parseConfig, type BuildsConfig, type SlideConfigs } from './slides.ts';
+
 export interface SyncSlide {
   id: number;
   type: string;
@@ -121,4 +124,45 @@ export function planSync(slides: SyncSlide[], pages: SyncPage[]): SyncPlan {
     remove: images.filter((s) => s.sourceKey && !matchedSlides.has(s.id)).map((s) => s.id),
     unmatched: images.filter((s) => !s.sourceKey && !matchedSlides.has(s.id)).map((s) => s.id),
   };
+}
+
+/** Was der Abgleich für eine Seite neu eingelesen hat */
+export interface SyncedImage {
+  asset: string;
+  width: number;
+  height: number;
+  title: string;
+  builds?: BuildsConfig;
+}
+
+/**
+ * Neue Konfiguration einer Bildfolie beim Abgleich – `null`, wenn sich nichts
+ * ändert (dann bleibt die Folie unangetastet: keine Änderung im Versionsverlauf,
+ * kein Hinweis an andere Editoren).
+ *
+ * `samePage`: Die Seite ist bytegleich (gleiche Prüfsumme aus Bild und Notizen).
+ * „Jetzt abgleichen“ liest auch solche Seiten neu ein und lädt ihr Bild neu hoch –
+ * mit neuer Kennung, aber gleichem Inhalt. Dann bleiben Folienbild und Startbild
+ * der Folie; übernommen wird nur, was sich wirklich geändert hat (z. B.
+ * Animationen nach einer Verbesserung des Imports).
+ */
+export function syncedImageConfig(old: Record<string, unknown>, next: SyncedImage, samePage: boolean): SlideConfigs['image'] | null {
+  const before = old as Partial<SlideConfigs['image']>;
+  const keepStart = samePage && next.builds?.startImage && before.builds?.startImage;
+  const builds = next.builds && keepStart ? { ...next.builds, startImage: before.builds!.startImage } : next.builds;
+  const { builds: _, ...rest } = old;
+  const config = parseConfig('image', {
+    ...rest,
+    ...(samePage ? {} : { asset: next.asset, width: next.width, height: next.height }),
+    title: next.title.trim().slice(0, 200),
+    ...(builds ? { builds } : {}),
+  });
+  if (!samePage) return config;
+  let current: SlideConfigs['image'] | null = null;
+  try {
+    current = parseConfig('image', old);
+  } catch {
+    return config;
+  }
+  return sameValue(current, config) ? null : config;
 }

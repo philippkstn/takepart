@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { buildsConfig, parseConfig } from '@slides/shared';
+import { buildsConfig, syncedImageConfig } from '@slides/shared';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
@@ -356,7 +356,7 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       await snapshotVersion(db, id, 'google', touchOf(request));
     }
 
-    type Result = { kept: number[] } | { error: string; status: number };
+    type Result = { kept: number[]; replaced: number } | { error: string; status: number };
     const result = await transaction(db, async (conn: Conn): Promise<Result> => {
       // Erneut unter Sperre prüfen: zwei Editoren könnten gleichzeitig abgleichen
       const locked = await one<{ synced_hash: string | null }>(
@@ -365,31 +365,32 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         [id],
       );
       if (!locked || locked.synced_hash !== body.baseHash) return { error: 'Die Präsentation wurde gerade schon abgeglichen', status: 409 };
-      const rows = await query<{ id: number; type: string; config: string }>(
+      const rows = await query<{ id: number; type: string; config: string; source_hash: string | null }>(
         conn,
-        'SELECT id, type, config FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE',
+        'SELECT id, type, config, source_hash FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE',
         [id],
       );
+      const pageHashes = new Map(rows.map((r) => [r.id, r.source_hash]));
       const images = new Map(rows.filter((r) => r.type === 'image').map((r) => [r.id, json<Record<string, unknown>>(r.config)]));
       if ([...body.replace.map((r) => r.slideId), ...body.keys.map((k) => k.slideId), ...body.remove].some((sid) => !images.has(sid))) {
         return { error: 'Die Folien haben sich inzwischen geändert – bitte erneut abgleichen', status: 409 };
       }
 
+      let replaced = 0;
       for (const it of body.replace) {
-        const config = parseConfig('image', {
-          ...images.get(it.slideId)!,
-          asset: it.asset,
-          width: it.width,
-          height: it.height,
-          title: it.title.trim().slice(0, 200),
-          builds: it.builds,
-        });
+        // Bytegleiche Seite („Jetzt abgleichen“ liest alles neu ein): Bild behalten, nur echte Änderungen schreiben
+        const config = syncedImageConfig(images.get(it.slideId)!, it, pageHashes.get(it.slideId) === it.pageHash);
+        if (!config) {
+          await exec(conn, 'UPDATE slides SET source_key = ? WHERE id = ?', [it.sourceKey, it.slideId]);
+          continue;
+        }
         // Google ist die Quelle: Notizen kommen von dort, sobald dort welche stehen
         await exec(
           conn,
           `UPDATE slides SET config = ?, source_key = ?, source_hash = ?, notes = IF(? = '', notes, ?), rev = rev + 1 WHERE id = ?`,
           [JSON.stringify(config), it.sourceKey, it.pageHash, it.notes, it.notes, it.slideId],
         );
+        replaced++;
       }
 
       for (const k of body.keys) await exec(conn, 'UPDATE slides SET source_key = ? WHERE id = ?', [k.sourceKey, k.slideId]);
@@ -444,10 +445,10 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         'UPDATE presentation_sources SET synced_hash = ?, synced_at = UTC_TIMESTAMP(3), error = NULL WHERE presentation_id = ?',
         [body.hash, id],
       );
-      return { kept: [...withResults] };
+      return { kept: [...withResults], replaced };
     });
     if ('error' in result) return reply.code(result.status).send({ error: result.error });
     await touchPresentation(db, live, edits, id, touchOf(request), { structure: true, source: true });
-    return { ok: true, kept: result.kept, source: await sourceInfo(db, id) };
+    return { ok: true, kept: result.kept, replaced: result.replaced, source: await sourceInfo(db, id) };
   });
 }
