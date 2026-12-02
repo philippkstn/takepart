@@ -16,6 +16,7 @@ import {
   textRuns,
   buildEffectOf,
   buildExitEffectOf,
+  coverPieces,
   paragraphBoxes,
   pathInsideBox,
   pathMatchesBox,
@@ -121,6 +122,7 @@ type PageRegion = Box & {
   picture?: boolean;
   paragraph?: [number, number];
   paragraphTexts?: string[];
+  avoid?: Box[];
 };
 
 /**
@@ -198,13 +200,13 @@ export async function* renderPdfPages(
         const samples = regions.map((box, k) => {
           if (box.w <= 0 || box.h <= 0) return { fill: null, spread: 0, box };
           // Weggelassene Abdecker: ihre gezeichnete Farbe; die Box wächst über Text, der knapp darunter hervorragt
-          if (box.cover) return { fill: coverFills[k] ?? null, spread: 0, box: fitBuildBox(data, box).box };
+          if (box.cover) return { fill: coverFills[k] ?? null, spread: 0, box: fitBuildBox(data, box, box.avoid).box };
           // Ausgang: Ausschnitt aus dem Startbild – Box dort anpassen, die Farbe wird nicht gebraucht
           if (box.exit && startData) {
-            const fit = fitBuildBox(startData, box);
+            const fit = fitBuildBox(startData, box, box.avoid);
             return { fill: fit.fill, spread: 0, box: fit.box };
           }
-          return fitBuildBox(data, box);
+          return fitBuildBox(data, box, box.avoid);
         });
         fills = samples.map((x) => (x.fill && x.spread <= MAX_FILL_SPREAD ? x.fill : null));
         spreads = samples.map((x) => x.spread);
@@ -559,6 +561,8 @@ interface ShapeBox extends Box {
   picture: boolean;
   /** Text je Absatz (`a:p`), leer bei Formen ohne Text */
   paragraphs: string[];
+  /** IDs der Kinder (nur Gruppen) */
+  children: string[];
 }
 
 /** Text je Absatz eines Elements */
@@ -575,7 +579,7 @@ function paragraphTexts(el: Element): string[] {
 function shapeBoxes(slide: Element, slideW: number, slideH: number): Map<string, ShapeBox> {
   const boxes = new Map<string, ShapeBox>();
   type Transform = (x: number, y: number) => [number, number];
-  const walk = (container: Element | null, tf: Transform, sx: number, sy: number) => {
+  const walk = (container: Element | null, tf: Transform, sx: number, sy: number, parent: string | null) => {
     for (const el of kids(container)) {
       if (!SHAPES.includes(el.localName)) continue;
       const nv = kids(el).find((c) => c.localName.startsWith('nv'));
@@ -600,6 +604,7 @@ function shapeBoxes(slide: Element, slideW: number, slideH: number): Map<string,
       const rot = Number(xfrm?.getAttribute('rot') ?? 0) / 60000;
       const b = rotatedBounds(ax, ay, cx * sx, cy * sy, Number.isFinite(rot) ? rot : 0);
       if (id) {
+        if (parent) boxes.get(parent)?.children.push(id);
         boxes.set(id, {
           x: b.x / slideW,
           y: b.y / slideH,
@@ -609,6 +614,7 @@ function shapeBoxes(slide: Element, slideW: number, slideH: number): Map<string,
           cover: isCoverShape(el),
           picture: el.localName === 'pic',
           paragraphs: el.localName === 'sp' ? paragraphTexts(el) : [],
+          children: [],
         });
       }
       if (el.localName === 'grpSp') {
@@ -621,11 +627,11 @@ function shapeBoxes(slide: Element, slideW: number, slideH: number): Map<string,
         const ky = chH ? cy / chH : 1;
         const cox = Number(chOff?.getAttribute('x') ?? 0);
         const coy = Number(chOff?.getAttribute('y') ?? 0);
-        walk(el, (x, y) => tf(ox + (x - cox) * kx, oy + (y - coy) * ky), sx * kx, sy * ky);
+        walk(el, (x, y) => tf(ox + (x - cox) * kx, oy + (y - coy) * ky), sx * kx, sy * ky, id ?? null);
       }
     }
   };
-  walk(kid(kid(slide, 'cSld'), 'spTree'), (x, y) => [x, y], 1, 1);
+  walk(kid(kid(slide, 'cSld'), 'spTree'), (x, y) => [x, y], 1, 1, null);
   return boxes;
 }
 
@@ -639,6 +645,9 @@ function tableSize(frame: Element): [number, number] | null {
   const h = sum('tr', 'h');
   return w > 0 && h > 0 ? [w, h] : null;
 }
+
+/** Nachbarn bis zu diesem Abstand (relativ) zählen für die Farbmessung (Messring liegt wenige Pixel außerhalb) */
+const NEAR = 0.01;
 
 const delayOf = (cTn: Element | null) => {
   const d = kid(kid(cTn, 'stCondLst'), 'cond')?.getAttribute('delay');
@@ -661,6 +670,7 @@ function parseBuilds(slide: Element, slideW: number, slideH: number): { regions:
   const mainSeq = Array.from(timing.getElementsByTagNameNS('*', 'cTn')).find((c) => c.getAttribute('nodeType') === 'mainSeq');
   if (!mainSeq) return { regions: [], steps: 0 };
   const boxes = shapeBoxes(slide, slideW, slideH);
+  const nodes = new Map([...boxes].map(([id, b]) => [id, { id, x: b.x, y: b.y, w: b.w, h: b.h, children: b.children }]));
   const regions: RawBuildRegion[] = [];
   let step = 0;
   let stepEnd = 0;
@@ -696,44 +706,54 @@ function parseBuilds(slide: Element, slideW: number, slideH: number): { regions:
 
     for (const e of entrances) {
       const spid = spidOf(e.cTn);
-      const box = spid ? boxes.get(spid) : undefined;
+      const target = spid ? boxes.get(spid) : undefined;
       const exit = classOf(e.cTn) === 'exit';
       const spin = classOf(e.cTn) === 'emph';
-      if (!box || box.w <= 0 || box.h <= 0 || step > 50) continue;
+      if (!target || target.w <= 0 || target.h <= 0 || step > 50) continue;
       // „Absatzweise“: Ziel ist ein Absatzbereich des Textfelds
       const range = e.cTn.getElementsByTagNameNS('*', 'pRg')[0];
       const paragraph: [number, number] | null =
-        range && box.paragraphs.length > 0 ? [Number(range.getAttribute('st') ?? 0), Number(range.getAttribute('end') ?? 0)] : null;
+        range && target.paragraphs.length > 0 ? [Number(range.getAttribute('st') ?? 0), Number(range.getAttribute('end') ?? 0)] : null;
       const durs = Array.from(e.cTn.getElementsByTagNameNS('*', 'cTn'))
         .map((c) => Number(c.getAttribute('dur')))
         .filter((d) => Number.isFinite(d));
       const dur = Math.min(10000, Math.max(0, ...durs));
       const at = Math.min(60000, Math.round(base + e.at));
-      // Halbe Konturbreite plus ~1,5 px (bei 1920 px) gegen Kantenglättung
-      const padX = box.line / 2 / slideW + 0.0008;
-      const padY = box.line / 2 / slideH + 0.0014;
-      const x = Math.min(1, Math.max(0, box.x - padX));
-      const y = Math.min(1, Math.max(0, box.y - padY));
-      regions.push({
-        x,
-        y,
-        w: Math.min(1 - x, Math.max(0, box.w + 2 * padX)),
-        h: Math.min(1 - y, Math.max(0, box.h + 2 * padY)),
-        step,
-        at,
-        dur: Math.round(dur),
-        effect: spin
-          ? 'spin'
-          : (exit ? buildExitEffectOf : buildEffectOf)(
-              e.cTn.getAttribute('presetID'),
-              e.cTn.getAttribute('presetSubtype'),
-              e.cTn.getElementsByTagNameNS('*', 'animEffect')[0]?.getAttribute('filter') ?? null,
-            ),
-        // Einfarbige Rechtecke: Abdeckung in ihrer Farbe; andere Elemente: Ausschnitt aus dem Startbild
-        ...(exit && box.cover ? { cover: true } : {}),
-        ...(exit && !box.cover ? { exit: true, shapeText: box.paragraphs.join(''), picture: box.picture } : {}),
-        ...(paragraph ? { paragraph, paragraphTexts: box.paragraphs } : {}),
-      });
+      // Gruppe, deren Rahmen fremde Elemente überdeckt: je Kind abdecken (gedreht wird immer als Ganzes)
+      const { pieces, neighbors } = coverPieces(nodes, spid);
+      for (const piece of spin ? [spid] : pieces) {
+        const box = boxes.get(piece);
+        if (!box || box.w <= 0 || box.h <= 0) continue;
+        const near = neighbors.filter(
+          (n) => n.x < box.x + box.w + NEAR && n.x + n.w > box.x - NEAR && n.y < box.y + box.h + NEAR && n.y + n.h > box.y - NEAR,
+        );
+        // Halbe Konturbreite plus ~1,5 px (bei 1920 px) gegen Kantenglättung
+        const padX = box.line / 2 / slideW + 0.0008;
+        const padY = box.line / 2 / slideH + 0.0014;
+        const x = Math.min(1, Math.max(0, box.x - padX));
+        const y = Math.min(1, Math.max(0, box.y - padY));
+        regions.push({
+          x,
+          y,
+          w: Math.min(1 - x, Math.max(0, box.w + 2 * padX)),
+          h: Math.min(1 - y, Math.max(0, box.h + 2 * padY)),
+          step,
+          at,
+          dur: Math.round(dur),
+          effect: spin
+            ? 'spin'
+            : (exit ? buildExitEffectOf : buildEffectOf)(
+                e.cTn.getAttribute('presetID'),
+                e.cTn.getAttribute('presetSubtype'),
+                e.cTn.getElementsByTagNameNS('*', 'animEffect')[0]?.getAttribute('filter') ?? null,
+              ),
+          // Einfarbige Rechtecke: Abdeckung in ihrer Farbe; andere Elemente: Ausschnitt aus dem Startbild
+          ...(exit && box.cover ? { cover: true } : {}),
+          ...(exit && !box.cover ? { exit: true, shapeText: box.paragraphs.join(''), picture: box.picture } : {}),
+          ...(paragraph ? { paragraph, paragraphTexts: box.paragraphs } : {}),
+          ...(near.length > 0 ? { avoid: near } : {}),
+        });
+      }
       stepEnd = Math.max(stepEnd, at + dur);
     }
   }

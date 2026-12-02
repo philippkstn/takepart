@@ -20,6 +20,7 @@ export * from './schedule.ts';
 export * from './similar.ts';
 export * from './about.ts';
 export * from './buildFit.ts';
+export * from './buildSplit.ts';
 export * from './textLayer.ts';
 export * from './ink.ts';
 export * from './editing.ts';

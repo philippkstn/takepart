@@ -24,6 +24,8 @@ export type RawBuildRegion = Omit<import('./slides.ts').BuildRegion, 'fill'> & {
   /** „Absatzweise“: Absätze `[von, bis]` und die Texte aller Absätze des Felds (Lage aus der PDF-Textebene) */
   paragraph?: [number, number];
   paragraphTexts?: string[];
+  /** Andere Elemente dicht daneben: An ihnen vorbei wird die Abdeckfarbe gemessen (`fitBuildBox`) */
+  avoid?: { x: number; y: number; w: number; h: number }[];
 };
 
 export interface PptxSlideInfo {

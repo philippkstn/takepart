@@ -37,6 +37,8 @@ const MAX_GROW_X = 0.015;
 const MAX_GROW_Y = 0.02;
 /** Fester Zuschlag gegen Kompressionsartefakte: 4 px bei 1920 px Breite */
 const OUTSET = 4 / 1920;
+/** Mindestanteil des Messrings außerhalb der Nachbarn */
+const MIN_FREE_RING = 0.25;
 
 type Rgb = [number, number, number];
 
@@ -50,14 +52,25 @@ function pixel(px: Pixels, x: number, y: number): Rgb | null {
  * Median-Farbe und Streuung auf einem Ring (Pixelkoordinaten, inklusive).
  * Streuung = Spannweite ohne die äußersten 10 %, damit einzelne Linien nicht stören.
  */
-export function ringColor(px: Pixels, x0: number, y0: number, x1: number, y1: number): { fill: string; rgb: Rgb; spread: number } {
+export function ringColor(
+  px: Pixels,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  /** Nachbarn (relativ): Punkte darin zählen nicht – außer es bliebe kaum etwas übrig */
+  avoid: FitBox[] = [],
+): { fill: string; rgb: Rgb; spread: number } {
   const ch: [number[], number[], number[]] = [[], [], []];
+  const all: [number[], number[], number[]] = [[], [], []];
+  const inAvoid = (x: number, y: number) =>
+    avoid.some((a) => x >= a.x * px.width && x < (a.x + a.w) * px.width && y >= a.y * px.height && y < (a.y + a.h) * px.height);
   const take = (x: number, y: number) => {
     const p = pixel(px, x, y);
     if (!p) return;
-    ch[0].push(p[0]);
-    ch[1].push(p[1]);
-    ch[2].push(p[2]);
+    for (const c of [0, 1, 2] as const) all[c].push(p[c]);
+    if (inAvoid(x, y)) return;
+    for (const c of [0, 1, 2] as const) ch[c].push(p[c]);
   };
   // Gleichmäßiger Abstand entlang des ganzen Rings, damit kurze Seiten nicht überwiegen
   const step = Math.max(1, Math.round((2 * (x1 - x0) + 2 * (y1 - y0)) / 240));
@@ -69,8 +82,10 @@ export function ringColor(px: Pixels, x0: number, y0: number, x1: number, y1: nu
     take(x0, y);
     take(x1, y);
   }
-  if (ch[0].length === 0) return { fill: '#ffffff', rgb: [255, 255, 255], spread: 0 };
-  const sorted = ch.map((v) => v.sort((a, b) => a - b));
+  // Liegt der Ring fast ganz in Nachbarn, ist der Rest kein verlässlicher Hintergrund
+  const samples = ch[0].length >= all[0].length * MIN_FREE_RING ? ch : all;
+  if (samples[0].length === 0) return { fill: '#ffffff', rgb: [255, 255, 255], spread: 0 };
+  const sorted = samples.map((v) => v.sort((a, b) => a - b));
   const at = (v: number[], q: number) => v[Math.min(v.length - 1, Math.floor(v.length * q))]!;
   const spread = Math.max(...sorted.map((v) => at(v, 0.9) - at(v, 0.1)));
   const rgb = sorted.map((v) => at(v, 0.5)) as Rgb;
@@ -82,7 +97,16 @@ export function ringColor(px: Pixels, x0: number, y0: number, x1: number, y1: nu
  * (relativ), die Farbe und die Streuung der Umgebung (zu groß = Foto/Verlauf,
  * dann lässt sich das Element nicht sauber abdecken).
  */
-export function fitBuildBox(px: Pixels, box: FitBox): { box: FitBox; fill: string; spread: number } {
+export function fitBuildBox(
+  px: Pixels,
+  box: FitBox,
+  /**
+   * Andere Elemente der Folie in der Nähe (relativ, aus der PPTX): Stehen sie
+   * dicht daneben, fiele der Messring sonst in sie hinein – Farbe und Streuung
+   * kämen vom Nachbarn statt vom Hintergrund.
+   */
+  avoid: FitBox[] = [],
+): { box: FitBox; fill: string; spread: number } {
   const W = px.width;
   const H = px.height;
   const orig = {
@@ -92,7 +116,7 @@ export function fitBuildBox(px: Pixels, box: FitBox): { box: FitBox; fill: strin
     b: Math.round((box.y + box.h) * H) - 1,
   };
   // Hintergrundfarbe aus einem Ring knapp außerhalb – Median, Tinte stört bis knapp 50 %
-  const bg = ringColor(px, orig.l - 3, orig.t - 3, orig.r + 3, orig.b + 3).rgb;
+  const bg = ringColor(px, orig.l - 3, orig.t - 3, orig.r + 3, orig.b + 3, avoid).rgb;
   const isInk = (x: number, y: number) => {
     const p = pixel(px, x, y);
     return !!p && Math.max(Math.abs(p[0] - bg[0]), Math.abs(p[1] - bg[1]), Math.abs(p[2] - bg[2])) > INK;
@@ -146,7 +170,7 @@ export function fitBuildBox(px: Pixels, box: FitBox): { box: FitBox; fill: strin
   const t = Math.max(0, cur.t - oy);
   const r = Math.min(W - 1, cur.r + ox);
   const b = Math.min(H - 1, cur.b + oy);
-  const ring = ringColor(px, l - 3, t - 3, r + 3, b + 3);
+  const ring = ringColor(px, l - 3, t - 3, r + 3, b + 3, avoid);
   return { box: { x: l / W, y: t / H, w: (r - l + 1) / W, h: (b - t + 1) / H }, fill: ring.fill, spread: ring.spread };
 }
 

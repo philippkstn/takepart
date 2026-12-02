@@ -40,6 +40,27 @@ describe('Abdeckung an das Folienbild anpassen', () => {
   });
 });
 
+describe('Dicht stehende Nachbarn', () => {
+  // Säule 400–599 × 300–699, 3 px daneben eine höhere dunkle Säule 603–802 × 200–699 (wie Diagramm-Säulen)
+  const pixels = image([
+    [400, 300, 599, 699],
+    [603, 200, 802, 699],
+  ]);
+  const box = { x: 400 / 1920, y: 300 / 1080, w: 200 / 1920, h: 400 / 1080 };
+  const neighbor = { x: 603 / 1920, y: 200 / 1080, w: 200 / 1920, h: 500 / 1080 };
+
+  it('misst den Hintergrund nur außerhalb der Nachbarn', () => {
+    const fit = fitBuildBox(pixels, box, [neighbor]);
+    expect(fit.fill).toBe('#ffffff');
+    expect(fit.spread).toBe(0);
+  });
+
+  it('nimmt den ganzen Ring, wenn außerhalb der Nachbarn kaum etwas bleibt', () => {
+    const everywhere = { x: 0, y: 0, w: 1, h: 1 };
+    expect(fitBuildBox(pixels, box, [everywhere]).spread).toBeGreaterThan(24);
+  });
+});
+
 describe('Gedrehte Elemente', () => {
   it('nimmt das umschließende Rechteck', () => {
     const r = rotatedBounds(0, 0, 200, 100, 90);
