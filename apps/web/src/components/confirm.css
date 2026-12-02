@@ -42,7 +42,10 @@
   border-color: var(--danger);
   color: var(--bg);
 }
-.btn-danger-solid:hover {
+/* Hintergrund ausdrücklich halten – sonst gewinnt `.btn:hover` (Fläche) und die Schrift in --bg wird unlesbar */
+.btn.btn-danger-solid:hover {
+  background: var(--danger);
+  border-color: var(--danger);
   filter: brightness(0.92);
 }
 @media (max-width: 480px) {
