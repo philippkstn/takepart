@@ -52,6 +52,29 @@ describe('Abdeckung einer Gruppe', () => {
     expect(result.neighbors).toEqual([]);
   });
 
+  it('bleibt ganz, wenn Nachbarn den Rahmen nur am Rand streifen', () => {
+    // Karten nebeneinander, die Gruppe der zweiten (Pluszeichen + Karte) ragt 0,002 in die erste
+    const nodes = tree(
+      ['karte1', 0.08, 0.33, 0.249, 0.387],
+      ['g', 0.327, 0.332, 0.298, 0.387, ['plus', 'karte2']],
+      ['plus', 0.327, 0.486, 0.051, 0.084],
+      ['karte2', 0.377, 0.332, 0.249, 0.387],
+    );
+    expect(coverPieces(nodes, 'g').pieces).toEqual(['g']);
+  });
+
+  it('lässt Stücke weg, die ganz in einem anderen Stück liegen', () => {
+    // Fremde Karte unter dem Rahmen; die Karte der Gruppe enthält Symbol und Text
+    const nodes = tree(
+      ['fremd', 0.1, 0.1, 0.2, 0.3],
+      ['g', 0.1, 0.1, 0.8, 0.3, ['karte', 'symbol', 'text']],
+      ['karte', 0.6, 0.1, 0.3, 0.3],
+      ['symbol', 0.62, 0.12, 0.05, 0.05],
+      ['text', 0.62, 0.2, 0.2, 0.1],
+    );
+    expect(coverPieces(nodes, 'g').pieces).toEqual(['karte']);
+  });
+
   it('teilt einzelne Elemente nie, auch wenn sie überlappen', () => {
     const nodes = tree(['a', 0.1, 0.1, 0.3, 0.3], ['b', 0.2, 0.2, 0.3, 0.3]);
     expect(coverPieces(nodes, 'b').pieces).toEqual(['b']);

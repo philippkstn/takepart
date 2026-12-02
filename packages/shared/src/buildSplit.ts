@@ -19,8 +19,19 @@ export interface ShapeNode extends FitBox {
 /** Toleranz gegen Rundung: bloßes Aneinanderstoßen gilt nicht als Überlappen */
 const EPS = 1e-4;
 
-const overlaps = (a: FitBox, b: FitBox) =>
-  Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > EPS && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > EPS;
+/** Anteil eines fremden Elements, der unter dem Rahmen liegen muss, damit er es überdeckt (bloßes Streifen am Rand zählt nicht) */
+const COVERED_SHARE = 0.25;
+
+/** Liegt `b` zu einem nennenswerten Teil unter `a`? Linien ohne Höhe/Breite zählen mit ihrer Länge. */
+const covers = (a: FitBox, b: FitBox) => {
+  const bw = Math.max(b.w, 2 * EPS);
+  const bh = Math.max(b.h, 2 * EPS);
+  const bx = b.x + b.w / 2 - bw / 2;
+  const by = b.y + b.h / 2 - bh / 2;
+  const iw = Math.min(a.x + a.w, bx + bw) - Math.max(a.x, bx);
+  const ih = Math.min(a.y + a.h, by + bh) - Math.max(a.y, by);
+  return iw > EPS && ih > EPS && iw * ih >= COVERED_SHARE * bw * bh;
+};
 
 const contains = (outer: FitBox, inner: FitBox) =>
   outer.x <= inner.x + EPS &&
@@ -50,8 +61,13 @@ export function coverPieces(nodes: Map<string, ShapeNode>, target: string): { pi
     const node = nodes.get(id);
     if (!node) return [];
     const kids = node.children.filter((c) => nodes.has(c));
-    if (kids.length === 0 || !neighbors.some((n) => overlaps(n, node))) return [id];
-    return kids.flatMap(split);
+    if (kids.length === 0 || !neighbors.some((n) => covers(node, n))) return [id];
+    const parts = kids.flatMap(split);
+    // Was ganz in einem anderen Stück liegt (Symbol auf seiner Karte), deckt dieses mit ab
+    return parts.filter(
+      (p, i) =>
+        !parts.some((q, j) => j !== i && contains(nodes.get(q)!, nodes.get(p)!) && (!contains(nodes.get(p)!, nodes.get(q)!) || j < i)),
+    );
   };
   return { pieces: split(target), neighbors: neighbors.map(({ x, y, w, h }) => ({ x, y, w, h })) };
 }
