@@ -3,12 +3,13 @@
  * WebSockets und das Zusammenführen paralleler Änderungen an einer Folie.
  */
 
-export type PresentationRole = 'view' | 'edit' | 'host' | 'owner';
+export type PresentationRole = 'view' | 'edit' | 'host' | 'edit_host' | 'owner';
 
 export const ROLE_LABELS: Record<PresentationRole, string> = {
   view: 'Ansehen',
   edit: 'Bearbeiten',
   host: 'Moderieren',
+  edit_host: 'Bearbeiten & Moderieren',
   owner: 'Vollzugriff',
 };
 
@@ -16,6 +17,7 @@ export const ROLE_HINTS: Record<Exclude<PresentationRole, 'owner'>, string> = {
   view: 'Nur ansehen – nicht bearbeiten, duplizieren oder durchführen',
   edit: 'Folien bearbeiten, duplizieren, Versionen wiederherstellen, exportieren (mit allen Ergebnissen und Namen)',
   host: 'Durchführen, steuern, das Archiv sehen und duplizieren – nicht bearbeiten',
+  edit_host: 'Bearbeiten und durchführen – alles außer löschen, teilen und Branding wählen',
 };
 
 /** Was sich mit einer Präsentation tun lässt (Server prüft je Route, die Oberfläche blendet danach ein) */
@@ -29,6 +31,7 @@ const PERMISSIONS: Record<PresentationRole, readonly Permission[]> = {
   view: ['view'],
   edit: ['view', 'duplicate', 'edit'],
   host: ['view', 'duplicate', 'host'],
+  edit_host: ['view', 'duplicate', 'edit', 'host'],
   owner: ['view', 'duplicate', 'edit', 'host', 'owner'],
 };
 

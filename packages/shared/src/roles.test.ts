@@ -21,9 +21,14 @@ describe('Rechte der geteilten Rollen', () => {
     expect(can('edit', 'host')).toBe(false);
   });
 
+  it('Bearbeiten & Moderieren kann beides, aber nicht löschen oder teilen', () => {
+    for (const p of ['view', 'duplicate', 'edit', 'host'] as const) expect(can('edit_host', p)).toBe(true);
+    expect(can('edit_host', 'owner')).toBe(false);
+  });
+
   it('nur der Eigentümer löscht und teilt', () => {
     expect(can('owner', 'owner')).toBe(true);
-    for (const role of ['view', 'edit', 'host'] as const) expect(can(role, 'owner')).toBe(false);
+    for (const role of ['view', 'edit', 'host', 'edit_host'] as const) expect(can(role, 'owner')).toBe(false);
   });
 
   it('ohne Zugriff gar nichts', () => {

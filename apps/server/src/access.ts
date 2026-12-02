@@ -12,6 +12,7 @@ import { one, type Db } from './db.ts';
  *   edit  – Folien bearbeiten, für sich duplizieren (nicht durchführen)
  *   host  – Durchführungen starten, steuern, das Archiv sehen, für sich
  *           duplizieren (nicht bearbeiten)
+ *   edit_host – bearbeiten und durchführen
  *   owner – alles, dazu löschen, teilen, Branding wählen
  * Keine Rangfolge – was jede Rolle darf, steht in `can` (shared `editing.ts`).
  *
@@ -20,10 +21,10 @@ import { one, type Db } from './db.ts';
  * Brandings bleiben Sache des eigenen Kontos.
  */
 
-export const ROLES = ['view', 'edit', 'host', 'owner'] as const;
+export const ROLES = ['view', 'edit', 'host', 'edit_host', 'owner'] as const;
 export type Role = (typeof ROLES)[number];
 export type ShareRole = Exclude<Role, 'owner'>;
-export const SHARE_ROLES = ['view', 'edit', 'host'] as const satisfies readonly ShareRole[];
+export const SHARE_ROLES = ['view', 'edit', 'host', 'edit_host'] as const satisfies readonly ShareRole[];
 
 /** Wie die Präsentation zu einem Objekt gefunden wird */
 const PRESENTATION_OF = {

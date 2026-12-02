@@ -455,4 +455,9 @@ export const migrations: Migration[] = [
     name: '018_slide_sections',
     statements: ['ALTER TABLE slides ADD COLUMN section VARCHAR(80) NULL'],
   },
+  {
+    // Rolle „Bearbeiten & Moderieren“: Bearbeiten und Moderieren sind sonst getrennt (siehe access.ts)
+    name: '019_share_role_edit_host',
+    statements: ["ALTER TABLE presentation_shares MODIFY role ENUM('view', 'edit', 'host', 'edit_host') NOT NULL"],
+  },
 ];

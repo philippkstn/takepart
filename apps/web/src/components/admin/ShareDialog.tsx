@@ -6,8 +6,8 @@ import { api, errorMessage } from '../../lib/api.ts';
 import { useEscape } from '../../lib/useEscape.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
-type ShareRole = 'view' | 'edit' | 'host';
-const SHARE_ROLES: ShareRole[] = ['view', 'edit', 'host'];
+type ShareRole = 'view' | 'edit' | 'host' | 'edit_host';
+const SHARE_ROLES: ShareRole[] = ['view', 'edit', 'host', 'edit_host'];
 
 interface Share {
   userId: number;
