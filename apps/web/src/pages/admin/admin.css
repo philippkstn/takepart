@@ -975,59 +975,62 @@ body.is-dragging-slide * {
   width: min(760px, 100%);
 }
 
-/* Neue Präsentation: Vorlagen-Galerie */
-.template-gallery {
+/* Neue Präsentation: Vorlagen als schlichte Liste */
+.new-pres-dialog {
+  width: min(620px, 100%);
+}
+.template-list {
   border: 0;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
+  min-width: 0;
 }
-.template-gallery > legend {
+.template-list > legend {
   padding: 0;
   margin-bottom: 6px;
 }
-.template-card {
+.template-options {
   display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  overflow: hidden auto;
+  max-height: min(52vh, 480px);
+}
+.template-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 14px;
   background: var(--surface);
   cursor: pointer;
-  transition:
-    border-color 150ms,
-    background-color 150ms;
+  transition: background-color 150ms;
 }
-.template-card:hover {
-  border-color: var(--border-strong);
+.template-option + .template-option {
+  border-top: 1px solid var(--border);
 }
-.template-card.is-selected {
-  border-color: var(--accent);
+.template-option:hover {
+  background: var(--surface-2);
+}
+.template-option.is-selected {
   background: var(--accent-soft);
 }
-.template-card:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.template-option input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+.template-option-text {
+  display: grid;
+  gap: 2px;
+  line-height: 1.35;
 }
 .template-name {
   font-weight: 650;
 }
-.template-text {
-  line-height: 1.35;
-}
-.template-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.template-sketch {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  color: var(--ink-3);
+.template-minutes {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
 }
 
 /* Gemeinsames Bearbeiten: wer ist da, Konflikte, Teilen, Versionen, Google Slides */

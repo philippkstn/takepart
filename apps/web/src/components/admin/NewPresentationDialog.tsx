@@ -1,18 +1,20 @@
-import { BLANK_TEMPLATE_ID, DEFAULT_TEMPLATE_ID, SLIDE_TYPE_LABELS, templateMinutes, TEMPLATES } from '@slides/shared';
+import { BLANK_TEMPLATE_ID, DEFAULT_TEMPLATE_ID, templateMinutes, TEMPLATES } from '@slides/shared';
 import { useMutation } from '@tanstack/react-query';
-import { Clock, FilePlus2, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api, errorMessage } from '../../lib/api.ts';
 import { useEscape } from '../../lib/useEscape.ts';
-import { SlideIcon } from '../slideIcons.tsx';
 
-/** Dauer und Folienzahl je Vorlage – ändern sich nicht, einmal berechnet */
-const GALLERY = TEMPLATES.map((t) => ({ ...t, minutes: templateMinutes(t) }));
+/** Auswahl: leer oder eine Vorlage, je mit Dauer – ändert sich nicht, einmal berechnet */
+const OPTIONS = [
+  { id: BLANK_TEMPLATE_ID, name: 'Leer', description: 'Ohne Folien – z. B. um eine PowerPoint oder ein PDF zu importieren.', minutes: 0 },
+  ...TEMPLATES.map((t) => ({ id: t.id, name: t.name, description: t.description, minutes: templateMinutes(t) })),
+];
 
 /**
- * Neue Präsentation anlegen: Titel und Vorlage aus der Galerie (`TEMPLATES` in shared)
- * oder „Leer beginnen“. Auswahl über echte Radio-Knöpfe – Pfeiltasten wechseln die Karte.
+ * Neue Präsentation anlegen: Titel und Vorlage (`TEMPLATES` in shared) oder leer.
+ * Schlichte Liste mit Radio-Knöpfen: Name, ein Satz, Dauer – keine Symbole.
  */
 export function NewPresentationDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
@@ -21,7 +23,7 @@ export function NewPresentationDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   useEscape(onClose);
 
-  const chosen = GALLERY.find((t) => t.id === templateId);
+  const chosen = TEMPLATES.find((t) => t.id === templateId);
   const fallbackTitle = chosen?.name ?? 'Neue Präsentation';
   const create = useMutation({
     mutationFn: () => api<{ id: number }>('/api/presentations', { body: { title: title.trim() || fallbackTitle, templateId } }),
@@ -36,7 +38,7 @@ export function NewPresentationDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="dialog-backdrop is-top" role="dialog" aria-modal="true" aria-labelledby="new-pres-title" onClick={onClose}>
-      <form className="dialog dialog-wide card card-pad stack" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+      <form className="dialog new-pres-dialog card card-pad stack" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <div className="row-between">
           <h2 id="new-pres-title">Neue Präsentation</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Schließen">
@@ -54,51 +56,22 @@ export function NewPresentationDialog({ onClose }: { onClose: () => void }) {
             maxLength={200}
           />
         </label>
-        <fieldset className="template-gallery">
+        <fieldset className="template-list">
           <legend className="label">Vorlage</legend>
-          <label className={`template-card${templateId === BLANK_TEMPLATE_ID ? ' is-selected' : ''}`}>
-            <input
-              type="radio"
-              name="template"
-              className="visually-hidden"
-              checked={templateId === BLANK_TEMPLATE_ID}
-              onChange={() => setTemplateId(BLANK_TEMPLATE_ID)}
-            />
-            <span className="template-name">Leer beginnen</span>
-            <span className="template-text small muted">Ohne Folien – du importierst ein Deck oder fügst Bausteine ein.</span>
-            <span className="template-meta small faint">
-              <FilePlus2 size={14} aria-hidden /> 0 Folien
-            </span>
-          </label>
-          {GALLERY.map((t) => (
-            <label key={t.id} className={`template-card${templateId === t.id ? ' is-selected' : ''}`}>
-              <input
-                type="radio"
-                name="template"
-                className="visually-hidden"
-                checked={templateId === t.id}
-                onChange={() => setTemplateId(t.id)}
-              />
-              <span className="template-name">{t.name}</span>
-              <span className="template-text small muted">{t.description}</span>
-              <span className="template-meta small faint">
-                <span className="pres-meta-icon">
-                  <Clock size={14} aria-hidden /> {t.minutes} Min.
+          <div className="template-options">
+            {OPTIONS.map((t) => (
+              <label key={t.id} className={`template-option${templateId === t.id ? ' is-selected' : ''}`}>
+                <input type="radio" name="template" checked={templateId === t.id} onChange={() => setTemplateId(t.id)} />
+                <span className="template-option-text">
+                  <span className="template-name">{t.name}</span>
+                  <span className="small muted">{t.description}</span>
                 </span>
-                <span>{t.slides.length} Folien</span>
-              </span>
-              <span className="template-sketch" aria-hidden title={t.slides.map((s) => SLIDE_TYPE_LABELS[s.type]).join(' → ')}>
-                {t.slides.map((s, i) => (
-                  <SlideIcon key={i} type={s.type} size={14} />
-                ))}
-              </span>
-              <span className="visually-hidden">Für: {t.audience}</span>
-            </label>
-          ))}
+                <span className="small faint template-minutes">{t.minutes ? `${t.minutes} Min.` : ''}</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
-        {chosen && (
-          <p className="small muted">Für: {chosen.audience}. Notizen und Ablaufplan je Folie sind dabei, alles lässt sich anpassen.</p>
-        )}
+        <p className="small faint">Jede Vorlage bringt Notizen und Zeitplan mit – alles lässt sich danach ändern.</p>
         {error && <div className="error-box">{error}</div>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-ghost" onClick={onClose}>

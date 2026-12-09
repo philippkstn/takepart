@@ -8,18 +8,18 @@ import { useConfirm } from '../ConfirmDialog.tsx';
 import { Spinner, useToast } from '../ui.tsx';
 
 /**
- * Assistent „Mit PowerPoint verbinden“: Add-in installieren, in PowerPoint öffnen,
- * Code eingeben, verbunden. Der Code gilt zehn Minuten und einmal (Server: `addin.ts`);
+ * Assistent „Mit PowerPoint verbinden“ in zwei Schritten: Add-in installieren (einmal
+ * je Gerät), dann in PowerPoint öffnen und den Code einfügen. Der Code gilt zehn Minuten und einmal (Server: `addin.ts`);
  * ob er eingelöst ist, fragt der Assistent alle zwei Sekunden ab.
  */
 
-type Step = 'overview' | 'install' | 'open' | 'code';
-type Platform = 'windows' | 'mac' | 'web' | 'org';
+type Step = 'overview' | 'install' | 'code';
+/** Windows und PowerPoint im Browser gehen gleich (Mein Add-In hochladen) */
+type Platform = 'mac' | 'windows';
 
 const STEPS: { key: Exclude<Step, 'overview'>; label: string }[] = [
-  { key: 'install', label: 'Installieren' },
-  { key: 'open', label: 'Öffnen' },
-  { key: 'code', label: 'Code' },
+  { key: 'install', label: 'Add-in installieren' },
+  { key: 'code', label: 'Verbinden' },
 ];
 
 /**
@@ -70,7 +70,7 @@ export function AddinWizard({
   const toast = useToast();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<Step | null>(null);
-  const [platform, setPlatform] = useState<Platform>(() => (/Mac/.test(navigator.userAgent) ? 'mac' : 'windows'));
+  const [platform, setPlatform] = useState<Platform>(IS_MAC ? 'mac' : 'windows');
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -239,14 +239,11 @@ export function AddinWizard({
 
         {step === 'install' && (
           <>
-            <p className="muted small">Einmal pro Gerät: TakePart in PowerPoint hinzufügen.</p>
-            <div className="segmented" role="group" aria-label="Plattform">
+            <div className="segmented" role="group" aria-label="System">
               {(
                 [
                   ['mac', 'Mac'],
-                  ['windows', 'Windows'],
-                  ['web', 'Im Browser'],
-                  ['org', 'Für die Firma'],
+                  ['windows', 'Windows oder Browser'],
                 ] as const
               ).map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={platform === key} onClick={() => setPlatform(key)}>
@@ -255,90 +252,54 @@ export function AddinWizard({
               ))}
             </div>
             <ol className="small addin-howto">
-              {platform !== 'org' && (
-                <li>
-                  <a className="btn btn-small" href="/office/manifest.xml" download="takepart-powerpoint.xml">
-                    <Download /> Datei herunterladen
-                  </a>
-                </li>
-              )}
-              {platform === 'mac' && (
+              <li>
+                <a className="btn btn-small" href="/office/manifest.xml" download="takepart-powerpoint.xml">
+                  <Download /> Datei herunterladen
+                </a>
+              </li>
+              {platform === 'mac' ? (
                 <>
                   <li>
-                    Im Finder <strong>⇧⌘G</strong> drücken, diesen Ordner einfügen und die Datei hineinlegen:
+                    Im Finder <strong>⇧⌘G</strong> drücken, diesen Ordner öffnen und die Datei hineinlegen:
                     <span className="row addin-path">
                       <code>{MAC_FOLDER}</code>
                       <button className="icon-btn" onClick={() => void copy(MAC_FOLDER, 'Ordner')} aria-label="Ordner kopieren">
                         <Copy />
                       </button>
                     </span>
-                    <span className="faint">Gibt es den Ordner „wef“ nicht, einfach anlegen.</span>
                   </li>
                   <li>PowerPoint neu starten.</li>
                 </>
-              )}
-              {(platform === 'windows' || platform === 'web') && (
+              ) : (
                 <li>
-                  In PowerPoint{platform === 'web' ? ' im Browser' : ''}: <strong>Start → Add-ins → Mein Add-In hochladen</strong> und die
-                  Datei wählen.
+                  In PowerPoint <strong>Start → Add-ins → Mein Add-In hochladen</strong> und die Datei wählen.
                 </li>
               )}
-              {platform === 'org' && (
-                <>
-                  <li>
-                    Die IT stellt TakePart für alle bereit:{' '}
-                    <strong>Microsoft 365 Admin Center → Integrierte Apps → Benutzerdefinierte Apps hochladen</strong>.
-                  </li>
-                  <li>
-                    Diese Adresse angeben:
-                    <span className="row addin-path">
-                      <code>{manifestUrl}</code>
-                      <button className="icon-btn" onClick={() => void copy(manifestUrl, 'Adresse')} aria-label="Adresse kopieren">
-                        <Copy />
-                      </button>
-                    </span>
-                    <span className="faint">Bis es überall erscheint, kann es einige Stunden dauern.</span>
-                  </li>
-                </>
-              )}
             </ol>
-            {platform === 'windows' && (
-              <details className="small addin-more">
-                <summary>„Mein Add-In hochladen“ fehlt?</summary>
-                <ol className="addin-howto">
+            <details className="small addin-more">
+              <summary>Hilfe und Installation für die Firma</summary>
+              <ul className="addin-howto">
+                {platform === 'mac' ? (
+                  <li>Gibt es den Ordner „wef“ nicht, einfach anlegen.</li>
+                ) : (
                   <li>
-                    Die Datei in einen freigegebenen Ordner legen (Ordner → Eigenschaften → Freigabe) und den Pfad merken, z. B.{' '}
-                    <code>{'\\\\PC\\Add-ins'}</code>.
+                    „Mein Add-In hochladen“ fehlt? Datei in einen freigegebenen Ordner legen, ihn unter{' '}
+                    <strong>Datei → Optionen → Trust Center → Vertrauenswürdige Add-In-Kataloge</strong> eintragen („Im Menü anzeigen“),
+                    PowerPoint neu starten und unter <strong>Start → Add-ins → Freigegebener Ordner</strong> TakePart wählen.
                   </li>
-                  <li>
-                    <strong>Datei → Optionen → Trust Center → Einstellungen → Vertrauenswürdige Add-In-Kataloge</strong>: Pfad hinzufügen,
-                    „Im Menü anzeigen“ ankreuzen, PowerPoint neu starten.
-                  </li>
-                  <li>
-                    <strong>Start → Add-ins → Erweitert → Freigegebener Ordner</strong> → TakePart.
-                  </li>
-                </ol>
-              </details>
-            )}
+                )}
+                <li>
+                  Für alle in der Firma: Die IT lädt diese Adresse im <strong>Microsoft 365 Admin Center → Integrierte Apps</strong> hoch.
+                  <span className="row addin-path">
+                    <code>{manifestUrl}</code>
+                    <button className="icon-btn" onClick={() => void copy(manifestUrl, 'Adresse')} aria-label="Adresse kopieren">
+                      <Copy />
+                    </button>
+                  </span>
+                </li>
+              </ul>
+            </details>
             <div className="row">
-              <button className="btn btn-primary" onClick={() => setStep('open')}>
-                Erledigt – weiter
-              </button>
-            </div>
-          </>
-        )}
-
-        {step === 'open' && (
-          <>
-            <p className="small">
-              Öffne deine Präsentation in PowerPoint und klicke auf <strong>Start → TakePart</strong>. Rechts erscheint ein Feld für den
-              Code.
-            </p>
-            <p className="small faint">Kein TakePart-Knopf? PowerPoint neu starten oder unter Start → Add-ins nachsehen.</p>
-            <div className="row">
-              <button className="btn btn-ghost" onClick={() => setStep('install')}>
-                Zurück
-              </button>
               <button
                 className="btn btn-primary"
                 onClick={() => {
@@ -346,8 +307,9 @@ export function AddinWizard({
                   if (!pairingRef.current) newCode();
                 }}
               >
-                Code anzeigen
+                Weiter
               </button>
+              <span className="small faint">Schon installiert? Einfach weiter.</span>
             </div>
           </>
         )}
@@ -355,12 +317,14 @@ export function AddinWizard({
         {step === 'code' && (
           <>
             <p className="small">
+              In PowerPoint <strong>Start → TakePart</strong> öffnen und diesen Code einfügen
               {copied ? (
                 <>
-                  Der Code ist kopiert – in PowerPoint einfach mit <strong>{PASTE}</strong> einfügen.
+                  {' '}
+                  – er ist schon kopiert (<strong>{PASTE}</strong>).
                 </>
               ) : (
-                'Gib diesen Code in PowerPoint ein:'
+                '.'
               )}
             </p>
             <div className="pair-code" aria-live="polite">
@@ -370,45 +334,32 @@ export function AddinWizard({
                     <strong>{pairing.code}</strong>
                     <button
                       className="icon-btn"
-                      onClick={() => void copy(pairing.code, 'Code')}
+                      onClick={() => void copy(pairing.code, 'Code').then((ok) => ok && setCopied(true))}
                       aria-label="Code kopieren"
                       title="Code kopieren"
                     >
                       {copied ? <Check /> : <Copy />}
                     </button>
                   </span>
-                  <span className="small faint">
-                    noch {Math.floor(expiresIn / 60)}:{String(expiresIn % 60).padStart(2, '0')} Min. gültig
+                  <span className="row small muted">
+                    <Spinner /> Warte auf PowerPoint … noch {Math.floor(expiresIn / 60)}:{String(expiresIn % 60).padStart(2, '0')}
                   </span>
                 </>
               ) : pairing ? (
-                <span className="muted">Der Code ist abgelaufen.</span>
+                <>
+                  <span className="muted">Der Code ist abgelaufen.</span>
+                  <button className="btn btn-small" onClick={newCode} disabled={creating}>
+                    <RefreshCw /> Neuer Code
+                  </button>
+                </>
               ) : (
                 <Spinner />
               )}
             </div>
-            {pairing && expiresIn > 0 && (
-              <span className="row small muted">
-                <Spinner /> Warte auf PowerPoint …
-              </span>
-            )}
-            <p className="small faint">PowerPoint darf danach nur diese eine Präsentation aktualisieren.</p>
+            <p className="small faint">Kein TakePart-Knopf? PowerPoint neu starten.</p>
             <div className="row">
-              <button className="btn btn-ghost" onClick={() => setStep('open')}>
+              <button className="btn btn-ghost" onClick={() => setStep('install')}>
                 Zurück
-              </button>
-              {pairing && expiresIn > 0 && (
-                <button
-                  className="btn"
-                  onClick={() => {
-                    void copy(pairing.code, 'Code').then((ok) => ok && setCopied(true));
-                  }}
-                >
-                  <Copy /> Kopieren
-                </button>
-              )}
-              <button className="btn" onClick={newCode} disabled={creating}>
-                <RefreshCw /> Neuer Code
               </button>
             </div>
           </>
