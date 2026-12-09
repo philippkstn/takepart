@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { FileText, Presentation as PptIcon, RefreshCw, Unlink, X } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { api, ApiError, errorMessage } from '../../lib/api.ts';
-import { syncFromFiles, type SyncProgress, type SyncResult } from '../../lib/sourceSync.ts';
+import { checkDeckFiles, syncFromFiles, type SyncProgress, type SyncResult } from '../../lib/sourceSync.ts';
 import { useEscape } from '../../lib/useEscape.ts';
 import { useConfirm } from '../ConfirmDialog.tsx';
 import { confirmRemoval, SyncProgressBar, type SourceInfo } from './GoogleSource.tsx';
@@ -73,7 +73,10 @@ export function PowerPointSourceDialog({
     }
     setProgress({ step: 'read' });
     try {
-      if (!linked) await api(`/api/presentations/${presentationId}/source/file`, { method: 'PUT', body: { name: pptx.name } });
+      if (!linked) {
+        await checkDeckFiles(pdf, pptx);
+        await api(`/api/presentations/${presentationId}/source/file`, { method: 'PUT', body: { name: pptx.name } });
+      }
       // Frischer Stand: Wechsel der Quelle setzt Kennungen und Prüfsumme zurück
       await queryClient.invalidateQueries({ queryKey: ['presentation', presentationId] });
       const data = queryClient.getQueryData<EditorData>(['presentation', presentationId]);

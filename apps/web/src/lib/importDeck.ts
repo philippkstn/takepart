@@ -502,7 +502,10 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
     // PowerPoint: Folienkennung (`p:sldId@id`, bleibt beim Umsortieren) plus die zufällige
     // `p14:creationId` – nur die Nummer allein beginnt in jeder Präsentation bei 256
     const sldNumber = sldId.getAttribute('id');
-    const creationId = slide?.getElementsByTagNameNS('*', 'creationId')[0]?.getAttribute('val');
+    // Nur die Folien-Kennung (p14) – Formen tragen eigene `a16:creationId` (GUID, ohne `val`), die oft vorher stehen
+    const creationId = slide
+      ?.getElementsByTagNameNS('http://schemas.microsoft.com/office/powerpoint/2010/main', 'creationId')[0]
+      ?.getAttribute('val');
     if (sldNumber && /^\d{1,10}$/.test(sldNumber)) {
       Object.assign(builds, { pptKey: `ppt:${sldNumber}${creationId && /^\d{1,10}$/.test(creationId) ? `:${creationId}` : ''}` });
     }

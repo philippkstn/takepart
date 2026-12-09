@@ -113,8 +113,30 @@ export async function syncFromGoogle(options: SyncOptions): Promise<SyncResult> 
  */
 export async function syncFromFiles(options: SyncOptions, pdf: File, pptx: File): Promise<SyncResult> {
   options.onProgress({ step: 'read' });
-  // Prüfsumme nur für den bedingten Abschluss (zwei Editoren) – PowerPoint-PDFs sind nie bytegleich
-  return syncDeck(options, { pdf, pptx, hash: await sha256([pdf, pptx]), kind: 'file', name: pptx.name });
+  // Dieselben Dateien wie beim letzten Abgleich: nichts zu tun (ein neuer PDF-Export ist nie bytegleich)
+  const hash = await sha256([pdf, pptx]);
+  if (hash === options.baseHash && !options.force) {
+    const images = options.slides.filter((s) => s.type === 'image').length;
+    return { replaced: 0, inserted: 0, removed: 0, kept: 0, unchanged: images, noChange: true };
+  }
+  return syncDeck(options, { pdf, pptx, hash, kind: 'file', name: pptx.name });
+}
+
+/**
+ * Vor dem ersten Verknüpfen prüfen, ob PDF und PPTX zusammenpassen – sonst ginge beim
+ * Wechsel von Google die alte Verknüpfung verloren, ohne dass abgeglichen wird.
+ */
+export async function checkDeckFiles(pdf: File, pptx: File): Promise<void> {
+  const info = await extractPptxNotes(pptx);
+  const titles = await pdfPageTitles(pdf);
+  if (planNotes(info, titles.length, false).mode === 'mismatch') throw mismatchError(titles.length, info);
+}
+
+function mismatchError(pages: number, info: PptxSlideInfo[]): Error {
+  return new Error(
+    `Das PDF hat ${pages} Seiten, die PowerPoint-Datei ${info.length} Folien (${info.filter((s) => !s.hidden).length} sichtbar). ` +
+      'Bitte das PDF aus genau dieser Datei exportieren (Datei → Exportieren → PDF) – es wurde nichts geändert.',
+  );
 }
 
 const SOURCE_NAME = { google: 'Google', file: 'der PowerPoint-Datei' } as const;
@@ -133,12 +155,7 @@ async function syncDeck(
   const included = titles.map((_, i) => i).filter((i) => plan.pages[i]?.include ?? true);
   const syncPages = included.map((i) => ({ key: keyOf(plan.pages[i]?.slide), title: titles[i] ?? '' }));
 
-  if (kind === 'file' && plan.mode === 'mismatch') {
-    throw new Error(
-      `Das PDF hat ${titles.length} Seiten, die PowerPoint-Datei ${info.length} Folien (${info.filter((s) => !s.hidden).length} sichtbar). ` +
-        'Bitte das PDF aus genau dieser Datei exportieren (Datei → Exportieren → PDF) – es wurde nichts geändert.',
-    );
-  }
+  if (kind === 'file' && plan.mode === 'mismatch') throw mismatchError(titles.length, info);
   // Ohne verlässliche Zuordnung von Seiten zu Folien lieber abbrechen, als gekennzeichnete
   // Folien zu löschen und alles neu anzuhängen
   const keyedSlides = slides.some((s) => sources[s.id]?.key);
