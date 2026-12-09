@@ -175,7 +175,7 @@ async function toJpeg(base64: string): Promise<JpegPage> {
  * (`getImageAsBase64`, PowerPointApi 1.8) und daraus ein PDF bauen. Ausgeblendete Folien
  * fehlen wie in einem echten PDF-Export – die PPTX sagt, welche es sind.
  */
-async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: number) => void): Promise<Blob> {
+async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: number) => void, width = IMAGE_WIDTH): Promise<Blob> {
   const ppt = window.PowerPoint;
   if (!ppt) throw new Error('Folienbilder gibt es in dieser PowerPoint-Fassung nicht');
   const info = await extractPptxNotes(new File([pptx], 'deck.pptx'));
@@ -188,7 +188,7 @@ async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: num
     const result: JpegPage[] = [];
     for (const slide of wanted) {
       onSlide?.(result.length, wanted.length);
-      const image = slide.getImageAsBase64({ width: IMAGE_WIDTH });
+      const image = slide.getImageAsBase64({ width });
       await context.sync();
       result.push(await toJpeg(image.value));
     }
@@ -202,14 +202,30 @@ export async function readPresentation(onSlide?: (done: number, total: number) =
   const name = documentName(office().context.document.url);
   const pptx = await readFile('pptx');
   // PowerPoint für Mac gibt oft kein PDF heraus – dann die Folien einzeln als Bild rendern
-  const pdf = await readFile('pdf').catch(async (err: unknown) => {
+  // PowerPoint für Mac und im Web scheitern oft am PDF (z. B. „interner Fehler · 5001“) – dann der Reihe
+  // nach: Folienbilder, kleinere Folienbilder, PDF in kleineren Scheiben. Scheitert alles, nennt die
+  // Meldung jeden Grund.
+  const reasons: string[] = [];
+  const attempt = async <T>(label: string, run: () => Promise<T>): Promise<T | null> => {
     try {
-      return await renderSlidesAsPdf(pptx, onSlide);
-    } catch (fallback) {
-      console.warn('Folienbilder als Ersatz fehlgeschlagen', fallback);
-      throw err;
+      return await run();
+    } catch (err) {
+      console.warn(label, err);
+      reasons.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
     }
-  });
+  };
+  const pdf =
+    (await attempt('PDF', () => readFile('pdf'))) ??
+    (await attempt('Folienbilder', () => renderSlidesAsPdf(pptx, onSlide))) ??
+    (await attempt('Folienbilder (klein)', () => renderSlidesAsPdf(pptx, onSlide, 1920))) ??
+    (await attempt('PDF in kleinen Teilen', () => readFile('pdf', 1024 * 1024)));
+  if (!pdf) {
+    throw new OfficeFileError(
+      'pdf',
+      `PowerPoint gibt die Folien hier nicht heraus (${reasons.map((r) => r.replace(/^PDF: PowerPoint konnte die Präsentation hier nicht als PDF exportieren ?/, 'PDF: ').replace(/\.$/, '')).join('; ')}).`,
+    );
+  }
   return {
     pptx: new File([pptx], name, { type: PPTX_TYPE }),
     pdf: new File([pdf], name.replace(/\.pptx$/i, '.pdf'), { type: 'application/pdf' }),
