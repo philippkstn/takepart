@@ -106,8 +106,7 @@ function Outside() {
     <div className="stack">
       <h1 className="taskpane-title">Nur in PowerPoint</h1>
       <p className="muted small">
-        Diese Seite ist der Seitenbereich des TakePart-Add-ins. Sie funktioniert nur in PowerPoint (Windows, Mac oder im Web). Wie du das
-        Add-in installierst, zeigt der TakePart-Editor unter „Importieren → Mit PowerPoint verbinden“.
+        Diese Seite läuft nur im TakePart-Add-in in PowerPoint. Einrichten: im Editor unter „Importieren → Mit PowerPoint verbinden“.
       </p>
       <a className="btn btn-ghost" href="/admin" target="_blank" rel="noreferrer">
         <ExternalLink /> TakePart öffnen
@@ -169,10 +168,10 @@ function Pair({
       <h1 className="taskpane-title">Mit TakePart verbinden</h1>
       {notice && <div className="error-box">{notice}</div>}
       <p className="small muted">
-        Code aus TakePart hier einfügen. Du findest ihn im Editor unter <strong>Importieren → Mit PowerPoint verbinden</strong>.
+        Code aus dem TakePart-Editor einfügen (<strong>Importieren → Mit PowerPoint verbinden</strong>).
       </p>
       <label className="field">
-        <span>Code</span>
+        <span className="visually-hidden">Code</span>
         <input
           className="input code-input taskpane-code"
           value={code}
@@ -183,12 +182,8 @@ function Pair({
           spellCheck={false}
           maxLength={12}
           autoFocus
-          aria-describedby="pair-hint"
         />
       </label>
-      <span id="pair-hint" className="small faint">
-        Danach schickt PowerPoint die Folien gleich zu TakePart.
-      </span>
       {error && <div className="error-box">{error}</div>}
       <button className="btn btn-primary btn-large btn-block" disabled={!valid || busy}>
         {busy ? <Spinner /> : <Link2 />} Verbinden
@@ -343,7 +338,7 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
         </div>
       )}
 
-      <p className="small faint">Nach Änderungen in PowerPoint hier klicken. Eigene Abstimmungen in TakePart bleiben an ihrem Platz.</p>
+      <p className="small faint">Nach jeder Änderung erneut schicken. Abstimmungen in TakePart bleiben erhalten.</p>
 
       <div className="row taskpane-actions">
         <a className="btn btn-ghost btn-small" href={`/admin/p/${state.id}`} target="_blank" rel="noreferrer">

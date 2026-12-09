@@ -132,14 +132,12 @@ export function PowerPointSourceDialog({
           </button>
         </div>
         <p className="muted small">
-          Wähle die PowerPoint-Datei und ein PDF, das du gerade daraus exportiert hast (in PowerPoint: Datei → Exportieren → PDF), oder
-          ziehe beide hierher. TakePart übernimmt Folienbilder, Sprechernotizen und Animationen. Neue Folien erscheinen an der passenden
-          Stelle, in PowerPoint gelöschte verschwinden (außer mit Ergebnissen), eigene Abstimmungen und Übungen dazwischen bleiben, wo sie
-          sind. Unveränderte Folien werden übersprungen. Vor jedem Abgleich entsteht eine Version.
+          PowerPoint-Datei und ein daraus exportiertes PDF wählen oder hierher ziehen. Folien, Notizen und Animationen werden übernommen,
+          eigene Abstimmungen bleiben an ihrem Platz.
         </p>
 
         <div className="row-between small muted addin-hint">
-          <span>Schneller direkt aus PowerPoint, ohne PDF-Export:</span>
+          <span>Einfacher direkt aus PowerPoint:</span>
           <button type="button" className="btn btn-ghost btn-small" onClick={onConnectAddin} disabled={busy}>
             <Plug /> Add-in verbinden
           </button>
