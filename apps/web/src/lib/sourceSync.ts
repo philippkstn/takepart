@@ -1,13 +1,22 @@
-import { planNotes, planSync, type BuildsConfig, type NotesPlan, type RawBuildRegion, type Slide } from '@slides/shared';
+import {
+  planNotes,
+  planSync,
+  type BuildsConfig,
+  type NotesPlan,
+  type PptxSlideInfo,
+  type RawBuildRegion,
+  type Slide,
+} from '@slides/shared';
 import { api, ApiError } from './api.ts';
 import { extractPptxNotes, pageBuilds, pdfPageTitles, renderPdfPages } from './importDeck.ts';
 import { uploadPage, uploadStartImage } from './uploadPage.ts';
 
 /**
- * Abgleich mit der verknüpften Google-Slides-Präsentation – im Browser, weil
- * nur hier gerendert wird. Der Server reicht PDF und PPTX von Google durch.
+ * Abgleich mit einer verknüpften Quelle – im Browser, weil nur hier gerendert wird.
+ * Google Slides: Der Server reicht PDF und PPTX von Google durch. PowerPoint: Die
+ * Vortragenden wählen die PPTX und das daraus exportierte PDF aus.
  *
- * 1. PDF + PPTX holen (Prüfsumme des PDFs aus dem Header)
+ * 1. PDF + PPTX holen (Prüfsumme des PDFs aus dem Header bzw. im Browser berechnet)
  * 2. Seiten ohne ausgeblendete Folien den Bildfolien zuordnen (`planSync`)
  * 3. Jede gebrauchte Seite rendern; unveränderte (gleiche Prüfsumme von Bild
  *    und Notizen wie beim letzten Abgleich) nicht erneut hochladen
@@ -15,7 +24,8 @@ import { uploadPage, uploadStartImage } from './uploadPage.ts';
  */
 
 export interface SyncProgress {
-  step: 'download' | 'pages' | 'saving';
+  /** `download`: von Google laden, `read`: ausgewählte Dateien lesen */
+  step: 'download' | 'read' | 'pages' | 'saving';
   done?: number;
   total?: number;
 }
@@ -69,17 +79,21 @@ type Item = {
   pageHash: string;
 };
 
-export async function syncFromGoogle(
-  presentationId: number,
-  slides: Slide[],
-  sources: Record<string, { key: string | null; hash: string | null }>,
-  baseHash: string | null,
-  onProgress: (p: SyncProgress) => void,
+export interface SyncOptions {
+  presentationId: number;
+  slides: Slide[];
+  sources: Record<string, { key: string | null; hash: string | null }>;
+  baseHash: string | null;
+  onProgress: (p: SyncProgress) => void;
   /** Rückfrage, wenn ungewöhnlich viele Folien wegfallen; ohne (automatischer Abgleich) wird abgebrochen */
-  confirmRemoval?: (count: number, total: number) => boolean | Promise<boolean>,
+  confirmRemoval?: (count: number, total: number) => boolean | Promise<boolean>;
   /** Alles neu einlesen, auch Unverändertes (z. B. nach einer Verbesserung des Imports) */
-  force = false,
-): Promise<SyncResult> {
+  force?: boolean;
+}
+
+/** Abgleich mit Google Slides: PDF und PPTX holt der Server */
+export async function syncFromGoogle(options: SyncOptions): Promise<SyncResult> {
+  const { presentationId, slides, baseHash, onProgress, force } = options;
   onProgress({ step: 'download' });
   const pdf = await download(presentationId, 'pdf');
   if (!pdf.hash) throw new Error('Google hat keine Prüfsumme geliefert');
@@ -89,20 +103,49 @@ export async function syncFromGoogle(
     return { replaced: 0, inserted: 0, removed: 0, kept: 0, unchanged: images, noChange: true };
   }
   const pptx = await download(presentationId, 'pptx');
-  const info = await extractPptxNotes(pptx.file);
-  const titles = await pdfPageTitles(pdf.file);
-  // Google-PDFs enthalten ausgeblendete Folien – die PPTX sagt, welche
-  const plan: NotesPlan = planNotes(info, titles.length, false);
-  const included = titles.map((_, i) => i).filter((i) => plan.pages[i]?.include ?? true);
-  const syncPages = included.map((i) => ({ key: plan.pages[i]?.slide?.sourceKey ?? null, title: titles[i] ?? '' }));
+  return syncDeck(options, { pdf: pdf.file, pptx: pptx.file, hash: pdf.hash, kind: 'google' });
+}
 
-  // Ohne verlässliche Zuordnung von Seiten zu Google-Folien lieber abbrechen, als gekennzeichnete
+/**
+ * Abgleich mit einer PowerPoint-Datei: PPTX und das daraus exportierte PDF. Die
+ * Folien werden über die PowerPoint-Kennung (`pptKey`) zugeordnet – bei einer aus
+ * Google heruntergeladenen PPTX über die Google-Kennung.
+ */
+export async function syncFromFiles(options: SyncOptions, pdf: File, pptx: File): Promise<SyncResult> {
+  options.onProgress({ step: 'read' });
+  // Prüfsumme nur für den bedingten Abschluss (zwei Editoren) – PowerPoint-PDFs sind nie bytegleich
+  return syncDeck(options, { pdf, pptx, hash: await sha256([pdf, pptx]), kind: 'file', name: pptx.name });
+}
+
+const SOURCE_NAME = { google: 'Google', file: 'der PowerPoint-Datei' } as const;
+
+async function syncDeck(
+  { presentationId, slides, sources, baseHash, onProgress, confirmRemoval, force = false }: SyncOptions,
+  files: { pdf: File; pptx: File; hash: string; kind: 'google' | 'file'; name?: string },
+): Promise<SyncResult> {
+  const { pdf, pptx, kind } = files;
+  const info = await extractPptxNotes(pptx);
+  const titles = await pdfPageTitles(pdf);
+  // Google-PDFs enthalten ausgeblendete Folien, PowerPoint-PDFs meist nicht – die PPTX sagt, welche
+  const plan: NotesPlan = planNotes(info, titles.length, false);
+  const keyOf = (slide: PptxSlideInfo | null | undefined) =>
+    (kind === 'google' ? slide?.sourceKey : (slide?.sourceKey ?? slide?.pptKey)) ?? null;
+  const included = titles.map((_, i) => i).filter((i) => plan.pages[i]?.include ?? true);
+  const syncPages = included.map((i) => ({ key: keyOf(plan.pages[i]?.slide), title: titles[i] ?? '' }));
+
+  if (kind === 'file' && plan.mode === 'mismatch') {
+    throw new Error(
+      `Das PDF hat ${titles.length} Seiten, die PowerPoint-Datei ${info.length} Folien (${info.filter((s) => !s.hidden).length} sichtbar). ` +
+        'Bitte das PDF aus genau dieser Datei exportieren (Datei → Exportieren → PDF) – es wurde nichts geändert.',
+    );
+  }
+  // Ohne verlässliche Zuordnung von Seiten zu Folien lieber abbrechen, als gekennzeichnete
   // Folien zu löschen und alles neu anzuhängen
   const keyedSlides = slides.some((s) => sources[s.id]?.key);
   if (keyedSlides && (plan.mode === 'mismatch' || syncPages.every((p) => !p.key))) {
     throw new Error(
-      'Die Seiten aus Google ließen sich den Folien nicht sicher zuordnen (PDF und PowerPoint-Export passen nicht zusammen). ' +
-        'Bitte später erneut abgleichen – es wurde nichts geändert.',
+      `Die Seiten aus ${SOURCE_NAME[kind]} ließen sich den Folien nicht sicher zuordnen (PDF und PowerPoint-Datei passen nicht zusammen). ` +
+        'Bitte erneut abgleichen – es wurde nichts geändert.',
     );
   }
 
@@ -115,13 +158,21 @@ export async function syncFromGoogle(
     })),
     syncPages,
   );
+  if (sync.foreign) {
+    throw new Error(
+      kind === 'file'
+        ? 'Diese PowerPoint-Datei passt zu keiner der verknüpften Folien – vermutlich eine andere Präsentation. Es wurde nichts geändert. ' +
+            'Soll sie die Folien trotzdem ersetzen, zuerst die Verknüpfung lösen.'
+        : 'Keine Folie aus Google passt zu den verknüpften Folien. Es wurde nichts geändert – bitte den Link prüfen.',
+    );
+  }
 
-  // Mehr als die Hälfte der Google-Folien weg? Eher ein Fehler beim Export als echte Löschungen
+  // Mehr als die Hälfte der verknüpften Folien weg? Eher ein Fehler beim Export als echte Löschungen
   const keyedCount = slides.filter((s) => sources[s.id]?.key).length;
   if (keyedCount >= 4 && sync.remove.length > keyedCount / 2 && !(await confirmRemoval?.(sync.remove.length, keyedCount))) {
     throw new Error(
-      `Der Abgleich würde ${sync.remove.length} von ${keyedCount} Google-Folien entfernen. Das sieht nach einem unvollständigen Export aus – ` +
-        'es wurde nichts geändert. Bitte in Google Slides prüfen und erneut abgleichen.',
+      `Der Abgleich würde ${sync.remove.length} von ${keyedCount} verknüpften Folien entfernen. Das sieht nach einem unvollständigen Export aus – ` +
+        'es wurde nichts geändert. Bitte die Quelle prüfen und erneut abgleichen.',
     );
   }
 
@@ -138,7 +189,7 @@ export async function syncFromGoogle(
   const total = slideOfPage.size + insertOfPage.size;
   onProgress({ step: 'pages', done: 0, total });
   let done = 0;
-  for await (const page of renderPdfPages(pdf.file, () => (i) => slideOfPage.has(i) || insertOfPage.has(i), regions)) {
+  for await (const page of renderPdfPages(pdf, () => (i) => slideOfPage.has(i) || insertOfPage.has(i), regions)) {
     const notes = plan.pages[page.index]?.notes ?? '';
     const pageHash = await sha256([page.full, '\u0000', notes]);
     const sourceKey = keyOfPdfPage.get(page.index) ?? null;
@@ -163,7 +214,7 @@ export async function syncFromGoogle(
   // `insert` muss in Seitenreihenfolge bleiben – renderPdfPages liefert aufsteigend
   onProgress({ step: 'saving' });
   const res = await api<{ kept: number[]; replaced: number }>(`/api/presentations/${presentationId}/source/apply`, {
-    body: { baseHash, hash: pdf.hash, replace, keys, insert, remove: sync.remove },
+    body: { baseHash, hash: files.hash, replace, keys, insert, remove: sync.remove, name: files.name },
   });
   return {
     // Neu eingelesene, aber bytegleiche Seiten lässt der Server unangetastet – sie zählen als unverändert

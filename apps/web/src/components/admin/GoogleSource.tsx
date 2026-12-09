@@ -4,12 +4,15 @@ import { Link2, RefreshCw, Unlink, X } from 'lucide-react';
 import { useState } from 'react';
 import { useEscape } from '../../lib/useEscape.ts';
 import { api, ApiError, errorMessage } from '../../lib/api.ts';
-import { syncFromGoogle, type SyncProgress, type SyncResult } from '../../lib/googleSync.ts';
+import { syncFromGoogle, type SyncProgress, type SyncResult } from '../../lib/sourceSync.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 export interface SourceInfo {
-  kind: 'google';
-  url: string;
+  kind: 'google' | 'file';
+  /** Google: Link auf die Präsentation */
+  url: string | null;
+  /** PowerPoint: Name der zuletzt abgeglichenen Datei */
+  name: string | null;
   autoSync: boolean;
   syncedHash: string | null;
   syncedAt: string | null;
@@ -21,16 +24,17 @@ export interface SourceInfo {
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : 'noch nie';
 
-export function syncSummary(r: SyncResult): string {
-  if (r.noChange) return 'Google Slides: keine Änderungen seit dem letzten Abgleich.';
+export function syncSummary(r: SyncResult, kind: SourceInfo['kind'] = 'google'): string {
+  const label = kind === 'file' ? 'PowerPoint' : 'Google Slides';
+  if (r.noChange) return `${label}: keine Änderungen seit dem letzten Abgleich.`;
   const parts = [
     r.replaced > 0 && `${r.replaced} aktualisiert`,
     r.inserted > 0 && `${r.inserted} neu`,
     r.removed > 0 && `${r.removed} entfernt`,
     r.unchanged > 0 && `${r.unchanged} unverändert`,
   ].filter(Boolean);
-  const text = `Google Slides abgeglichen: ${parts.join(', ') || 'keine Änderungen'}.`;
-  return r.kept > 0 ? `${text} ${r.kept} in Google gelöschte Folien bleiben, weil sie Ergebnisse haben – bitte selbst prüfen.` : text;
+  const text = `${label} abgeglichen: ${parts.join(', ') || 'keine Änderungen'}.`;
+  return r.kept > 0 ? `${text} ${r.kept} in ${label} gelöschte Folien bleiben, weil sie Ergebnisse haben – bitte selbst prüfen.` : text;
 }
 
 /** Abgleich ausführen (Fortschritt, Fehler); von Editor-Banner, Auto-Abgleich und Dialog genutzt */
@@ -48,26 +52,18 @@ export function useGoogleSync(
    * `force`: alles neu einlesen, auch wenn sich bei Google nichts geändert hat.
    */
   const run = async (manual = true, force = false) => {
-    if (!data?.source || progress) return;
+    if (data?.source?.kind !== 'google' || progress) return;
     setError(null);
     try {
-      const result = await syncFromGoogle(
+      const result = await syncFromGoogle({
         presentationId,
-        data.slides,
-        data.sources,
-        data.source.syncedHash,
-        setProgress,
-        manual
-          ? (count, total) =>
-              confirm({
-                title: `${count} von ${total} Folien entfernen?`,
-                text: `In Google Slides fehlen ${count} von ${total} Folien. Folien mit Ergebnissen bleiben hier erhalten.`,
-                confirmLabel: 'Entfernen',
-                danger: true,
-              })
-          : undefined,
+        slides: data.slides,
+        sources: data.sources,
+        baseHash: data.source.syncedHash,
+        onProgress: setProgress,
+        confirmRemoval: manual ? (count, total) => confirmRemoval(confirm, 'Google Slides', count, total) : undefined,
         force,
-      );
+      });
       onDone(result);
     } catch (err) {
       // Jemand anderes hat gerade abgeglichen – dessen Ergebnis laden
@@ -81,12 +77,22 @@ export function useGoogleSync(
   return { run, progress, error, clearError: () => setError(null) };
 }
 
+/** Rückfrage, wenn ein Abgleich ungewöhnlich viele verknüpfte Folien entfernen würde */
+export const confirmRemoval = (confirm: ReturnType<typeof useConfirm>, label: string, count: number, total: number) =>
+  confirm({
+    title: `${count} von ${total} Folien entfernen?`,
+    text: `In ${label} fehlen ${count} von ${total} Folien. Folien mit Ergebnissen bleiben hier erhalten.`,
+    confirmLabel: 'Entfernen',
+    danger: true,
+  });
+
 export function SyncProgressBar({ progress }: { progress: SyncProgress }) {
   const share = progress.step === 'pages' && progress.total ? (progress.done ?? 0) / progress.total : progress.step === 'saving' ? 1 : 0.05;
   return (
     <div className="stack-s" aria-live="polite">
       <span className="small muted">
         {progress.step === 'download' && 'Lade von Google Slides …'}
+        {progress.step === 'read' && 'Lese die Dateien …'}
         {progress.step === 'pages' && `Folie ${Math.min((progress.done ?? 0) + 1, progress.total ?? 0)} von ${progress.total} …`}
         {progress.step === 'saving' && 'Speichere …'}
       </span>
@@ -104,7 +110,7 @@ export function SyncProgressBar({ progress }: { progress: SyncProgress }) {
  */
 export function GoogleSourceDialog({
   presentationId,
-  source,
+  source: current,
   sync,
   live,
   onClose,
@@ -117,6 +123,8 @@ export function GoogleSourceDialog({
 }) {
   const confirm = useConfirm();
   const queryClient = useQueryClient();
+  // Mit einer PowerPoint-Datei verknüpft: hier wie unverknüpft, Verknüpfen ersetzt sie
+  const source = current?.kind === 'google' ? current : null;
   const [url, setUrl] = useState(source?.url ?? '');
   const [autoSync, setAutoSync] = useState(source?.autoSync ?? true);
   const [error, setError] = useState<string | null>(null);
@@ -167,6 +175,11 @@ export function GoogleSourceDialog({
           holt Folienbilder, Sprechernotizen und Animationen und prüft regelmäßig auf Änderungen. Neue Folien erscheinen an der passenden
           Stelle, eigene Abstimmungen und Übungen dazwischen bleiben, wo sie sind. Vor jedem Abgleich entsteht eine Version.
         </p>
+        {current?.kind === 'file' && (
+          <p className="small">
+            Diese Präsentation wird zurzeit mit der PowerPoint-Datei „{current.name}“ abgeglichen. Verknüpfen mit Google Slides ersetzt das.
+          </p>
+        )}
         <form
           className="stack-s"
           onSubmit={(e) => {

@@ -11,7 +11,11 @@ import { keepSections } from './sections.ts';
 import { snapshotVersion } from './versions.ts';
 
 /**
- * Verknüpfung mit Google Slides über den Freigabelink („Jeder mit dem Link“).
+ * Verknüpfung mit einer Quelle: Google Slides über den Freigabelink („Jeder mit dem Link“,
+ * `kind = 'google'`) oder eine PowerPoint-Datei (`kind = 'file'`, `file_id` = Dateiname).
+ * Beim Datei-Abgleich wählen die Vortragenden PPTX und PDF selbst aus – der Server
+ * holt nichts und prüft nicht im Hintergrund, nur `/source/apply` ist gemeinsam.
+ *
  *
  * Der Server holt PDF und PPTX von Google (im Browser verhindert CORS das) und
  * erkennt Änderungen an der Prüfsumme des PDFs – das ist bei unverändertem
@@ -112,9 +116,14 @@ interface SourceRow {
   error: string | null;
 }
 
+export type SourceKind = 'google' | 'file';
+
 export interface SourceInfo {
-  kind: 'google';
-  url: string;
+  kind: SourceKind;
+  /** Google: Link auf die Präsentation */
+  url: string | null;
+  /** PowerPoint: Name der zuletzt abgeglichenen Datei */
+  name: string | null;
   autoSync: boolean;
   syncedHash: string | null;
   syncedAt: Date | null;
@@ -127,9 +136,11 @@ export interface SourceInfo {
 export async function sourceInfo(db: Conn, presentationId: number): Promise<SourceInfo | null> {
   const row = await one<SourceRow>(db, 'SELECT * FROM presentation_sources WHERE presentation_id = ?', [presentationId]);
   if (!row) return null;
+  const kind: SourceKind = row.kind === 'file' ? 'file' : 'google';
   return {
-    kind: 'google',
-    url: googleUrl(row.file_id),
+    kind,
+    url: kind === 'google' ? googleUrl(row.file_id) : null,
+    name: kind === 'file' ? row.file_id : null,
     autoSync: !!row.auto_sync,
     syncedHash: row.synced_hash,
     syncedAt: row.synced_at,
@@ -142,7 +153,7 @@ export async function sourceInfo(db: Conn, presentationId: number): Promise<Sour
 /** Bei Google nachsehen, ob sich etwas geändert hat; speichert Prüfsumme bzw. Fehler */
 async function checkSource(db: Db, presentationId: number): Promise<{ changed: boolean; error: string | null } | null> {
   const row = await one<SourceRow>(db, 'SELECT * FROM presentation_sources WHERE presentation_id = ?', [presentationId]);
-  if (!row) return null;
+  if (!row || row.kind !== 'google') return null;
   try {
     const hash = sha256(await fetchGoogleExport(row.file_id, 'pdf'));
     await exec(
@@ -170,7 +181,7 @@ export async function checkSources(db: Db, edits: EditHub, log: FastifyBaseLogge
   const due = await query<{ presentation_id: number; remote_hash: string | null }>(
     db,
     `SELECT s.presentation_id, s.remote_hash FROM presentation_sources s JOIN presentations p ON p.id = s.presentation_id
-      WHERE s.auto_sync = 1
+      WHERE s.auto_sync = 1 AND s.kind = 'google'
         AND (s.checked_at IS NULL OR s.checked_at < UTC_TIMESTAMP(3) - INTERVAL ${CHECK_EVERY_MINUTES} MINUTE)
         AND p.updated_at > UTC_TIMESTAMP(3) - INTERVAL 60 DAY
       ORDER BY s.checked_at IS NOT NULL, s.checked_at
@@ -221,18 +232,49 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       if (err instanceof SourceError) return reply.code(422).send({ error: err.message });
       throw err;
     }
-    const previous = await one<{ file_id: string }>(db, 'SELECT file_id FROM presentation_sources WHERE presentation_id = ?', [id]);
+    const previous = await one<{ kind: string; file_id: string }>(
+      db,
+      'SELECT kind, file_id FROM presentation_sources WHERE presentation_id = ?',
+      [id],
+    );
+    const same = previous?.kind === 'google' && previous.file_id === fileId;
     await exec(
       db,
       `INSERT INTO presentation_sources (presentation_id, kind, file_id, auto_sync, remote_hash, checked_at)
        VALUES (?, 'google', ?, ?, ?, UTC_TIMESTAMP(3))
        ON DUPLICATE KEY UPDATE kind = 'google', file_id = VALUES(file_id), auto_sync = VALUES(auto_sync),
          remote_hash = VALUES(remote_hash), checked_at = VALUES(checked_at), error = NULL,
-         synced_hash = IF(file_id = VALUES(file_id), synced_hash, NULL)`,
-      [id, fileId, body.autoSync ? 1 : 0, hash],
+         synced_hash = IF(?, synced_hash, NULL)`,
+      [id, fileId, body.autoSync ? 1 : 0, hash, same ? 1 : 0],
     );
-    // Andere Präsentation verknüpft: alte Kennungen passen nicht mehr
-    if (previous && previous.file_id !== fileId) await exec(db, 'UPDATE slides SET source_key = NULL WHERE presentation_id = ?', [id]);
+    // Andere Präsentation oder andere Quelle verknüpft: alte Kennungen passen nicht mehr
+    if (previous && !same) await exec(db, 'UPDATE slides SET source_key = NULL WHERE presentation_id = ?', [id]);
+    notify(request, id);
+    return sourceInfo(db, id);
+  });
+
+  /**
+   * Mit einer PowerPoint-Datei verknüpfen (vor dem ersten Datei-Abgleich). Wechsel von
+   * Google: Kennungen und Stand zurücksetzen – der erste Abgleich ordnet dann der Reihe
+   * nach bzw. über die Überschriften zu. Schon verknüpft: nichts ändern (den Dateinamen
+   * setzt erst ein erfolgreicher Abgleich, `/source/apply` mit `name`).
+   */
+  app.put('/api/presentations/:id/source/file', edit, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const { name } = z.object({ name: z.string().trim().min(1).max(500) }).parse(request.body);
+    const previous = await one<{ kind: string }>(db, 'SELECT kind FROM presentation_sources WHERE presentation_id = ?', [id]);
+    const fileName = [...name].slice(0, 100).join('');
+    if (previous?.kind !== 'file') {
+      await exec(
+        db,
+        `INSERT INTO presentation_sources (presentation_id, kind, file_id, auto_sync)
+         VALUES (?, 'file', ?, 0)
+         ON DUPLICATE KEY UPDATE kind = 'file', file_id = VALUES(file_id), auto_sync = 0,
+           synced_hash = NULL, synced_at = NULL, remote_hash = NULL, checked_at = NULL, error = NULL`,
+        [id, fileName],
+      );
+      await exec(db, 'UPDATE slides SET source_key = NULL WHERE presentation_id = ?', [id]);
+    }
     notify(request, id);
     return sourceInfo(db, id);
   });
@@ -240,7 +282,10 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
   app.patch('/api/presentations/:id/source', edit, async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const { autoSync } = z.object({ autoSync: z.boolean() }).parse(request.body);
-    const result = await exec(db, 'UPDATE presentation_sources SET auto_sync = ? WHERE presentation_id = ?', [autoSync ? 1 : 0, id]);
+    const result = await exec(db, "UPDATE presentation_sources SET auto_sync = ? WHERE presentation_id = ? AND kind = 'google'", [
+      autoSync ? 1 : 0,
+      id,
+    ]);
     if (result.affectedRows === 0) return reply.code(404).send({ error: 'Keine Verknüpfung' });
     notify(request, id);
     return sourceInfo(db, id);
@@ -273,8 +318,12 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
     { ...edit, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
     async (request, reply) => {
       const { id, format } = z.object({ id: z.coerce.number().int(), format: z.enum(['pdf', 'pptx']) }).parse(request.params);
-      const row = await one<{ file_id: string }>(db, 'SELECT file_id FROM presentation_sources WHERE presentation_id = ?', [id]);
-      if (!row) return reply.code(404).send({ error: 'Keine Verknüpfung' });
+      const row = await one<{ file_id: string }>(
+        db,
+        "SELECT file_id FROM presentation_sources WHERE presentation_id = ? AND kind = 'google'",
+        [id],
+      );
+      if (!row) return reply.code(404).send({ error: 'Keine Verknüpfung mit Google Slides' });
       let data: Buffer;
       try {
         data = await fetchGoogleExport(row.file_id, format);
@@ -323,9 +372,12 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
           )
           .max(300),
         remove: z.array(z.number().int()).max(300),
+        /** PowerPoint: Name der abgeglichenen Datei – erst nach Erfolg gespeichert */
+        name: z.string().trim().min(1).max(500).optional(),
       })
       .parse(request.body);
 
+    const fileName = body.name ? [...body.name].slice(0, 100).join('') : null;
     const live_ = await one<{ id: number }>(
       db,
       'SELECT id FROM runs WHERE presentation_id = ? AND ended_at IS NULL AND rehearsal = 0 LIMIT 1',
@@ -342,9 +394,9 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       return reply.code(400).send({ error: 'Unbekanntes Folienbild' });
     }
 
-    const current = await one<{ synced_hash: string | null }>(
+    const current = await one<{ synced_hash: string | null; kind: string }>(
       db,
-      'SELECT synced_hash FROM presentation_sources WHERE presentation_id = ?',
+      'SELECT synced_hash, kind FROM presentation_sources WHERE presentation_id = ?',
       [id],
     );
     if (!current) return reply.code(404).send({ error: 'Keine Verknüpfung' });
@@ -353,7 +405,7 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
     }
     // Version nur, wenn sich an den Folien etwas ändert
     if (body.replace.length + body.insert.length + body.remove.length + body.keys.length > 0) {
-      await snapshotVersion(db, id, 'google', touchOf(request));
+      await snapshotVersion(db, id, current.kind === 'file' ? 'powerpoint' : 'google', touchOf(request));
     }
 
     type Result = { kept: number[]; replaced: number } | { error: string; status: number };
@@ -384,7 +436,7 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
           await exec(conn, 'UPDATE slides SET source_key = ? WHERE id = ?', [it.sourceKey, it.slideId]);
           continue;
         }
-        // Google ist die Quelle: Notizen kommen von dort, sobald dort welche stehen
+        // Die Quelle (Google/PowerPoint) bestimmt die Notizen, sobald dort welche stehen
         await exec(
           conn,
           `UPDATE slides SET config = ?, source_key = ?, source_hash = ?, notes = IF(? = '', notes, ?), rev = rev + 1 WHERE id = ?`,
@@ -442,8 +494,9 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       await renumber(conn, order);
       await exec(
         conn,
-        'UPDATE presentation_sources SET synced_hash = ?, synced_at = UTC_TIMESTAMP(3), error = NULL WHERE presentation_id = ?',
-        [body.hash, id],
+        `UPDATE presentation_sources SET synced_hash = ?, synced_at = UTC_TIMESTAMP(3), error = NULL,
+           file_id = IF(kind = 'file' AND ? IS NOT NULL, ?, file_id) WHERE presentation_id = ?`,
+        [body.hash, fileName, fileName, id],
       );
       return { kept: [...withResults], replaced };
     });

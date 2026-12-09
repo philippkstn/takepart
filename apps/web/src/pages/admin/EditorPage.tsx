@@ -32,6 +32,7 @@ import {
   Link2,
   Play,
   Plus,
+  Presentation as PptIcon,
   Radio,
   Settings,
   RefreshCw,
@@ -50,6 +51,7 @@ import { initials, SlideList, type SlideMenuRequest } from '../../components/adm
 import { SelectionPanel } from '../../components/admin/SelectionPanel.tsx';
 import { useSlideSelection } from '../../components/admin/useSlideSelection.ts';
 import { ReplaceImagesDialog } from '../../components/admin/ReplaceImagesDialog.tsx';
+import { PowerPointSourceDialog } from '../../components/admin/PowerPointSource.tsx';
 import { SlideForm } from '../../components/admin/SlideForm.tsx';
 import { ScheduleFields } from '../../components/admin/ScheduleFields.tsx';
 import { SlideIcon } from '../../components/slideIcons.tsx';
@@ -136,6 +138,7 @@ export default function EditorPage() {
   const [showVersions, setShowVersions] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showGoogle, setShowGoogle] = useState(false);
+  const [showPowerPoint, setShowPowerPoint] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [importing, setImporting] = useState(false);
   /** Ins Fenster gezogene Dateien für den PDF-Import */
@@ -189,7 +192,7 @@ export default function EditorPage() {
     const src = pres.data?.source;
     if (autoSynced.current || !src || !canEdit || live) return;
     autoSynced.current = true;
-    if (src.autoSync && src.changed && !src.error) void googleSync.run(false);
+    if (src.kind === 'google' && src.autoSync && src.changed && !src.error) void googleSync.run(false);
   }, [pres.data?.source, canEdit, live, googleSync]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
@@ -444,14 +447,18 @@ export default function EditorPage() {
           <SyncProgressBar progress={googleSync.progress} />
         </div>
       )}
-      {!googleSync.progress && pres.data.source?.changed && pres.data.source.syncedHash && canEdit && (
-        <div className="card card-pad google-banner row-between">
-          <span className="small">Bei Google Slides gibt es eine neue Fassung dieser Präsentation.</span>
-          <button className="btn btn-small btn-primary" onClick={() => void googleSync.run()} disabled={live}>
-            <RefreshCw /> {live ? 'Nach der Durchführung abgleichen' : 'Jetzt abgleichen'}
-          </button>
-        </div>
-      )}
+      {!googleSync.progress &&
+        pres.data.source?.kind === 'google' &&
+        pres.data.source.changed &&
+        pres.data.source.syncedHash &&
+        canEdit && (
+          <div className="card card-pad google-banner row-between">
+            <span className="small">Bei Google Slides gibt es eine neue Fassung dieser Präsentation.</span>
+            <button className="btn btn-small btn-primary" onClick={() => void googleSync.run()} disabled={live}>
+              <RefreshCw /> {live ? 'Nach der Durchführung abgleichen' : 'Jetzt abgleichen'}
+            </button>
+          </div>
+        )}
       {googleSync.error && !showGoogle && (
         <div className="error-box google-banner">
           Abgleich mit Google Slides: {googleSync.error}{' '}
@@ -567,6 +574,11 @@ export default function EditorPage() {
                   <strong>Google Slides verknüpfen</strong>
                   <span className="small muted">Folien übernehmen und bei Änderungen aktuell halten</span>
                 </button>
+                <button className="start-option" onClick={() => setShowPowerPoint(true)}>
+                  <PptIcon />
+                  <strong>Mit PowerPoint abgleichen</strong>
+                  <span className="small muted">PPTX und exportiertes PDF übernehmen – später erneut abgleichen</span>
+                </button>
                 <button className="start-option" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
                   <Sparkles />
                   <strong>Demo ansehen</strong>
@@ -671,10 +683,11 @@ export default function EditorPage() {
           items={[
             { label: 'PDF importieren …', icon: <FileUp />, run: () => openImport(selected?.id ?? null) },
             {
-              label: pres.data.source ? 'Google Slides …' : 'Google Slides verknüpfen …',
+              label: pres.data.source?.kind === 'google' ? 'Google Slides …' : 'Google Slides verknüpfen …',
               icon: <Link2 />,
               run: () => setShowGoogle(true),
             },
+            { label: 'Mit PowerPoint abgleichen …', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
             ...(slides.some((s) => s.type === 'image')
               ? [{ label: 'Folienbilder aktualisieren …', icon: <RefreshCw />, run: () => setReplacing(true) }]
               : []),
@@ -739,6 +752,18 @@ export default function EditorPage() {
           sync={googleSync}
           live={live}
           onClose={() => setShowGoogle(false)}
+        />
+      )}
+      {showPowerPoint && (
+        <PowerPointSourceDialog
+          presentationId={id}
+          source={pres.data.source}
+          live={live}
+          onClose={() => setShowPowerPoint(false)}
+          onDone={(result) => {
+            setShowPowerPoint(false);
+            toast(syncSummary(result, 'file'));
+          }}
         />
       )}
       {replacing && (

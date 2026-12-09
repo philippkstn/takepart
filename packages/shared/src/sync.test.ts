@@ -14,6 +14,8 @@ import { planSync, syncedImageConfig, type SyncPage, type SyncSlide } from './in
  *  - erste Verknüpfung eines früher per PDF importierten Decks ordnet nicht zu, weil Kennungen fehlen
  *  - leere oder doppelte Überschriften paaren falsche Folien
  *  - mehrere neue Seiten hintereinander geraten in falsche Reihenfolge
+ *  - eine ganz andere Datei (PowerPoint: anderes Deck) löscht alle verknüpften Folien und legt alles neu an,
+ *    statt als fremd erkannt zu werden – oder ein echter Abgleich mit vielen neuen Seiten gilt als fremd
  */
 
 const img = (id: number, title: string, sourceKey: string | null = null): SyncSlide => ({ id, type: 'image', title, sourceKey });
@@ -34,6 +36,7 @@ describe('planSync', () => {
       insert: [],
       remove: [],
       unmatched: [],
+      foreign: false,
     });
   });
 
@@ -107,6 +110,21 @@ describe('planSync', () => {
       { page: 0, end: true },
       { page: 1, end: true },
     ]);
+  });
+
+  it('erkennt eine fremde Datei: verknüpfte Folien, aber keine einzige Kennung passt', () => {
+    const plan = planSync(linked, [page('x1', 'Start'), page('x2', 'Ziele'), page('x3', 'Ende')]);
+    expect(plan.foreign).toBe(true);
+  });
+
+  it('hält einen Abgleich mit mindestens einer passenden Kennung nie für fremd', () => {
+    const plan = planSync(linked, [page('p1', 'Start'), page('n1', 'Neu'), page('n2', 'Neu 2'), page('n3', 'Neu 3')]);
+    expect(plan.foreign).toBe(false);
+  });
+
+  it('hält die erste Verknüpfung (noch keine Kennungen) nie für fremd', () => {
+    const plan = planSync([img(1, 'Start'), img(2, 'Ende')], [page('x1', 'Anders'), page('x2', 'Ganz anders'), page('x3', 'Neu')]);
+    expect(plan.foreign).toBe(false);
   });
 });
 

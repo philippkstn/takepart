@@ -7,7 +7,7 @@ import { useEscape } from '../../lib/useEscape.ts';
 import { SlideIcon } from '../slideIcons.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
-type Reason = 'auto' | 'named' | 'import' | 'images' | 'google' | 'run' | 'restore' | 'delete';
+type Reason = 'auto' | 'named' | 'import' | 'images' | 'google' | 'powerpoint' | 'run' | 'restore' | 'delete';
 
 const REASON_LABELS: Record<Reason, string> = {
   auto: 'Automatisch gesichert',
@@ -15,6 +15,7 @@ const REASON_LABELS: Record<Reason, string> = {
   import: 'Vor einem PDF-Import',
   images: 'Vor „Folienbilder aktualisieren“',
   google: 'Vor dem Abgleich mit Google Slides',
+  powerpoint: 'Vor dem Abgleich mit PowerPoint',
   run: 'Beim Start einer Durchführung',
   restore: 'Vor einer Wiederherstellung',
   delete: 'Vor dem Löschen einer Folie',

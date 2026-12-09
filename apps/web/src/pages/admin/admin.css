@@ -475,13 +475,17 @@ body.is-dragging-slide * {
   justify-self: center;
   width: min(100%, 760px);
 }
-.editor-empty.is-file-over {
+.editor-empty.is-file-over,
+.dialog.is-file-over {
   outline: 2px dashed var(--accent);
 }
 .start-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+.start-options > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 @media (max-width: 560px) {
   .start-options {

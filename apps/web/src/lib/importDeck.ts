@@ -499,6 +499,13 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
       .map((el) => /^Google Shape;\d+;([A-Za-z0-9_]{1,100})$/.exec(el.getAttribute('name') ?? '')?.[1])
       .find(Boolean);
     if (sourceKey) Object.assign(builds, { sourceKey });
+    // PowerPoint: Folienkennung (`p:sldId@id`, bleibt beim Umsortieren) plus die zufällige
+    // `p14:creationId` – nur die Nummer allein beginnt in jeder Präsentation bei 256
+    const sldNumber = sldId.getAttribute('id');
+    const creationId = slide?.getElementsByTagNameNS('*', 'creationId')[0]?.getAttribute('val');
+    if (sldNumber && /^\d{1,10}$/.test(sldNumber)) {
+      Object.assign(builds, { pptKey: `ppt:${sldNumber}${creationId && /^\d{1,10}$/.test(creationId) ? `:${creationId}` : ''}` });
+    }
 
     const slideRels = await rels(slidePath.replace(/([^/]+)$/, '_rels/$1.rels'));
     const notesRel = [...slideRels.values()].find((r) => r.type.endsWith('/notesSlide'));

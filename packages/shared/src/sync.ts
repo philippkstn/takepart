@@ -1,8 +1,8 @@
 /**
- * Abgleich mit einer verknüpften Google-Slides-Präsentation: ordnet die Seiten
- * des aktuellen Exports den vorhandenen Bildfolien zu.
+ * Abgleich mit einer verknüpften Quelle (Google Slides oder PowerPoint-Datei): ordnet
+ * die Seiten des aktuellen Exports den vorhandenen Bildfolien zu.
  *
- *  1. Über die Google-Kennung der Seite (`source_key`), unabhängig von der Reihenfolge –
+ *  1. Über die Kennung der Seite (`source_key`), unabhängig von der Reihenfolge –
  *     umsortierte Seiten behalten ihre Folie (und damit Notizen und Ergebnisse).
  *  2. Hat noch keine Folie eine Kennung (erste Verknüpfung eines früheren PDF-Imports)
  *     und stimmt die Anzahl, der Reihe nach.
@@ -41,6 +41,11 @@ export interface SyncPlan {
   remove: number[];
   /** Bildfolien ohne Kennung, die keiner Seite entsprechen – bleiben unverändert */
   unmatched: number[];
+  /**
+   * Es gibt verknüpfte Folien, aber keine einzige Kennung der Seiten passt: vermutlich
+   * eine andere Präsentation (z. B. falsche PowerPoint-Datei). Dann nicht anwenden.
+   */
+  foreign: boolean;
 }
 
 const norm = (title: string) => title.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -87,6 +92,8 @@ export function planSync(slides: SyncSlide[], pages: SyncPage[]): SyncPlan {
     if (sid !== undefined && !matchedSlides.has(sid)) match(i, sid);
   }
 
+  const foreign = byKey.size > 0 && matchedSlides.size === 0 && pages.length > 0;
+
   const freeSlides = images.filter((s) => !s.sourceKey && !matchedSlides.has(s.id));
   const freePages = pages.map((p, i) => ({ ...p, index: i })).filter((p) => !slideOfPage.has(p.index));
   if (images.every((s) => !s.sourceKey) && freeSlides.length === pages.length && freeSlides.length > 0) {
@@ -123,6 +130,7 @@ export function planSync(slides: SyncSlide[], pages: SyncPage[]): SyncPlan {
     insert,
     remove: images.filter((s) => s.sourceKey && !matchedSlides.has(s.id)).map((s) => s.id),
     unmatched: images.filter((s) => !s.sourceKey && !matchedSlides.has(s.id)).map((s) => s.id),
+    foreign,
   };
 }
 

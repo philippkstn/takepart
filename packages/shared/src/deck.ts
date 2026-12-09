@@ -39,6 +39,8 @@ export interface PptxSlideInfo {
   aspect?: number;
   /** Kennung der Folie bei Google Slides (aus den Formnamen „Google Shape;n;<Kennung>“), sonst fehlt sie */
   sourceKey?: string;
+  /** Kennung der Folie in der PowerPoint-Datei („ppt:<sldId>[:<creationId>]“) für den Datei-Abgleich */
+  pptKey?: string;
 }
 
 export type NotesMode = 'all-slides' | 'visible-slides' | 'mismatch' | 'none';
