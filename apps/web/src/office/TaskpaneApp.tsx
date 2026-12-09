@@ -11,7 +11,9 @@ import {
   linkedPresentation,
   OfficeFileError,
   officeHost,
+  onDocumentActivity,
   readPresentation,
+  readSlides,
   rememberPresentation,
   storedToken,
   storeToken,
@@ -22,6 +24,11 @@ import {
  * die geöffnete Präsentation per Knopfdruck abgleichen – derselbe Kern wie der
  * Datei-Abgleich im Editor (`syncWithPowerPoint`), nur holt PowerPoint PPTX und PDF.
  */
+
+/** Schalter „Änderungen automatisch schicken“ (je Gerät, Standard an) */
+const AUTO_KEY = 'takepart-auto-send';
+/** Abstand der Prüfungen – geschickt wird nach zwei gleichen Ständen, also nach 15–30 s Ruhe */
+const CHECK_MS = 15_000;
 
 type State =
   | { kind: 'loading' }
@@ -202,23 +209,40 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
   const [error, setError] = useState<{ text: string; pdf?: boolean } | null>(null);
   const [live, setLive] = useState(state.live);
   const busy = exporting || !!progress;
+  /** Für Abfragen aus Zeitgebern (der Zustand dort wäre veraltet) */
+  const busyRef = useRef(false);
+
+  // Änderungen automatisch schicken: Schalter je Gerät, zuletzt geschickter Stand je Präsentation
+  const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) !== '0');
+  /** Nach einem Fehler beim automatischen Schicken: aus, bis von Hand geschickt wird */
+  const [paused, setPaused] = useState(false);
+  const [pendingChange, setPendingChange] = useState(false);
+  const sentKey = `takepart-sent:${state.id}`;
+  const sentRef = useRef<string | null>(localStorage.getItem(sentKey));
+  const pendingRef = useRef<string | null>(null);
+  /** In PowerPoint wurde seit der letzten Prüfung gearbeitet (beim Öffnen einmal prüfen) */
+  const activity = useRef(true);
+  const checking = useRef(false);
 
   /** Stand an offene Editoren melden (Fortschrittsbalken dort) – Fehler dabei sind egal */
   const report = (progress: AddinProgress) => {
     void api(`/api/presentations/${state.id}/addin/progress`, { body: progress }).catch(() => undefined);
   };
 
-  const sync = async () => {
-    if (busy) return;
+  const sync = async (given?: { pptx: Blob; hashes: string[] }, automatic = false) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    if (!automatic) setPaused(false);
+    setPendingChange(false);
     setError(null);
     setResult(null);
     setExporting(true);
     report({ step: 'prepare' });
     try {
-      const { pptx, pdf } = await readPresentation((done, total) => {
+      const { pptx, pdf, hashes } = await readPresentation((done, total) => {
         setRendering({ done, total });
         report({ step: 'prepare', done, total });
-      });
+      }, given);
       setExporting(false);
       setRendering(null);
       const res = await syncWithPowerPoint(state.id, pdf, pptx, {
@@ -231,8 +255,11 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
         confirmRemoval: (count, total) => confirmRemoval(confirm, 'PowerPoint', count, total),
       });
       setLive(false);
+      sentRef.current = hashes.join(',');
+      localStorage.setItem(sentKey, sentRef.current);
       const summary = syncSummary(res, 'file', true);
-      setResult(summary);
+      const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      setResult(automatic ? `${summary} (automatisch, ${time})` : summary);
       report({ step: 'done', message: summary });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onDisconnected(err.message);
@@ -244,8 +271,10 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
             ? { text: 'Jemand anderes hat gerade abgeglichen. Bitte das Ergebnis in TakePart prüfen und bei Bedarf erneut abgleichen.' }
             : { text: errorMessage(err) };
       setError(shown);
+      if (automatic) setPaused(true);
       report({ step: 'error', message: shown.text.slice(0, 500) });
     } finally {
+      busyRef.current = false;
       setExporting(false);
       setRendering(null);
       setProgress(null);
@@ -260,6 +289,58 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
       void sync();
     }
   }, [state.fresh, state.live]);
+
+  /**
+   * Prüft, ob sich Folien seit dem letzten Schicken geändert haben (nur nach Arbeit in PowerPoint).
+   * Geschickt wird erst, wenn derselbe geänderte Stand bei der nächsten Prüfung noch gilt – mitten
+   * im Tippen nicht. PowerPoint rendert dann nur die geänderten Folien neu.
+   */
+  const check = async () => {
+    if (busyRef.current || checking.current || !activity.current) return;
+    checking.current = true;
+    activity.current = false;
+    try {
+      const slides = await readSlides();
+      const fingerprint = slides.hashes.join(',');
+      if (fingerprint === sentRef.current) {
+        pendingRef.current = null;
+        setPendingChange(false);
+      } else if (fingerprint === pendingRef.current) {
+        pendingRef.current = null;
+        await sync(slides, true);
+      } else {
+        pendingRef.current = fingerprint;
+        // Nächste Runde sicher prüfen, auch ohne weiteren Auswahlwechsel
+        activity.current = true;
+        setPendingChange(true);
+      }
+    } catch (err) {
+      console.warn('Änderungen prüfen fehlgeschlagen', err);
+    } finally {
+      checking.current = false;
+    }
+  };
+  const checkRef = useRef(check);
+  checkRef.current = check;
+
+  useEffect(() => {
+    if (!auto || live || paused) return;
+    const off = onDocumentActivity(() => {
+      activity.current = true;
+    });
+    const timer = window.setInterval(() => void checkRef.current(), CHECK_MS);
+    return () => {
+      off();
+      window.clearInterval(timer);
+    };
+  }, [auto, live, paused]);
+
+  const toggleAuto = (on: boolean) => {
+    setAuto(on);
+    setPaused(false);
+    localStorage.setItem(AUTO_KEY, on ? '1' : '0');
+    activity.current = true;
+  };
 
   /** Durchführung beendet? (Der Seitenbereich bleibt oft lange offen) */
   const recheck = async () => {
@@ -338,7 +419,19 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
         </div>
       )}
 
-      <p className="small faint">Nach jeder Änderung erneut schicken. Abstimmungen in TakePart bleiben erhalten.</p>
+      <label className="switch small">
+        <input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} />
+        Änderungen automatisch schicken
+      </label>
+      <p className="small faint">
+        {!auto
+          ? 'Nach jeder Änderung erneut schicken. Abstimmungen in TakePart bleiben erhalten.'
+          : paused
+            ? 'Automatisch angehalten – „An TakePart schicken“ startet es wieder.'
+            : pendingChange
+              ? 'Änderung erkannt – wird gleich geschickt …'
+              : 'Erkennt Änderungen beim Arbeiten und schickt nur geänderte Folien. Abstimmungen in TakePart bleiben erhalten.'}
+      </p>
 
       <div className="row taskpane-actions">
         <a className="btn btn-ghost btn-small" href={`/admin/p/${state.id}`} target="_blank" rel="noreferrer">

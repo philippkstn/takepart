@@ -6,6 +6,7 @@
 
 import { extractPptxNotes } from '../lib/importDeck.ts';
 import { imagesToPdf, type ImagePage } from './imagePdf.ts';
+import { slideHashes } from './slideHashes.ts';
 
 interface AsyncResult<T> {
   status: 'succeeded' | 'failed';
@@ -23,11 +24,14 @@ interface OfficeFile {
 interface OfficeApi {
   onReady(): Promise<{ host: string | null; platform: string | null }>;
   FileType: { Compressed: string; Pdf: string };
+  EventType: { DocumentSelectionChanged: string };
   context: {
     diagnostics?: { platform?: string; version?: string };
     document: {
       url?: string | null;
       getFileAsync(type: string, options: { sliceSize: number }, callback: (result: AsyncResult<OfficeFile>) => void): void;
+      addHandlerAsync(eventType: string, handler: () => void, callback?: (result: AsyncResult<void>) => void): void;
+      removeHandlerAsync(eventType: string, options: { handler: () => void }, callback?: (result: AsyncResult<void>) => void): void;
       settings: {
         get(name: string): unknown;
         set(name: string, value: unknown): void;
@@ -230,7 +234,13 @@ function within<T>(promise: Promise<T>, ms: number, message: string): Promise<T>
  * (auch für die folgenden Folien). Die zuletzt erfolgreiche Breite merkt sich das Gerät, versucht
  * wird aber immer wieder die größte, die einmal ging.
  */
-async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: number) => void): Promise<Blob> {
+/**
+ * Folienbilder des letzten Durchlaufs je Prüfsumme der Folie (`slideHashes`): Beim nächsten Schicken
+ * rendert PowerPoint nur geänderte Folien neu. Nur im Speicher, nur für die aktuelle Präsentation.
+ */
+let imageCache = new Map<string, ImagePage>();
+
+async function renderSlidesAsPdf(pptx: Blob, hashes: string[], onSlide?: (done: number, total: number) => void): Promise<Blob> {
   const ppt = window.PowerPoint;
   if (!ppt) throw new Error('Folienbilder gibt es in dieser PowerPoint-Fassung nicht');
   const info = await extractPptxNotes(new File([pptx], 'deck.pptx'));
@@ -245,8 +255,18 @@ async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: num
   const remembered = IMAGE_WIDTHS.indexOf(Number(localStorage.getItem(IMAGE_WIDTH_KEY)));
   let level = remembered >= 0 ? remembered : 0;
   const pages: ImagePage[] = [];
+  const cache = new Map<string, ImagePage>();
+  // Nur zuordnen, wenn PowerPoint und PPTX gleich viele Folien haben
+  const hashOf = (index: number) => (count === hashes.length ? hashes[index] : undefined);
   for (const index of wanted) {
     onSlide?.(pages.length, wanted.length);
+    const hash = hashOf(index);
+    const cached = hash ? imageCache.get(hash) : undefined;
+    if (cached) {
+      pages.push(cached);
+      cache.set(hash!, cached);
+      continue;
+    }
     for (;;) {
       const width = IMAGE_WIDTHS[level]!;
       try {
@@ -259,7 +279,9 @@ async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: num
           slideTimeout(width),
           `Folie ${pages.length + 1} kam nicht (${width} px)`,
         );
-        pages.push(await toPdfImage(base64));
+        const page = await toPdfImage(base64);
+        pages.push(page);
+        if (hash) cache.set(hash, page);
         break;
       } catch (err) {
         if (level >= IMAGE_WIDTHS.length - 1) throw err;
@@ -269,13 +291,19 @@ async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: num
     }
   }
   localStorage.setItem(IMAGE_WIDTH_KEY, String(IMAGE_WIDTHS[level]));
+  imageCache = cache;
   return imagesToPdf(pages);
 }
 
 /** PPTX und PDF der geöffneten Präsentation (erst PPTX, dann PDF – nie zwei Dateien zugleich offen) */
-export async function readPresentation(onSlide?: (done: number, total: number) => void): Promise<{ pptx: File; pdf: File }> {
+export async function readPresentation(
+  onSlide?: (done: number, total: number) => void,
+  /** Schon gelesene PPTX samt Prüfsummen (automatisches Schicken) – sonst neu lesen */
+  given?: { pptx: Blob; hashes: string[] },
+): Promise<{ pptx: File; pdf: File; hashes: string[] }> {
   const name = documentName(office().context.document.url);
-  const pptx = await readFile('pptx');
+  const pptx = given?.pptx ?? (await readFile('pptx'));
+  const hashes = given?.hashes ?? (await slideHashes(pptx));
   // PowerPoint für Mac und im Web scheitern oft am PDF (z. B. „interner Fehler · 5001“) – dann der Reihe
   // nach: Folienbilder, kleinere Folienbilder, PDF in kleineren Scheiben. Scheitert alles, nennt die
   // Meldung jeden Grund.
@@ -294,7 +322,7 @@ export async function readPresentation(onSlide?: (done: number, total: number) =
   const pdfBroken = localStorage.getItem(PDF_BROKEN) === '1';
   const pdf =
     (pdfBroken ? null : await attempt('PDF', () => readFile('pdf'))) ??
-    (await attempt('Folienbilder', () => renderSlidesAsPdf(pptx, onSlide)).then((images) => {
+    (await attempt('Folienbilder', () => renderSlidesAsPdf(pptx, hashes, onSlide)).then((images) => {
       if (images && !pdfBroken) localStorage.setItem(PDF_BROKEN, '1');
       return images;
     })) ??
@@ -310,6 +338,35 @@ export async function readPresentation(onSlide?: (done: number, total: number) =
   return {
     pptx: new File([pptx], name, { type: PPTX_TYPE }),
     pdf: new File([pdf], name.replace(/\.pptx$/i, '.pdf'), { type: 'application/pdf' }),
+    hashes,
+  };
+}
+
+/** Die geöffnete Präsentation als PPTX samt Prüfsumme je Folie – zum Erkennen von Änderungen */
+export async function readSlides(): Promise<{ pptx: Blob; hashes: string[] }> {
+  const pptx = await readFile('pptx');
+  return { pptx, hashes: await slideHashes(pptx) };
+}
+
+/**
+ * Meldet, dass in PowerPoint gearbeitet wird (Auswahlwechsel – ein Ereignis für geänderte Inhalte
+ * gibt es nicht). Liefert die Abmeldung.
+ */
+export function onDocumentActivity(handler: () => void): () => void {
+  const api = window.Office;
+  if (!api?.EventType?.DocumentSelectionChanged) return () => undefined;
+  const type = api.EventType.DocumentSelectionChanged;
+  try {
+    api.context.document.addHandlerAsync(type, handler);
+  } catch {
+    return () => undefined;
+  }
+  return () => {
+    try {
+      api.context.document.removeHandlerAsync(type, { handler });
+    } catch {
+      /* Seitenbereich wird ohnehin geschlossen */
+    }
   };
 }
 
