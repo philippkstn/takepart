@@ -34,6 +34,8 @@ export interface SyncResult {
   replaced: number;
   inserted: number;
   removed: number;
+  /** Reihenfolge der Quelle übernommen (Folien verschoben) */
+  moved?: boolean;
   /** In Google gelöscht, aber wegen Ergebnissen behalten */
   kept: number;
   unchanged: number;
@@ -231,13 +233,14 @@ async function syncDeck(
   // `insert` muss in Seitenreihenfolge bleiben – renderPdfPages liefert aufsteigend
   onProgress({ step: 'saving' });
   const res = await api<{ kept: number[]; replaced: number }>(`/api/presentations/${presentationId}/source/apply`, {
-    body: { baseHash, hash: files.hash, replace, keys, insert, remove: sync.remove, name: files.name },
+    body: { baseHash, hash: files.hash, replace, keys, insert, remove: sync.remove, order: sync.order, name: files.name },
   });
   return {
     // Neu eingelesene, aber bytegleiche Seiten lässt der Server unangetastet – sie zählen als unverändert
     replaced: res.replaced,
     inserted: insert.length,
     removed: sync.remove.length - res.kept.length,
+    moved: !!sync.order,
     kept: res.kept.length,
     unchanged: unchanged + replace.length - res.replaced,
   };

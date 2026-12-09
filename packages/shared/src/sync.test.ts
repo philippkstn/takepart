@@ -16,6 +16,14 @@ import { planSync, syncedImageConfig, type SyncPage, type SyncSlide } from './in
  *  - mehrere neue Seiten hintereinander geraten in falsche Reihenfolge
  *  - eine ganz andere Datei (PowerPoint: anderes Deck) löscht alle verknüpften Folien und legt alles neu an,
  *    statt als fremd erkannt zu werden – oder ein echter Abgleich mit vielen neuen Seiten gilt als fremd
+ *
+ * Umsortieren (die Reihenfolge der Quelle gilt):
+ *  - in der Quelle umsortierte Seiten bleiben hier in der alten Reihenfolge stehen
+ *  - eine Abstimmung hinter einer Folie bleibt beim Umsortieren an der alten Stelle zurück, statt mitzuwandern
+ *  - interaktive Folien vor der ersten Bildfolie werden mitverschoben
+ *  - unveränderte Reihenfolge meldet trotzdem eine Umsortierung (unnötige Version)
+ *  - Bildfolien ohne Zuordnung (eigene Bilder, wegen Ergebnissen behaltene) gehen verloren oder erscheinen doppelt
+ *  - eine neue Seite landet nach dem Umsortieren an der alten statt an der neuen Stelle
  */
 
 const img = (id: number, title: string, sourceKey: string | null = null): SyncSlide => ({ id, type: 'image', title, sourceKey });
@@ -37,6 +45,7 @@ describe('planSync', () => {
       remove: [],
       unmatched: [],
       foreign: false,
+      order: null,
     });
   });
 
@@ -125,6 +134,38 @@ describe('planSync', () => {
   it('hält die erste Verknüpfung (noch keine Kennungen) nie für fremd', () => {
     const plan = planSync([img(1, 'Start'), img(2, 'Ende')], [page('x1', 'Anders'), page('x2', 'Ganz anders'), page('x3', 'Neu')]);
     expect(plan.foreign).toBe(false);
+  });
+});
+
+describe('planSync: Reihenfolge der Quelle', () => {
+  // Abstimmung 10 gehört zu „Ziele“, 11 zu „Ende“, 9 steht vor allen Bildfolien
+  const linked = [poll(9), img(1, 'Start', 'p1'), img(2, 'Ziele', 'p2'), poll(10), img(3, 'Ende', 'p3'), poll(11)];
+
+  it('übernimmt umsortierte Seiten; Abstimmungen wandern mit ihrer Folie, Folien davor bleiben vorn', () => {
+    const plan = planSync(linked, [page('p3', 'Ende'), page('p1', 'Start'), page('p2', 'Ziele')]);
+    expect(plan.order).toEqual([9, 3, 11, 1, 2, 10]);
+    expect(plan.insert).toEqual([]);
+    expect(plan.remove).toEqual([]);
+  });
+
+  it('meldet bei unveränderter Reihenfolge keine Umsortierung', () => {
+    const plan = planSync(linked, [page('p1', 'Start'), page('p2', 'Ziele'), page('p3', 'Ende')]);
+    expect(plan.order).toBeNull();
+  });
+
+  it('nimmt Bildfolien ohne Zuordnung und zu entfernende mit ihrer vorigen Folie mit – keine fehlt, keine doppelt', () => {
+    const slides = [img(1, 'Start', 'p1'), img(5, 'Eigenes Bild'), img(2, 'Ziele', 'p2'), img(6, 'Weg', 'p6'), img(3, 'Ende', 'p3')];
+    const plan = planSync(slides, [page('p2', 'Ziele'), page('p1', 'Start'), page('p3', 'Ende')]);
+    expect(plan.order).toEqual([2, 6, 1, 5, 3]);
+    expect(plan.remove).toEqual([6]);
+    expect(plan.unmatched).toEqual([5]);
+  });
+
+  it('fügt eine neue Seite nach dem Umsortieren an ihrer neuen Stelle ein', () => {
+    const plan = planSync(linked, [page('p2', 'Ziele'), page('p9', 'Neu'), page('p1', 'Start'), page('p3', 'Ende')]);
+    expect(plan.order).toEqual([9, 2, 10, 1, 3, 11]);
+    // vor „Start“ – das nach dem Umsortieren hinter „Ziele“ und seiner Abstimmung steht
+    expect(plan.insert).toEqual([{ page: 1, before: 1 }]);
   });
 });
 

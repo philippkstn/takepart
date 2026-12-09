@@ -8,6 +8,8 @@
  *     und stimmt die Anzahl, der Reihe nach.
  *  3. Sonst über die Überschriften (längste gemeinsame Folge, leere zählen nie).
  *
+ * Umsortierte Seiten verschieben ihre Folie samt der Folien dahinter (`order`).
+ *
  * Nicht zugeordnete Seiten werden eingefügt – vor der Folie der nächsten
  * zugeordneten Seite (eine Abstimmung hinter der vorigen Folie bleibt dort),
  * am Ende hinter der letzten zugeordneten. Entfernt werden nur Folien mit
@@ -46,6 +48,13 @@ export interface SyncPlan {
    * eine andere Präsentation (z. B. falsche PowerPoint-Datei). Dann nicht anwenden.
    */
   foreign: boolean;
+  /**
+   * Neue Reihenfolge aller vorhandenen Folien, wenn die Quelle umsortiert wurde (sonst `null`):
+   * Jede zugeordnete Bildfolie wandert mit den Folien dahinter bis zur nächsten zugeordneten
+   * (Abstimmungen, eigene Bilder, zu entfernende); Folien vor der ersten bleiben vorn.
+   * Einfügen (`insert`) bezieht sich auf diese neue Reihenfolge.
+   */
+  order: number[] | null;
 }
 
 const norm = (title: string) => title.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -125,12 +134,25 @@ export function planSync(slides: SyncSlide[], pages: SyncPage[]): SyncPlan {
     insert.push(prev !== undefined ? { page: i, after: prev } : { page: i, end: true });
   }
 
+  // Blöcke: jede zugeordnete Bildfolie mit allem bis zur nächsten; davor der Vorspann
+  const pageOfSlide = new Map([...slideOfPage.entries()].map(([pg, sid]) => [sid, pg]));
+  const lead: number[] = [];
+  const blocks: { page: number; ids: number[] }[] = [];
+  for (const s of slides) {
+    const pg = pageOfSlide.get(s.id);
+    if (pg !== undefined) blocks.push({ page: pg, ids: [s.id] });
+    else (blocks.at(-1)?.ids ?? lead).push(s.id);
+  }
+  const sorted = [...blocks].sort((a, b) => a.page - b.page);
+  const order = sorted.some((b, i) => b !== blocks[i]) ? [...lead, ...sorted.flatMap((b) => b.ids)] : null;
+
   return {
     replace,
     insert,
     remove: images.filter((s) => s.sourceKey && !matchedSlides.has(s.id)).map((s) => s.id),
     unmatched: images.filter((s) => !s.sourceKey && !matchedSlides.has(s.id)).map((s) => s.id),
     foreign,
+    order,
   };
 }
 

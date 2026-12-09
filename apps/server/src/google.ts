@@ -372,6 +372,8 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
           )
           .max(300),
         remove: z.array(z.number().int()).max(300),
+        /** Quelle umsortiert: neue Reihenfolge aller Folien (`planSync.order`), vor Entfernen und Einfügen */
+        order: z.array(z.number().int()).max(1000).nullable().default(null),
         /** PowerPoint: Name der abgeglichenen Datei – erst nach Erfolg gespeichert */
         name: z.string().trim().min(1).max(500).optional(),
       })
@@ -404,7 +406,7 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       return reply.code(409).send({ error: 'Die Präsentation wurde gerade schon abgeglichen' });
     }
     // Version nur, wenn sich an den Folien etwas ändert
-    if (body.replace.length + body.insert.length + body.remove.length + body.keys.length > 0) {
+    if (body.replace.length + body.insert.length + body.remove.length + body.keys.length > 0 || body.order) {
       await snapshotVersion(db, id, current.kind === 'file' ? 'powerpoint' : 'google', touchOf(request));
     }
 
@@ -426,6 +428,14 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       const images = new Map(rows.filter((r) => r.type === 'image').map((r) => [r.id, json<Record<string, unknown>>(r.config)]));
       if ([...body.replace.map((r) => r.slideId), ...body.keys.map((k) => k.slideId), ...body.remove].some((sid) => !images.has(sid))) {
         return { error: 'Die Folien haben sich inzwischen geändert – bitte erneut abgleichen', status: 409 };
+      }
+      // Vor jedem Schreiben: ein zurückgegebener Fehler bricht die Transaktion nicht ab
+      if (body.order) {
+        // Muss genau die vorhandenen Folien enthalten – sonst hat sich inzwischen etwas geändert
+        const ids = new Set(rows.map((r) => r.id));
+        if (body.order.length !== ids.size || new Set(body.order).size !== ids.size || body.order.some((sid) => !ids.has(sid))) {
+          return { error: 'Die Folien haben sich inzwischen geändert – bitte erneut abgleichen', status: 409 };
+        }
       }
 
       let replaced = 0;
@@ -468,7 +478,7 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         await exec(conn, 'DELETE FROM slides WHERE id IN (?)', [drop]);
       }
 
-      const order = rows.map((r) => r.id).filter((sid) => !drop.includes(sid));
+      const order = (body.order ?? rows.map((r) => r.id)).filter((sid) => !drop.includes(sid));
       const lastAfter = new Map<number, number>();
       for (const it of body.insert) {
         const created = await insertSlide(

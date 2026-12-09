@@ -32,6 +32,7 @@ export function syncSummary(r: SyncResult, kind: SourceInfo['kind'] = 'google'):
     r.inserted > 0 && `${r.inserted} neu`,
     r.removed > 0 && `${r.removed} entfernt`,
     r.unchanged > 0 && `${r.unchanged} unverändert`,
+    r.moved && 'Reihenfolge übernommen',
   ].filter(Boolean);
   const text = `${label} abgeglichen: ${parts.join(', ') || 'keine Änderungen'}.`;
   return r.kept > 0 ? `${text} ${r.kept} in ${label} gelöschte Folien bleiben, weil sie Ergebnisse haben – bitte selbst prüfen.` : text;
