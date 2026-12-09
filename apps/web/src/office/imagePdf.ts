@@ -1,15 +1,18 @@
 /**
- * Schlichtes PDF aus Folienbildern (je Seite ein JPEG, seitenfüllend) – Ersatz, wenn PowerPoint
- * die Präsentation nicht als PDF herausgibt (PowerPoint für Mac). Der Abgleich rendert es wie
+ * Schlichtes PDF aus Folienbildern (je Seite ein Bild, seitenfüllend: JPEG oder verlustfrei als
+ * zlib-komprimierte RGB-Pixel) – Ersatz, wenn PowerPoint
+ * die Präsentation nicht als PDF herausgibt (PowerPoint für Mac und im Web). Der Abgleich rendert es wie
  * jedes andere PDF; Text gibt es darin nicht (Titel kommen dann aus der PPTX).
  */
-export interface JpegPage {
+export interface ImagePage {
   data: Uint8Array;
   width: number;
   height: number;
+  /** `jpeg`: JPEG-Datei; `flate`: RGB-Pixel (8 Bit je Kanal), zlib-komprimiert */
+  format: 'jpeg' | 'flate';
 }
 
-export function imagesToPdf(pages: JpegPage[]): Blob {
+export function imagesToPdf(pages: ImagePage[]): Blob {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];
   const offsets: number[] = [];
@@ -42,7 +45,7 @@ export function imagesToPdf(pages: JpegPage[]): Blob {
     ]);
     object(id + 1, [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`]);
     object(id + 2, [
-      `<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${page.data.length} >>\nstream\n`,
+      `<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /${page.format === 'jpeg' ? 'DCTDecode' : 'FlateDecode'} /Length ${page.data.length} >>\nstream\n`,
       page.data,
       '\nendstream',
     ]);

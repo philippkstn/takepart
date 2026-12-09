@@ -5,7 +5,7 @@
  */
 
 import { extractPptxNotes } from '../lib/importDeck.ts';
-import { imagesToPdf, type JpegPage } from './imagePdf.ts';
+import { imagesToPdf, type ImagePage } from './imagePdf.ts';
 
 interface AsyncResult<T> {
   status: 'succeeded' | 'failed';
@@ -154,16 +154,29 @@ export function documentName(url: string | null | undefined): string {
 /** Merker je Gerät: PowerPoint gibt hier kein PDF heraus, die Folienbilder klappen */
 const PDF_BROKEN = 'takepart-pdf-broken';
 
-/** Breite der Folienbilder im Ersatzweg – so groß wie das Druckbild beim PDF-Import */
-const IMAGE_WIDTH = 3840;
+/**
+ * Breiten der Folienbilder, groß zuerst: 3840 wie das Druckbild beim PDF-Import. PowerPoint im Web
+ * reicht große Bilder (Base64, bei Fotos 15–20 MB) teils nicht durch – dann je Folie kleiner.
+ */
+const IMAGE_WIDTHS = [3840, 2560, 1920, 1280];
+/** Merker je Gerät: größte Breite, die zuletzt geklappt hat */
+const IMAGE_WIDTH_KEY = 'takepart-image-width';
 
-async function toJpeg(base64: string): Promise<JpegPage> {
+function decodeBase64(base64: string): Uint8Array<ArrayBuffer> {
   // Kein fetch auf eine data:-URL – die CSP der Add-in-Seite erlaubt in connect-src nur die eigene Adresse
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  const png = new Blob([bytes], { type: 'image/png' });
-  const bitmap = await createImageBitmap(png);
+  return bytes;
+}
+
+/**
+ * PNG aus PowerPoint → Bild für das PDF. Bis 1920 px verlustfrei (RGB, zlib) – sonst käme zur
+ * Kompression beim Hochladen eine zweite hinzu; größere als JPEG 0,95, damit das PDF nicht
+ * Hunderte MB groß wird.
+ */
+async function toPdfImage(base64: string): Promise<ImagePage> {
+  const bitmap = await createImageBitmap(new Blob([decodeBase64(base64)], { type: 'image/png' }));
   const canvas = document.createElement('canvas');
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
@@ -172,13 +185,26 @@ async function toJpeg(base64: string): Promise<JpegPage> {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
-  const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
-  if (!jpeg) throw new Error('Folienbild ließ sich nicht umwandeln');
-  return { data: new Uint8Array(await jpeg.arrayBuffer()), width: canvas.width, height: canvas.height };
+  const { width, height } = canvas;
+  if (width > 1920 || typeof CompressionStream === 'undefined') {
+    const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+    if (!jpeg) throw new Error('Folienbild ließ sich nicht umwandeln');
+    return { data: new Uint8Array(await jpeg.arrayBuffer()), width, height, format: 'jpeg' };
+  }
+  const rgba = ctx.getImageData(0, 0, width, height).data;
+  const rgb = new Uint8Array(width * height * 3);
+  for (let p = 0, q = 0; p < rgba.length; p += 4, q += 3) {
+    rgb[q] = rgba[p]!;
+    rgb[q + 1] = rgba[p + 1]!;
+    rgb[q + 2] = rgba[p + 2]!;
+  }
+  // 'deflate' = zlib-Format, genau das erwartet FlateDecode
+  const zipped = await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer();
+  return { data: new Uint8Array(zipped), width, height, format: 'flate' };
 }
 
-/** Nach so langer Zeit ohne Bild gilt eine Folie als hängend (sonst bliebe der Seitenbereich ewig stehen) */
-const SLIDE_TIMEOUT_MS = 60_000;
+/** Wie lange eine Folie in dieser Breite höchstens dauern darf, bevor es kleiner versucht wird */
+const slideTimeout = (width: number) => (width > 1920 ? 25_000 : 60_000);
 
 function within<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -196,16 +222,15 @@ function within<T>(promise: Promise<T>, ms: number, message: string): Promise<T>
   });
 }
 
-/** PowerPoint im Web reicht Bilder als Base64 durch seinen Nachrichtenkanal – große bleiben dort hängen */
-const isWeb = () => window.Office?.context.diagnostics?.platform === 'OfficeOnline';
-
 /**
  * Ersatz für den PDF-Export: jede sichtbare Folie über die PowerPoint-API als Bild rendern
  * (`getImageAsBase64`, PowerPointApi 1.8) und daraus ein PDF bauen. Ausgeblendete Folien
  * fehlen wie in einem echten PDF-Export – die PPTX sagt, welche es sind. Je Folie ein eigener
- * Durchlauf mit Zeitgrenze, damit eine hängende Folie nicht alles anhält.
+ * Durchlauf mit Zeitgrenze; klappt eine Breite nicht, geht es mit der nächstkleineren weiter
+ * (auch für die folgenden Folien). Die zuletzt erfolgreiche Breite merkt sich das Gerät, versucht
+ * wird aber immer wieder die größte, die einmal ging.
  */
-async function renderSlidesAsPdf(pptx: Blob, onSlide: ((done: number, total: number) => void) | undefined, width: number): Promise<Blob> {
+async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: number) => void): Promise<Blob> {
   const ppt = window.PowerPoint;
   if (!ppt) throw new Error('Folienbilder gibt es in dieser PowerPoint-Fassung nicht');
   const info = await extractPptxNotes(new File([pptx], 'deck.pptx'));
@@ -217,20 +242,33 @@ async function renderSlidesAsPdf(pptx: Blob, onSlide: ((done: number, total: num
   });
   // Passt die Folienzahl nicht zur PPTX, lieber alle nehmen – der Abgleich prüft die Anzahl
   const wanted = Array.from({ length: count }, (_, i) => i).filter((i) => count !== info.length || !info[i]?.hidden);
-  const pages: JpegPage[] = [];
+  const remembered = IMAGE_WIDTHS.indexOf(Number(localStorage.getItem(IMAGE_WIDTH_KEY)));
+  let level = remembered >= 0 ? remembered : 0;
+  const pages: ImagePage[] = [];
   for (const index of wanted) {
     onSlide?.(pages.length, wanted.length);
-    const base64 = await within(
-      ppt.run(async (context) => {
-        const image = context.presentation.slides.getItemAt(index).getImageAsBase64({ width });
-        await context.sync();
-        return image.value;
-      }),
-      SLIDE_TIMEOUT_MS,
-      `Folie ${pages.length + 1} kam nach ${SLIDE_TIMEOUT_MS / 1000} s nicht (${width} px)`,
-    );
-    pages.push(await toJpeg(base64));
+    for (;;) {
+      const width = IMAGE_WIDTHS[level]!;
+      try {
+        const base64 = await within(
+          ppt.run(async (context) => {
+            const image = context.presentation.slides.getItemAt(index).getImageAsBase64({ width });
+            await context.sync();
+            return image.value;
+          }),
+          slideTimeout(width),
+          `Folie ${pages.length + 1} kam nicht (${width} px)`,
+        );
+        pages.push(await toPdfImage(base64));
+        break;
+      } catch (err) {
+        if (level >= IMAGE_WIDTHS.length - 1) throw err;
+        console.warn(`Folienbild in ${width} px fehlgeschlagen, versuche kleiner`, err);
+        level++;
+      }
+    }
   }
+  localStorage.setItem(IMAGE_WIDTH_KEY, String(IMAGE_WIDTHS[level]));
   return imagesToPdf(pages);
 }
 
@@ -254,15 +292,12 @@ export async function readPresentation(onSlide?: (done: number, total: number) =
   // Ist das PDF hier schon einmal gescheitert (PowerPoint im Web: nach rund einer Minute „5001“),
   // gleich mit den Folienbildern anfangen
   const pdfBroken = localStorage.getItem(PDF_BROKEN) === '1';
-  // Im Web kleinere Bilder (Nachrichtenkanal), sonst so groß wie das Druckbild beim PDF-Import
-  const [large, small] = isWeb() ? [1920, 1280] : [IMAGE_WIDTH, 1920];
   const pdf =
     (pdfBroken ? null : await attempt('PDF', () => readFile('pdf'))) ??
-    (await attempt('Folienbilder', () => renderSlidesAsPdf(pptx, onSlide, large)).then((images) => {
+    (await attempt('Folienbilder', () => renderSlidesAsPdf(pptx, onSlide)).then((images) => {
       if (images && !pdfBroken) localStorage.setItem(PDF_BROKEN, '1');
       return images;
     })) ??
-    (await attempt('Folienbilder (klein)', () => renderSlidesAsPdf(pptx, onSlide, small))) ??
     (await attempt('PDF in kleinen Teilen', () => readFile('pdf', 1024 * 1024)));
   if (!pdf) {
     // Nächstes Mal wieder mit dem PDF anfangen
