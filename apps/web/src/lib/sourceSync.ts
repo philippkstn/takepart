@@ -110,8 +110,8 @@ export async function syncFromGoogle(options: SyncOptions): Promise<SyncResult> 
 
 /**
  * Abgleich mit einer PowerPoint-Datei: PPTX und das daraus exportierte PDF. Die
- * Folien werden über die PowerPoint-Kennung (`pptKey`) zugeordnet – bei einer aus
- * Google heruntergeladenen PPTX über die Google-Kennung.
+ * Folien werden über die PowerPoint-Kennung (`pptKey`) zugeordnet, auch wenn die
+ * Datei einst aus Google kam (die Google-Kennung nur, falls es keine gibt).
  */
 export async function syncFromFiles(options: SyncOptions, pdf: File, pptx: File): Promise<SyncResult> {
   options.onProgress({ step: 'read' });
@@ -152,8 +152,10 @@ async function syncDeck(
   const titles = await pdfPageTitles(pdf);
   // Google-PDFs enthalten ausgeblendete Folien, PowerPoint-PDFs meist nicht – die PPTX sagt, welche
   const plan: NotesPlan = planNotes(info, titles.length, false);
+  // PowerPoint: immer die PowerPoint-Kennung – Google-Formnamen überleben in einst aus Google
+  // geladenen Dateien und wären nach dem Duplizieren einer Folie doppelt
   const keyOf = (slide: PptxSlideInfo | null | undefined) =>
-    (kind === 'google' ? slide?.sourceKey : (slide?.sourceKey ?? slide?.pptKey)) ?? null;
+    (kind === 'google' ? slide?.sourceKey : (slide?.pptKey ?? slide?.sourceKey)) ?? null;
   const included = titles.map((_, i) => i).filter((i) => plan.pages[i]?.include ?? true);
   const syncPages = included.map((i) => ({ key: keyOf(plan.pages[i]?.slide), title: titles[i] ?? '' }));
 
