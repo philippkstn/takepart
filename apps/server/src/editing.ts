@@ -1,4 +1,4 @@
-import { EDIT_CLIENT_PATTERN, type EditChange, type EditorPresence, type EditorServerMessage } from '@slides/shared';
+import { EDIT_CLIENT_PATTERN, type AddinProgress, type EditChange, type EditorPresence, type EditorServerMessage } from '@slides/shared';
 import type { FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import { exec, query, type Db } from './db.ts';
@@ -96,6 +96,14 @@ export class EditHub {
   }
 
   /** Zugriff entzogen (Freigabe gelöscht) oder Präsentation gelöscht: Editoren schließen */
+  /** Stand des PowerPoint-Add-ins an alle Editoren der Präsentation (flüchtig) */
+  addinProgress(presentationId: number, progress: AddinProgress) {
+    const room = this.rooms.get(presentationId);
+    if (!room) return;
+    const msg = JSON.stringify({ type: 'addin-progress', ...progress } satisfies EditorServerMessage);
+    for (const c of room) if (c.ws.readyState === c.ws.OPEN) c.ws.send(msg);
+  }
+
   revoke(presentationId: number, userId?: number) {
     const room = this.rooms.get(presentationId);
     if (!room) return;

@@ -510,6 +510,23 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
       Object.assign(builds, { pptKey: `ppt:${sldNumber}${creationId && /^\d{1,10}$/.test(creationId) ? `:${creationId}` : ''}` });
     }
 
+    // Titelplatzhalter (für PDFs ohne Text, etwa aus Folienbildern des Add-ins)
+    const titleShape = Array.from(slide?.getElementsByTagNameNS('*', 'sp') ?? []).find((sp) =>
+      ['title', 'ctrTitle'].includes(sp.getElementsByTagNameNS('*', 'ph')[0]?.getAttribute('type') ?? ''),
+    );
+    const title = Array.from(titleShape?.getElementsByTagNameNS('*', 'p') ?? [])
+      .map((p) =>
+        // Zeilenumbrüche (`a:br`) als Leerzeichen
+        Array.from(p.getElementsByTagNameNS('*', '*'))
+          .map((el) => (el.localName === 't' ? (el.textContent ?? '') : el.localName === 'br' ? ' ' : ''))
+          .join(''),
+      )
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 200);
+    if (title) Object.assign(builds, { title });
+
     const slideRels = await rels(slidePath.replace(/([^/]+)$/, '_rels/$1.rels'));
     const notesRel = [...slideRels.values()].find((r) => r.type.endsWith('/notesSlide'));
     if (!notesRel) {

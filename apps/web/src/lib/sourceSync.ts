@@ -189,6 +189,10 @@ async function syncDeck(
   const titles = await pdfPageTitles(pdf);
   // Google-PDFs enthalten ausgeblendete Folien, PowerPoint-PDFs meist nicht – die PPTX sagt, welche
   const plan: NotesPlan = planNotes(info, titles.length, false);
+  // PDF ohne Text (Folienbilder aus dem Add-in): Überschrift aus dem Titelplatzhalter der PPTX
+  titles.forEach((t, i) => {
+    if (!t) titles[i] = plan.pages[i]?.slide?.title ?? '';
+  });
   // PowerPoint: immer die PowerPoint-Kennung – Google-Formnamen überleben in einst aus Google
   // geladenen Dateien und wären nach dem Duplizieren einer Folie doppelt
   const keyOf = (slide: PptxSlideInfo | null | undefined) =>
@@ -260,7 +264,16 @@ async function syncDeck(
       const asset = await uploadPage(presentationId, page);
       const start = await uploadStartImage(presentationId, page);
       const { builds } = pageBuilds(page, regions(page.index), plan.pages[page.index]?.slide, start);
-      const item: Item = { asset, width: page.width, height: page.height, title: page.title, notes, builds, sourceKey, pageHash };
+      const item: Item = {
+        asset,
+        width: page.width,
+        height: page.height,
+        title: page.title || titles[page.index] || '',
+        notes,
+        builds,
+        sourceKey,
+        pageHash,
+      };
       if (slideId !== undefined) replace.push({ ...item, slideId });
       else {
         const it = insertOfPage.get(page.index)!;

@@ -1,4 +1,4 @@
-import type { EditorPresence, EditorServerMessage } from '@slides/shared';
+import type { AddinProgress, EditorPresence, EditorServerMessage } from '@slides/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { editClientId } from './api.ts';
@@ -18,11 +18,16 @@ export function useEditSession(
   lastEditor: Record<number, string>;
   focus: (slideId: number | null) => void;
   connected: boolean;
+  /** Stand des PowerPoint-Add-ins beim Schicken (`null` = nichts unterwegs) */
+  addin: AddinProgress | null;
+  clearAddin: () => void;
 } {
   const queryClient = useQueryClient();
   const [editors, setEditors] = useState<EditorPresence[]>([]);
   const [connected, setConnected] = useState(false);
   const [lastEditor, setLastEditor] = useState<Record<number, string>>({});
+  /** Stand des PowerPoint-Add-ins beim Schicken (`null` = nichts unterwegs) */
+  const [addin, setAddin] = useState<AddinProgress | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const focusRef = useRef<number | null>(null);
   const goneRef = useRef(onGone);
@@ -61,6 +66,9 @@ export function useEditSession(
         else if (msg.type === 'gone') {
           closed = true;
           goneRef.current();
+        } else if (msg.type === 'addin-progress') {
+          const { type: _type, ...progress } = msg;
+          setAddin(progress);
         } else if (msg.type === 'changed') {
           if (msg.by === editClientId) return;
           if (msg.who && msg.slides?.length) {
@@ -92,5 +100,6 @@ export function useEditSession(
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'focus', slideId }));
   }, []);
 
-  return { editors, lastEditor, focus, connected };
+  const clearAddin = useCallback(() => setAddin(null), []);
+  return { editors, lastEditor, focus, connected, addin, clearAddin };
 }

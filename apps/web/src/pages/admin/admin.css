@@ -1321,6 +1321,26 @@ fieldset.schedule-fields {
   border-radius: 999px;
   transition: width 250ms var(--ease);
 }
+/* Ohne bekannten Anteil: ein Stück gleitet hin und her */
+.progress.is-indeterminate > div {
+  width: 30%;
+  animation: progress-glide 1.4s var(--ease) infinite alternate;
+}
+@keyframes progress-glide {
+  from {
+    transform: translateX(-10%);
+  }
+  to {
+    transform: translateX(343%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress.is-indeterminate > div {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}
 
 /* ───────────── Referentenansicht ───────────── */
 

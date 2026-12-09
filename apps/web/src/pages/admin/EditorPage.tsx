@@ -1,5 +1,6 @@
 import {
   buildSteps,
+  type AddinProgress,
   SLIDE_TYPE_LABELS,
   type BatchSlide,
   EMPTY_SCHEDULE,
@@ -142,6 +143,8 @@ export default function EditorPage() {
   const [showGoogle, setShowGoogle] = useState(false);
   const [showPowerPoint, setShowPowerPoint] = useState(false);
   const [showAddin, setShowAddin] = useState(false);
+  /** Gerade verbundenes Add-in – zeigt das Schicken der Folien, bis es fertig ist */
+  const [addinDevice, setAddinDevice] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [importing, setImporting] = useState(false);
   /** Ins Fenster gezogene Dateien für den PDF-Import */
@@ -445,6 +448,14 @@ export default function EditorPage() {
           Geteilt von <strong>{pres.data.ownerName}</strong> · deine Rolle: {ROLE_LABELS[role]}
         </p>
       )}
+      <AddinBanner
+        device={addinDevice}
+        progress={session.addin}
+        onEnd={() => {
+          setAddinDevice(null);
+          session.clearAddin();
+        }}
+      />
       {googleSync.progress && (
         <div className="card card-pad google-banner">
           <SyncProgressBar progress={googleSync.progress} />
@@ -758,7 +769,16 @@ export default function EditorPage() {
           onClose={() => setShowGoogle(false)}
         />
       )}
-      {showAddin && <AddinWizard presentationId={id} onClose={() => setShowAddin(false)} />}
+      {showAddin && (
+        <AddinWizard
+          presentationId={id}
+          onClose={() => setShowAddin(false)}
+          onConnected={(device) => {
+            setShowAddin(false);
+            setAddinDevice(device);
+          }}
+        />
+      )}
       {showPowerPoint && (
         <PowerPointSourceDialog
           presentationId={id}
@@ -1151,5 +1171,66 @@ function NotesField({
         onChange={(e) => field.set(e.target.value)}
       />
     </label>
+  );
+}
+
+/** Ohne Lebenszeichen vom Add-in (Seitenbereich geschlossen, PowerPoint beendet) endet die Anzeige */
+const ADDIN_QUIET_MS = 120_000;
+
+/**
+ * PowerPoint schickt die Präsentation (Add-in): Fortschritt aus den flüchtigen Meldungen über den
+ * Editor-WebSocket – direkt nach dem Verbinden schon vor der ersten Meldung sichtbar.
+ */
+function AddinBanner({ device, progress, onEnd }: { device: string | null; progress: AddinProgress | null; onEnd: () => void }) {
+  const toast = useToast();
+  useEffect(() => {
+    if (progress?.step === 'done') {
+      toast(progress.message ?? 'Folien aus PowerPoint übernommen');
+      onEnd();
+    }
+  }, [progress]);
+  useEffect(() => {
+    if (!device && (!progress || progress.step === 'error')) return;
+    const timer = window.setTimeout(onEnd, ADDIN_QUIET_MS);
+    return () => window.clearTimeout(timer);
+  }, [device, progress]);
+
+  if (progress?.step === 'error') {
+    return (
+      <div className="error-box google-banner">
+        PowerPoint konnte die Folien nicht schicken: {progress.message}{' '}
+        <button className="btn btn-small btn-ghost" onClick={onEnd}>
+          Schließen
+        </button>
+      </div>
+    );
+  }
+  if (!device && (!progress || progress.step === 'done')) return null;
+  const name = device ?? 'PowerPoint';
+  const count = (p: AddinProgress) => `${Math.min((p.done ?? 0) + 1, p.total ?? 0)} von ${p.total}`;
+  const text =
+    progress?.step === 'pages' && progress.total
+      ? `Folie ${count(progress)} kommt an …`
+      : progress?.step === 'saving'
+        ? 'Fast fertig …'
+        : progress?.step === 'prepare' && progress.total
+          ? `${name} bereitet Folie ${count(progress)} vor …`
+          : `${name} schickt die Präsentation zu TakePart …`;
+  // Vorbereiten (Folienbilder rendern) = erste Hälfte, Ankommen = zweite Hälfte
+  const share =
+    progress?.step === 'pages' && progress.total
+      ? 0.5 + (0.5 * (progress.done ?? 0)) / progress.total
+      : progress?.step === 'prepare' && progress.total
+        ? (0.5 * (progress.done ?? 0)) / progress.total
+        : progress?.step === 'saving'
+          ? 1
+          : null;
+  return (
+    <div className="card card-pad google-banner stack-s" aria-live="polite">
+      <span className="small">{text}</span>
+      <div className={share === null ? 'progress is-indeterminate' : 'progress'}>
+        <div style={share === null ? undefined : { width: `${Math.max(share, 0.04) * 100}%` }} />
+      </div>
+    </div>
   );
 }

@@ -64,7 +64,21 @@ export type EditorServerMessage =
   | { type: 'presence'; editors: EditorPresence[]; self: string }
   | ({ type: 'changed' } & EditChange)
   /** Zugriff entzogen oder Präsentation gelöscht */
-  | { type: 'gone' };
+  | { type: 'gone' }
+  /** Stand des PowerPoint-Add-ins beim Schicken (flüchtig, nur für die Anzeige im Editor) */
+  | ({ type: 'addin-progress' } & AddinProgress);
+
+/**
+ * Wie weit das PowerPoint-Add-in mit dem Schicken ist: `prepare` (Präsentation aus PowerPoint holen,
+ * ggf. Folie `done` von `total` rendern), `pages` (Folie `done` von `total` hochladen), `saving`,
+ * `done` (fertig), `error` (abgebrochen, `message` wie im Seitenbereich).
+ */
+export interface AddinProgress {
+  step: 'prepare' | 'pages' | 'saving' | 'done' | 'error';
+  done?: number;
+  total?: number;
+  message?: string;
+}
 
 export type EditorClientMessage = { type: 'focus'; slideId: number | null };
 

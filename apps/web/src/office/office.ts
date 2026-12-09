@@ -4,6 +4,9 @@
  * Eigene Typen statt @types/office-js – es sind nur eine Handvoll Aufrufe.
  */
 
+import { extractPptxNotes } from '../lib/importDeck.ts';
+import { imagesToPdf, type JpegPage } from './imagePdf.ts';
+
 interface AsyncResult<T> {
   status: 'succeeded' | 'failed';
   value: T;
@@ -35,9 +38,22 @@ interface OfficeApi {
   };
 }
 
+/** PowerPoint-JavaScript-API (nur Folienbilder, PowerPointApi 1.8) */
+interface PowerPointApi {
+  run<T>(batch: (context: PowerPointContext) => Promise<T>): Promise<T>;
+}
+interface PowerPointContext {
+  presentation: { slides: { items: PowerPointSlide[]; load(props: string): void } };
+  sync(): Promise<void>;
+}
+interface PowerPointSlide {
+  getImageAsBase64(options: { width?: number; height?: number }): { value: string };
+}
+
 declare global {
   interface Window {
     Office?: OfficeApi;
+    PowerPoint?: PowerPointApi;
   }
 }
 
@@ -71,20 +87,20 @@ const SLICE = 4 * 1024 * 1024;
  * Die geöffnete Präsentation als Datei holen – nacheinander alle Scheiben lesen und
  * die Datei immer schließen (Office erlaubt nur wenige offene Dateien).
  */
-async function readFile(format: 'pptx' | 'pdf'): Promise<Blob> {
+async function readFile(format: 'pptx' | 'pdf', sliceSize = SLICE): Promise<Blob> {
   const api = office();
   const type = format === 'pdf' ? api.FileType.Pdf : api.FileType.Compressed;
   const fail = (detail?: string) =>
     new OfficeFileError(
       format,
       format === 'pdf'
-        ? 'PowerPoint konnte die Präsentation hier nicht als PDF exportieren.'
+        ? `PowerPoint konnte die Präsentation hier nicht als PDF exportieren${detail ? ` (${detail})` : ''}.`
         : `PowerPoint gibt die Präsentation nicht heraus${detail ? ` (${detail})` : ''}.`,
     );
   const file = await new Promise<OfficeFile>((resolve, reject) => {
     try {
-      api.context.document.getFileAsync(type, { sliceSize: SLICE }, (result) =>
-        result.status === 'succeeded' ? resolve(result.value) : reject(fail(result.error?.message)),
+      api.context.document.getFileAsync(type, { sliceSize }, (result) =>
+        result.status === 'succeeded' ? resolve(result.value) : reject(fail(officeErrorText(result.error))),
       );
     } catch (err) {
       // Manche Plattformen kennen den Dateityp gar nicht und werfen sofort
@@ -95,7 +111,9 @@ async function readFile(format: 'pptx' | 'pdf'): Promise<Blob> {
     const parts: Uint8Array<ArrayBuffer>[] = [];
     for (let i = 0; i < file.sliceCount; i++) {
       const data = await new Promise<ArrayLike<number> | ArrayBuffer>((resolve, reject) =>
-        file.getSliceAsync(i, (result) => (result.status === 'succeeded' ? resolve(result.value.data) : reject(fail(result.error?.message)))),
+        file.getSliceAsync(i, (result) =>
+          result.status === 'succeeded' ? resolve(result.value.data) : reject(fail(officeErrorText(result.error))),
+        ),
       );
       parts.push(data instanceof ArrayBuffer ? new Uint8Array(data) : Uint8Array.from(data));
     }
@@ -109,6 +127,12 @@ async function readFile(format: 'pptx' | 'pdf'): Promise<Blob> {
       }
     });
   }
+}
+
+/** Fehler von Office.js lesbar: Meldung und Code, z. B. „Interner Fehler · 5001“ */
+function officeErrorText(error: { message?: string; code?: number } | undefined): string | undefined {
+  if (!error) return undefined;
+  return [error.message, error.code].filter((part) => part !== undefined && part !== '').join(' · ') || undefined;
 }
 
 const PPTX_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
@@ -127,11 +151,65 @@ export function documentName(url: string | null | undefined): string {
   return /\.pptx$/i.test(name) ? name : `${name.replace(/\.(pptm|ppt|potx|ppsx)$/i, '')}.pptx`;
 }
 
+/** Breite der Folienbilder im Ersatzweg – so groß wie das Druckbild beim PDF-Import */
+const IMAGE_WIDTH = 3840;
+
+async function toJpeg(base64: string): Promise<JpegPage> {
+  const png = await fetch(`data:image/png;base64,${base64}`).then((r) => r.blob());
+  const bitmap = await createImageBitmap(png);
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+  if (!jpeg) throw new Error('Folienbild ließ sich nicht umwandeln');
+  return { data: new Uint8Array(await jpeg.arrayBuffer()), width: canvas.width, height: canvas.height };
+}
+
+/**
+ * Ersatz für den PDF-Export: jede sichtbare Folie über die PowerPoint-API als Bild rendern
+ * (`getImageAsBase64`, PowerPointApi 1.8) und daraus ein PDF bauen. Ausgeblendete Folien
+ * fehlen wie in einem echten PDF-Export – die PPTX sagt, welche es sind.
+ */
+async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: number) => void): Promise<Blob> {
+  const ppt = window.PowerPoint;
+  if (!ppt) throw new Error('Folienbilder gibt es in dieser PowerPoint-Fassung nicht');
+  const info = await extractPptxNotes(new File([pptx], 'deck.pptx'));
+  const pages = await ppt.run(async (context) => {
+    const slides = context.presentation.slides;
+    slides.load('items');
+    await context.sync();
+    // Passt die Folienzahl nicht zur PPTX, lieber alle nehmen – der Abgleich prüft die Anzahl
+    const wanted = slides.items.filter((_, i) => slides.items.length !== info.length || !info[i]?.hidden);
+    const result: JpegPage[] = [];
+    for (const slide of wanted) {
+      onSlide?.(result.length, wanted.length);
+      const image = slide.getImageAsBase64({ width: IMAGE_WIDTH });
+      await context.sync();
+      result.push(await toJpeg(image.value));
+    }
+    return result;
+  });
+  return imagesToPdf(pages);
+}
+
 /** PPTX und PDF der geöffneten Präsentation (erst PPTX, dann PDF – nie zwei Dateien zugleich offen) */
-export async function readPresentation(): Promise<{ pptx: File; pdf: File }> {
+export async function readPresentation(onSlide?: (done: number, total: number) => void): Promise<{ pptx: File; pdf: File }> {
   const name = documentName(office().context.document.url);
   const pptx = await readFile('pptx');
-  const pdf = await readFile('pdf');
+  // PowerPoint für Mac gibt oft kein PDF heraus – dann die Folien einzeln als Bild rendern
+  const pdf = await readFile('pdf').catch(async (err: unknown) => {
+    try {
+      return await renderSlidesAsPdf(pptx, onSlide);
+    } catch (fallback) {
+      console.warn('Folienbilder als Ersatz fehlgeschlagen', fallback);
+      throw err;
+    }
+  });
   return {
     pptx: new File([pptx], name, { type: PPTX_TYPE }),
     pdf: new File([pdf], name.replace(/\.pptx$/i, '.pdf'), { type: 'application/pdf' }),

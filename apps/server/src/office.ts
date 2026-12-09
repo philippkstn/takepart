@@ -70,6 +70,7 @@ const ADDIN_ROUTES = new Set([
   'PUT /api/assets/:asset/text',
   'PUT /api/presentations/:id/source/file',
   'POST /api/presentations/:id/source/apply',
+  'POST /api/presentations/:id/addin/progress',
 ]);
 
 export function addinRouteAllowed(method: string, routeUrl: string | undefined): boolean {
@@ -93,8 +94,7 @@ function manifestId(origin: string): string {
 export function officeManifest(config: Pick<Config, 'APP_ORIGIN'>): string {
   const origin = new URL(config.APP_ORIGIN).origin;
   const url = (path: string) => escapeXml(`${origin}${path}`);
-  const icons = (indent: string) =>
-    [16, 32, 80].map((size) => `${indent}<bt:Image size="${size}" resid="Icon.${size}"/>`).join('\n');
+  const icons = (indent: string) => [16, 32, 80].map((size) => `${indent}<bt:Image size="${size}" resid="Icon.${size}"/>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!-- TakePart für PowerPoint – erzeugt von ${url('/')} -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">

@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { accessTo, requireAccess } from './access.ts';
 import { accountOf, type Account } from './auth.ts';
 import { exec, one, query, type Db } from './db.ts';
+import type { EditHub } from './editing.ts';
 import { addinRouteAllowed } from './office.ts';
 
 /**
@@ -115,47 +116,71 @@ function newCode(): string {
 
 const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
 
-export function addinRoutes(app: FastifyInstance, db: Db) {
+const progressBody = z.object({
+  step: z.enum(['prepare', 'pages', 'saving', 'done', 'error']),
+  done: z.number().int().min(0).max(10_000).optional(),
+  total: z.number().int().min(0).max(10_000).optional(),
+  message: z.string().max(500).optional(),
+});
+
+export function addinRoutes(app: FastifyInstance, db: Db, edits: EditHub) {
   const edit = requireAccess(db, 'presentation', 'edit');
   const idParam = z.object({ id: z.coerce.number().int() });
 
+  /** Add-in: Stand beim Schicken – geht nur flüchtig an offene Editoren (Fortschrittsbalken) */
+  app.post(
+    '/api/presentations/:id/addin/progress',
+    { ...edit, config: { rateLimit: { max: 240, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const { id } = idParam.parse(request.params);
+      const parsed = progressBody.safeParse(request.body);
+      if (!parsed.success) return reply.code(400).send({ error: 'Ungültiger Stand' });
+      edits.addinProgress(id, parsed.data);
+      return reply.code(204).send();
+    },
+  );
+
   /** Editor: Code zum Koppeln erzeugen */
-  app.post('/api/presentations/:id/addin/code', { ...edit, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const { id } = idParam.parse(request.params);
-    const userId = accountOf(request).id;
-    // Abgelaufene, nie eingelöste Codes aufräumen (alle Konten – kostet nichts)
-    await exec(db, 'DELETE FROM addin_links WHERE token_hash IS NULL AND code_expires < UTC_TIMESTAMP(3)');
-    const open = await one<{ n: number }>(
-      db,
-      'SELECT COUNT(*) AS n FROM addin_links WHERE user_id = ? AND presentation_id = ? AND token_hash IS NULL',
-      [userId, id],
-    );
-    if (Number(open?.n ?? 0) >= MAX_OPEN_CODES) {
-      // Ältesten offenen Code verwerfen statt abzulehnen („neuen Code erzeugen“ soll immer gehen)
-      await exec(
+  app.post(
+    '/api/presentations/:id/addin/code',
+    { ...edit, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const { id } = idParam.parse(request.params);
+      const userId = accountOf(request).id;
+      // Abgelaufene, nie eingelöste Codes aufräumen (alle Konten – kostet nichts)
+      await exec(db, 'DELETE FROM addin_links WHERE token_hash IS NULL AND code_expires < UTC_TIMESTAMP(3)');
+      const open = await one<{ n: number }>(
         db,
-        'DELETE FROM addin_links WHERE user_id = ? AND presentation_id = ? AND token_hash IS NULL ORDER BY created_at LIMIT 1',
+        'SELECT COUNT(*) AS n FROM addin_links WHERE user_id = ? AND presentation_id = ? AND token_hash IS NULL',
         [userId, id],
       );
-    }
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const code = newCode();
-      try {
-        const result = await exec(
+      if (Number(open?.n ?? 0) >= MAX_OPEN_CODES) {
+        // Ältesten offenen Code verwerfen statt abzulehnen („neuen Code erzeugen“ soll immer gehen)
+        await exec(
           db,
-          `INSERT INTO addin_links (user_id, presentation_id, code_hash, code_expires)
-           VALUES (?, ?, ?, UTC_TIMESTAMP(3) + INTERVAL ${PAIRING_MINUTES} MINUTE)`,
-          [userId, id, sha256(code)],
+          'DELETE FROM addin_links WHERE user_id = ? AND presentation_id = ? AND token_hash IS NULL ORDER BY created_at LIMIT 1',
+          [userId, id],
         );
-        const row = await one<{ code_expires: Date }>(db, 'SELECT code_expires FROM addin_links WHERE id = ?', [result.insertId]);
-        return { id: result.insertId, code: formatPairingCode(code), expiresAt: iso(row!.code_expires) };
-      } catch (err) {
-        // Gleicher Code schon offen (sehr unwahrscheinlich): neu würfeln
-        if ((err as { code?: string }).code !== 'ER_DUP_ENTRY') throw err;
       }
-    }
-    return reply.code(500).send({ error: 'Kein Code frei – bitte gleich noch einmal versuchen' });
-  });
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const code = newCode();
+        try {
+          const result = await exec(
+            db,
+            `INSERT INTO addin_links (user_id, presentation_id, code_hash, code_expires)
+           VALUES (?, ?, ?, UTC_TIMESTAMP(3) + INTERVAL ${PAIRING_MINUTES} MINUTE)`,
+            [userId, id, sha256(code)],
+          );
+          const row = await one<{ code_expires: Date }>(db, 'SELECT code_expires FROM addin_links WHERE id = ?', [result.insertId]);
+          return { id: result.insertId, code: formatPairingCode(code), expiresAt: iso(row!.code_expires) };
+        } catch (err) {
+          // Gleicher Code schon offen (sehr unwahrscheinlich): neu würfeln
+          if ((err as { code?: string }).code !== 'ER_DUP_ENTRY') throw err;
+        }
+      }
+      return reply.code(500).send({ error: 'Kein Code frei – bitte gleich noch einmal versuchen' });
+    },
+  );
 
   /** Editor: eigene Verbindungen dieser Präsentation (für den Assistenten, fragt regelmäßig ab) */
   app.get('/api/presentations/:id/addin', edit, async (request) => {
@@ -225,7 +250,9 @@ export function addinRoutes(app: FastifyInstance, db: Db) {
     if (!found) return reply.code(401).send({ error: 'Die Verbindung zu TakePart besteht nicht mehr. Bitte neu verbinden.' });
     const access = await accessTo(db, 'presentation', found.addin.presentationId, found.account.id);
     if (!can(access?.role, 'edit')) {
-      return reply.code(403).send({ error: 'Du darfst diese Präsentation nicht mehr bearbeiten. Bitte die Person fragen, die sie mit dir geteilt hat.' });
+      return reply
+        .code(403)
+        .send({ error: 'Du darfst diese Präsentation nicht mehr bearbeiten. Bitte die Person fragen, die sie mit dir geteilt hat.' });
     }
     return { presentationId: found.addin.presentationId, username: found.account.username };
   });

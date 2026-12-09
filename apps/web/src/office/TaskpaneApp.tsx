@@ -1,4 +1,4 @@
-import { normalizePairingCode } from '@slides/shared';
+import { normalizePairingCode, type AddinProgress } from '@slides/shared';
 import { Check, ExternalLink, Link2, Send, Unlink } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { syncSummary, confirmRemoval, SyncProgressBar } from '../components/admin/GoogleSource.tsx';
@@ -200,38 +200,59 @@ function Pair({
 function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'connected' }>; onDisconnected: (notice?: string) => void }) {
   const confirm = useConfirm();
   const [exporting, setExporting] = useState(false);
+  /** Ersatzweg ohne PDF: Folie für Folie aus PowerPoint */
+  const [rendering, setRendering] = useState<{ done: number; total: number } | null>(null);
   const [progress, setProgress] = useState<SyncProgress | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<{ text: string; pdf?: boolean } | null>(null);
   const [live, setLive] = useState(state.live);
   const busy = exporting || !!progress;
 
+  /** Stand an offene Editoren melden (Fortschrittsbalken dort) – Fehler dabei sind egal */
+  const report = (progress: AddinProgress) => {
+    void api(`/api/presentations/${state.id}/addin/progress`, { body: progress }).catch(() => undefined);
+  };
+
   const sync = async () => {
     if (busy) return;
     setError(null);
     setResult(null);
     setExporting(true);
+    report({ step: 'prepare' });
     try {
-      const { pptx, pdf } = await readPresentation();
+      const { pptx, pdf } = await readPresentation((done, total) => {
+        setRendering({ done, total });
+        report({ step: 'prepare', done, total });
+      });
       setExporting(false);
+      setRendering(null);
       const res = await syncWithPowerPoint(state.id, pdf, pptx, {
-        onProgress: setProgress,
+        onProgress: (p) => {
+          setProgress(p);
+          report(
+            p.step === 'pages' ? { step: 'pages', done: p.done, total: p.total } : { step: p.step === 'saving' ? 'saving' : 'prepare' },
+          );
+        },
         confirmRemoval: (count, total) => confirmRemoval(confirm, 'PowerPoint', count, total),
       });
       setLive(false);
-      setResult(syncSummary(res, 'file', true));
+      const summary = syncSummary(res, 'file', true);
+      setResult(summary);
+      report({ step: 'done', message: summary });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onDisconnected(err.message);
       if (err instanceof ApiError && err.status === 409 && err.message.includes('Durchführung')) setLive(true);
-      setError(
+      const shown =
         err instanceof OfficeFileError && err.format === 'pdf'
           ? { text: err.message, pdf: true }
           : err instanceof ApiError && err.status === 409 && err.message.includes('schon abgeglichen')
             ? { text: 'Jemand anderes hat gerade abgeglichen. Bitte das Ergebnis in TakePart prüfen und bei Bedarf erneut abgleichen.' }
-            : { text: errorMessage(err) },
-      );
+            : { text: errorMessage(err) };
+      setError(shown);
+      report({ step: 'error', message: shown.text.slice(0, 500) });
     } finally {
       setExporting(false);
+      setRendering(null);
       setProgress(null);
     }
   };
@@ -298,7 +319,11 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
       <button className="btn btn-primary btn-large btn-block" onClick={() => void sync()} disabled={busy || live}>
         {busy ? <Spinner /> : <Send />} An TakePart schicken
       </button>
-      {exporting && <span className="small muted">Bereite die Präsentation vor …</span>}
+      {exporting && (
+        <span className="small muted">
+          {rendering ? `Bereite Folie ${rendering.done + 1} von ${rendering.total} vor …` : 'Bereite die Präsentation vor …'}
+        </span>
+      )}
       {progress && <SyncProgressBar progress={progress} send />}
       {result && (
         <p className="small taskpane-result" role="status">

@@ -13,14 +13,13 @@ import { Spinner, useToast } from '../ui.tsx';
  * ob er eingelöst ist, fragt der Assistent alle zwei Sekunden ab.
  */
 
-type Step = 'overview' | 'install' | 'open' | 'code' | 'done';
+type Step = 'overview' | 'install' | 'open' | 'code';
 type Platform = 'windows' | 'mac' | 'web' | 'org';
 
 const STEPS: { key: Exclude<Step, 'overview'>; label: string }[] = [
   { key: 'install', label: 'Installieren' },
   { key: 'open', label: 'Öffnen' },
   { key: 'code', label: 'Code' },
-  { key: 'done', label: 'Fertig' },
 ];
 
 /**
@@ -57,7 +56,16 @@ interface Pairing {
   expiresAt: string;
 }
 
-export function AddinWizard({ presentationId, onClose }: { presentationId: number; onClose: () => void }) {
+export function AddinWizard({
+  presentationId,
+  onClose,
+  onConnected,
+}: {
+  presentationId: number;
+  onClose: () => void;
+  /** Verbindung steht – der Dialog schließt sich, der Editor zeigt das Schicken der Folien */
+  onConnected: (device: string) => void;
+}) {
   const confirm = useConfirm();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -87,7 +95,7 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
 
   const connected = pairing ? links.data?.links.find((l) => l.id === pairing.id) : undefined;
   useEffect(() => {
-    if (step === 'code' && connected) setStep('done');
+    if (step === 'code' && connected) onConnected(connected.device ?? 'PowerPoint');
   }, [step, connected]);
 
   const expiresIn = pairing ? Math.max(0, Math.round((new Date(pairing.expiresAt).getTime() - now) / 1000)) : 0;
@@ -401,26 +409,6 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
               )}
               <button className="btn" onClick={newCode} disabled={creating}>
                 <RefreshCw /> Neuer Code
-              </button>
-            </div>
-          </>
-        )}
-
-        {step === 'done' && (
-          <>
-            <div className="addin-connected">
-              <Check />
-              <span>
-                Verbunden mit <strong>{connected?.device ?? 'PowerPoint'}</strong>
-              </span>
-            </div>
-            <p className="small">PowerPoint schickt deine Folien jetzt zu TakePart. Das dauert einen Moment.</p>
-            <p className="small faint">
-              Später etwas in PowerPoint geändert? Dort auf <strong>An TakePart schicken</strong> klicken.
-            </p>
-            <div className="row">
-              <button className="btn btn-primary" onClick={onClose}>
-                Fertig
               </button>
             </div>
           </>

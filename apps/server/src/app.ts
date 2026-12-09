@@ -191,7 +191,7 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   seoRoutes(app, config);
   // PowerPoint-Add-in: Manifest, Kopplung per Code, Token
   officeRoutes(app, config);
-  addinRoutes(app, db);
+  addinRoutes(app, db, edits);
 
   /**
    * Live-Verbindung. Drei Rollen:

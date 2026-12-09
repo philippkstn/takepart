@@ -41,6 +41,8 @@ export interface PptxSlideInfo {
   sourceKey?: string;
   /** Kennung der Folie in der PowerPoint-Datei („ppt:<sldId>[:<creationId>]“) für den Datei-Abgleich */
   pptKey?: string;
+  /** Text des Titelplatzhalters – für PDFs ohne Text (Folienbilder aus dem PowerPoint-Add-in) */
+  title?: string;
 }
 
 export type NotesMode = 'all-slides' | 'visible-slides' | 'mismatch' | 'none';
