@@ -151,11 +151,18 @@ export function documentName(url: string | null | undefined): string {
   return /\.pptx$/i.test(name) ? name : `${name.replace(/\.(pptm|ppt|potx|ppsx)$/i, '')}.pptx`;
 }
 
+/** Merker je Gerät: PowerPoint gibt hier kein PDF heraus, die Folienbilder klappen */
+const PDF_BROKEN = 'takepart-pdf-broken';
+
 /** Breite der Folienbilder im Ersatzweg – so groß wie das Druckbild beim PDF-Import */
 const IMAGE_WIDTH = 3840;
 
 async function toJpeg(base64: string): Promise<JpegPage> {
-  const png = await fetch(`data:image/png;base64,${base64}`).then((r) => r.blob());
+  // Kein fetch auf eine data:-URL – die CSP der Add-in-Seite erlaubt in connect-src nur die eigene Adresse
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const png = new Blob([bytes], { type: 'image/png' });
   const bitmap = await createImageBitmap(png);
   const canvas = document.createElement('canvas');
   canvas.width = bitmap.width;
@@ -215,12 +222,20 @@ export async function readPresentation(onSlide?: (done: number, total: number) =
       return null;
     }
   };
+  // Ist das PDF hier schon einmal gescheitert (PowerPoint im Web: nach rund einer Minute „5001“),
+  // gleich mit den Folienbildern anfangen
+  const pdfBroken = localStorage.getItem(PDF_BROKEN) === '1';
   const pdf =
-    (await attempt('PDF', () => readFile('pdf'))) ??
-    (await attempt('Folienbilder', () => renderSlidesAsPdf(pptx, onSlide))) ??
+    (pdfBroken ? null : await attempt('PDF', () => readFile('pdf'))) ??
+    (await attempt('Folienbilder', () => renderSlidesAsPdf(pptx, onSlide)).then((images) => {
+      if (images && !pdfBroken) localStorage.setItem(PDF_BROKEN, '1');
+      return images;
+    })) ??
     (await attempt('Folienbilder (klein)', () => renderSlidesAsPdf(pptx, onSlide, 1920))) ??
     (await attempt('PDF in kleinen Teilen', () => readFile('pdf', 1024 * 1024)));
   if (!pdf) {
+    // Nächstes Mal wieder mit dem PDF anfangen
+    localStorage.removeItem(PDF_BROKEN);
     throw new OfficeFileError(
       'pdf',
       `PowerPoint gibt die Folien hier nicht heraus (${reasons.map((r) => r.replace(/^PDF: PowerPoint konnte die Präsentation hier nicht als PDF exportieren ?/, 'PDF: ').replace(/\.$/, '')).join('; ')}).`,
