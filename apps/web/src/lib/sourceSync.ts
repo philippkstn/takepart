@@ -124,6 +124,43 @@ export async function syncFromFiles(options: SyncOptions, pdf: File, pptx: File)
   return syncDeck(options, { pdf, pptx, hash, kind: 'file', name: pptx.name });
 }
 
+/** Was der Abgleich aus `GET /api/presentations/:id` braucht */
+interface SyncData {
+  slides: Slide[];
+  sources: SyncOptions['sources'];
+  source: { kind: 'google' | 'file'; syncedHash: string | null } | null;
+  liveRun: unknown;
+}
+
+/**
+ * Abgleich mit PowerPoint samt Verknüpfen beim ersten Mal (`PUT …/source/file`, vorher
+ * `checkDeckFiles`) – vom Dialog im Editor und vom PowerPoint-Add-in genutzt. Lädt den
+ * Stand der Präsentation selbst, damit Kennungen und Prüfsumme frisch sind.
+ */
+export async function syncWithPowerPoint(
+  presentationId: number,
+  pdf: File,
+  pptx: File,
+  options: Pick<SyncOptions, 'onProgress' | 'confirmRemoval'>,
+): Promise<SyncResult> {
+  options.onProgress({ step: 'read' });
+  const load = () => api<SyncData>(`/api/presentations/${presentationId}`);
+  let data = await load();
+  // Sonst käme die Absage des Servers erst, nachdem alle Seiten gerendert und hochgeladen sind
+  if (data.liveRun) throw new ApiError(409, 'Während einer Durchführung wird nicht abgeglichen – danach wieder.');
+  if (data.source?.kind !== 'file') {
+    await checkDeckFiles(pdf, pptx);
+    await api(`/api/presentations/${presentationId}/source/file`, { method: 'PUT', body: { name: pptx.name } });
+    // Wechsel der Quelle setzt Kennungen und Prüfsumme zurück
+    data = await load();
+  }
+  return syncFromFiles(
+    { presentationId, slides: data.slides, sources: data.sources, baseHash: data.source?.syncedHash ?? null, ...options },
+    pdf,
+    pptx,
+  );
+}
+
 /**
  * Vor dem ersten Verknüpfen prüfen, ob PDF und PPTX zusammenpassen – sonst ginge beim
  * Wechsel von Google die alte Verknüpfung verloren, ohne dass abgeglichen wird.

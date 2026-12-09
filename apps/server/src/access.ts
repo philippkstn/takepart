@@ -1,5 +1,6 @@
 import { can, type Permission } from '@slides/shared';
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
+import { addinAccount } from './addin.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { one, type Db } from './db.ts';
 
@@ -82,9 +83,20 @@ export function requireAccess(
     const access = key ? await accessTo(db, kind, key, accountOf(request).id) : null;
     if (!access) return reply.code(404).send({ error: PRESENTATION_OF[kind][1] });
     if (!can(access.role, permission)) return reply.code(403).send({ error: 'Dafür fehlen dir die Rechte an dieser Präsentation' });
+    // PowerPoint-Add-in: nur die verbundene Präsentation, immer mit Bearbeitungsrecht (auch beim Lesen)
+    if (request.addin) {
+      if (access.presentationId !== request.addin.presentationId) return reply.code(404).send({ error: PRESENTATION_OF[kind][1] });
+      if (!can(access.role, 'edit')) return reply.code(403).send({ error: 'Du darfst diese Präsentation nicht mehr bearbeiten' });
+    }
     request.access = access;
   };
-  return { preHandler: [requireHost(db), check] };
+  const host = requireHost(db);
+  /** Authorization-Header (Add-in-Token) oder Cookie – nie beides */
+  const login = async (request: FastifyRequest, reply: FastifyReply) => {
+    const addin = await addinAccount(db, request, reply);
+    if (addin === null) return host(request, reply);
+  };
+  return { preHandler: [login, check] };
 }
 
 export function accessOf(request: FastifyRequest): Access {

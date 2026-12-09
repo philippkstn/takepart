@@ -460,4 +460,28 @@ export const migrations: Migration[] = [
     name: '019_share_role_edit_host',
     statements: ["ALTER TABLE presentation_shares MODIFY role ENUM('view', 'edit', 'host', 'edit_host') NOT NULL"],
   },
+  {
+    // PowerPoint-Add-in: Kopplung per Code (kurzlebig, einmalig), danach Token für den Abgleich
+    // einer Präsentation. Code und Token nur gehasht; Zeile weg = Verbindung getrennt.
+    name: '020_addin_links',
+    statements: [
+      `CREATE TABLE addin_links (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id INT UNSIGNED NOT NULL,
+        presentation_id INT UNSIGNED NOT NULL,
+        code_hash CHAR(64) NULL,
+        code_expires DATETIME(3) NULL,
+        token_hash CHAR(64) NULL,
+        device VARCHAR(100) NULL,
+        created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        connected_at DATETIME(3) NULL,
+        last_used_at DATETIME(3) NULL,
+        UNIQUE KEY uq_addin_links_code (code_hash),
+        UNIQUE KEY uq_addin_links_token (token_hash),
+        INDEX idx_addin_links_presentation (presentation_id, user_id),
+        CONSTRAINT fk_addin_links_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT fk_addin_links_presentation FOREIGN KEY (presentation_id) REFERENCES presentations (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];

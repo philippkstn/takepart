@@ -18,6 +18,23 @@ export const editClientId = (() => {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 })();
 
+/**
+ * Anmeldung per Token statt Cookie – nur im PowerPoint-Add-in (`setApiToken`). Dann geht
+ * kein Cookie mit (`credentials: 'omit'`); der Server prüft ausschließlich das Token.
+ */
+let bearer: string | null = null;
+
+export function setApiToken(token: string | null) {
+  bearer = token;
+}
+
+/** Header und `credentials` für eigene `fetch`-Aufrufe an die API (Cookie oder Add-in-Token) */
+export function authRequest(headers: Record<string, string> = {}): { headers: Record<string, string>; credentials: RequestCredentials } {
+  return bearer
+    ? { headers: { ...headers, Authorization: `Bearer ${bearer}` }, credentials: 'omit' }
+    : { headers, credentials: 'same-origin' };
+}
+
 export async function api<T = unknown>(
   path: string,
   options: { method?: string; body?: unknown; participant?: string | null } = {},
@@ -30,9 +47,8 @@ export async function api<T = unknown>(
   try {
     res = await fetch(path, {
       method: options.method ?? (options.body !== undefined ? 'POST' : 'GET'),
-      headers,
+      ...(options.participant ? { headers, credentials: 'same-origin' as const } : authRequest(headers)),
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      credentials: 'same-origin',
     });
   } catch {
     throw new ApiError(0, 'Keine Verbindung – bitte gleich noch einmal versuchen');

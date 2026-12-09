@@ -1,0 +1,73 @@
+/* Seitenbereich des PowerPoint-Add-ins: schmal (um 320 px), gleiche Tokens wie der Rest */
+
+body {
+  background: var(--surface);
+}
+
+.taskpane {
+  padding: 16px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.taskpane-head {
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.taskpane-title {
+  font-size: 1.15rem;
+  line-height: 1.3;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.taskpane-steps {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+}
+
+.taskpane-code {
+  font-size: 1.5rem;
+  letter-spacing: 0.12em;
+  min-height: 56px;
+}
+
+.taskpane-connected {
+  gap: 4px;
+  color: var(--good);
+  font-weight: 600;
+}
+.taskpane-connected svg {
+  width: 16px;
+  height: 16px;
+}
+
+.taskpane-note {
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--warn-soft);
+  color: var(--ink);
+}
+
+.taskpane-result {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--good-soft);
+}
+
+.taskpane-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.taskpane-note.row-between {
+  gap: 8px;
+  flex-wrap: wrap;
+}

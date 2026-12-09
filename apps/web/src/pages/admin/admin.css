@@ -1979,3 +1979,130 @@ fieldset.schedule-fields {
     flex-basis: 100%;
   }
 }
+
+/* ───────────── PowerPoint-Add-in verbinden (AddinWizard) ───────────── */
+
+.wizard-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--ink-3);
+}
+.wizard-steps li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 2px solid var(--border);
+}
+.wizard-steps li.is-current {
+  color: var(--ink);
+  font-weight: 600;
+  border-top-color: var(--accent);
+}
+.wizard-steps li.is-done {
+  border-top-color: var(--accent);
+}
+.wizard-step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.wizard-steps li.is-current .wizard-step-number,
+.wizard-steps li.is-done .wizard-step-number {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.wizard-step-number svg {
+  width: 12px;
+  height: 12px;
+}
+.addin-howto ol,
+ol.addin-howto {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 6px;
+}
+.addin-howto p {
+  margin: 8px 0 0;
+}
+.addin-path {
+  gap: 4px;
+  margin-top: 4px;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.addin-path code {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  padding: 4px 6px;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+.addin-manifest {
+  flex-wrap: wrap;
+}
+.pair-code {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 20px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  min-height: 112px;
+  align-content: center;
+}
+.pair-code strong {
+  font-size: clamp(2rem, 8vw, 2.8rem);
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+.addin-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.addin-links li {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  gap: 12px;
+}
+.addin-link-text {
+  display: grid;
+  gap: 2px;
+}
+.addin-connected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--good-soft);
+}
+.addin-connected svg {
+  color: var(--good);
+  flex-shrink: 0;
+}
+.addin-hint {
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}

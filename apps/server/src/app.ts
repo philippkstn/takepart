@@ -20,6 +20,8 @@ import { followupRoutes } from './followup.ts';
 import { checkSources, googleRoutes } from './google.ts';
 import { LiveHub } from './live.ts';
 import { noteRoutes } from './notes.ts';
+import { contentSecurityPolicy, isAddinPage, officeRoutes } from './office.ts';
+import { addinRoutes } from './addin.ts';
 import { participantByToken, participantRoutes } from './participants.ts';
 import { moderationRoutes } from './moderation.ts';
 import { breakoutRoutes } from './breakout.ts';
@@ -33,23 +35,6 @@ import { handoutData, runRoutes } from './runs.ts';
 import { transferRoutes } from './transfer.ts';
 import { userRoutes } from './users.ts';
 import { autoVersions, versionRoutes } from './versions.ts';
-
-function contentSecurityPolicy(origin: string): string {
-  // Ältere Safari-Versionen zählen wss: nicht zu 'self' – deshalb explizit.
-  const ws = origin.replace(/^http/, 'ws');
-  return [
-    "default-src 'self'",
-    // WASM für den PDF-Import (pdf.js-Decoder); erlaubt kein JavaScript-eval
-    "script-src 'self' 'wasm-unsafe-eval'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self'",
-    `connect-src 'self' ${ws}`,
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join('; ');
-}
 
 /**
  * Titel der Präsentation für die Vorschau – nur bei Freigabe und Fotoprotokoll
@@ -127,7 +112,9 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
     if (simTimer) clearInterval(simTimer);
     edits.close();
   });
-  const csp = contentSecurityPolicy(config.APP_ORIGIN);
+  const csp = contentSecurityPolicy(config.APP_ORIGIN, false);
+  // PowerPoint-Add-in: office.js vom Microsoft-CDN, Einbetten durch Office im Web – nur auf diesen Seiten
+  const addinCsp = contentSecurityPolicy(config.APP_ORIGIN, true);
   app.addHook('onClose', async () => live.close());
 
   await app.register(cookie);
@@ -137,7 +124,7 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   app.addHook('onSend', async (request, reply, payload) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'same-origin');
-    if (!request.url.startsWith('/api/')) reply.header('Content-Security-Policy', csp);
+    if (!request.url.startsWith('/api/')) reply.header('Content-Security-Policy', isAddinPage(request.url) ? addinCsp : csp);
     // Token-Links (Teilnahme, Beamer, Freigabe, Fotoprotokoll), Admin und API nie in den Suchindex
     if (!isIndexable(request.url)) reply.header('X-Robots-Tag', 'noindex, nofollow');
     return payload;
@@ -202,6 +189,9 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   followupRoutes(app, db);
   compareRoutes(app, db);
   seoRoutes(app, config);
+  // PowerPoint-Add-in: Manifest, Kopplung per Code, Token
+  officeRoutes(app, config);
+  addinRoutes(app, db);
 
   /**
    * Live-Verbindung. Drei Rollen:

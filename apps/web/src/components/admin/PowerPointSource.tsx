@@ -1,19 +1,12 @@
-import type { Slide } from '@slides/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { FileText, Presentation as PptIcon, RefreshCw, Unlink, X } from 'lucide-react';
+import { FileText, Plug, Presentation as PptIcon, RefreshCw, Unlink, X } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { api, ApiError, errorMessage } from '../../lib/api.ts';
-import { checkDeckFiles, syncFromFiles, type SyncProgress, type SyncResult } from '../../lib/sourceSync.ts';
+import { syncWithPowerPoint, type SyncProgress, type SyncResult } from '../../lib/sourceSync.ts';
 import { useEscape } from '../../lib/useEscape.ts';
 import { useConfirm } from '../ConfirmDialog.tsx';
 import { confirmRemoval, SyncProgressBar, type SourceInfo } from './GoogleSource.tsx';
 import { isPdf, isPptx } from './ImportDialog.tsx';
-
-interface EditorData {
-  slides: Slide[];
-  sources: Record<string, { key: string | null; hash: string | null }>;
-  source: SourceInfo | null;
-}
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : 'noch nie';
@@ -30,12 +23,15 @@ export function PowerPointSourceDialog({
   live,
   onClose,
   onDone,
+  onConnectAddin,
 }: {
   presentationId: number;
   source: SourceInfo | null;
   live: boolean;
   onClose: () => void;
   onDone: (result: SyncResult) => void;
+  /** Assistent „Mit PowerPoint verbinden“ (Add-in) öffnen */
+  onConnectAddin: () => void;
 }) {
   const confirm = useConfirm();
   const queryClient = useQueryClient();
@@ -73,26 +69,10 @@ export function PowerPointSourceDialog({
     }
     setProgress({ step: 'read' });
     try {
-      if (!linked) {
-        await checkDeckFiles(pdf, pptx);
-        await api(`/api/presentations/${presentationId}/source/file`, { method: 'PUT', body: { name: pptx.name } });
-      }
-      // Frischer Stand: Wechsel der Quelle setzt Kennungen und Prüfsumme zurück
-      await queryClient.invalidateQueries({ queryKey: ['presentation', presentationId] });
-      const data = queryClient.getQueryData<EditorData>(['presentation', presentationId]);
-      if (!data) throw new Error('Die Präsentation ließ sich nicht laden – bitte erneut versuchen');
-      const result = await syncFromFiles(
-        {
-          presentationId,
-          slides: data.slides,
-          sources: data.sources,
-          baseHash: data.source?.syncedHash ?? null,
-          onProgress: setProgress,
-          confirmRemoval: (count, total) => confirmRemoval(confirm, 'der PowerPoint-Datei', count, total),
-        },
-        pdf,
-        pptx,
-      );
+      const result = await syncWithPowerPoint(presentationId, pdf, pptx, {
+        onProgress: setProgress,
+        confirmRemoval: (count, total) => confirmRemoval(confirm, 'der PowerPoint-Datei', count, total),
+      });
       onDone(result);
     } catch (err) {
       setError(
@@ -157,6 +137,13 @@ export function PowerPointSourceDialog({
           Stelle, in PowerPoint gelöschte verschwinden (außer mit Ergebnissen), eigene Abstimmungen und Übungen dazwischen bleiben, wo sie
           sind. Unveränderte Folien werden übersprungen. Vor jedem Abgleich entsteht eine Version.
         </p>
+
+        <div className="row-between small muted addin-hint">
+          <span>Schneller direkt aus PowerPoint, ohne PDF-Export:</span>
+          <button type="button" className="btn btn-ghost btn-small" onClick={onConnectAddin} disabled={busy}>
+            <Plug /> Add-in verbinden
+          </button>
+        </div>
 
         {linked && (
           <span className="small source-status">

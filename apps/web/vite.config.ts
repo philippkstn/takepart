@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
@@ -10,10 +11,19 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': 'http://127.0.0.1:3000',
+      // Manifest des PowerPoint-Add-ins erzeugt der Server (Domain aus APP_ORIGIN)
+      '/office/manifest.xml': 'http://127.0.0.1:3000',
     },
   },
   build: {
     outDir: 'dist',
     sourcemap: false,
+    rollupOptions: {
+      // Zweiter Einstieg: Seitenbereich des PowerPoint-Add-ins (eigene Seite, lädt office.js)
+      input: {
+        main: fileURLToPath(new URL('index.html', import.meta.url)),
+        taskpane: fileURLToPath(new URL('office/taskpane.html', import.meta.url)),
+      },
+    },
   },
 });

@@ -31,6 +31,7 @@ import {
   Layers,
   Link2,
   Play,
+  Plug,
   Plus,
   Presentation as PptIcon,
   Radio,
@@ -52,6 +53,7 @@ import { SelectionPanel } from '../../components/admin/SelectionPanel.tsx';
 import { useSlideSelection } from '../../components/admin/useSlideSelection.ts';
 import { ReplaceImagesDialog } from '../../components/admin/ReplaceImagesDialog.tsx';
 import { PowerPointSourceDialog } from '../../components/admin/PowerPointSource.tsx';
+import { AddinWizard } from '../../components/admin/AddinWizard.tsx';
 import { SlideForm } from '../../components/admin/SlideForm.tsx';
 import { ScheduleFields } from '../../components/admin/ScheduleFields.tsx';
 import { SlideIcon } from '../../components/slideIcons.tsx';
@@ -139,6 +141,7 @@ export default function EditorPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [showGoogle, setShowGoogle] = useState(false);
   const [showPowerPoint, setShowPowerPoint] = useState(false);
+  const [showAddin, setShowAddin] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [importing, setImporting] = useState(false);
   /** Ins Fenster gezogene Dateien für den PDF-Import */
@@ -688,6 +691,7 @@ export default function EditorPage() {
               run: () => setShowGoogle(true),
             },
             { label: 'Mit PowerPoint abgleichen …', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
+            { label: 'Mit PowerPoint verbinden …', icon: <Plug />, run: () => setShowAddin(true) },
             ...(slides.some((s) => s.type === 'image')
               ? [{ label: 'Folienbilder aktualisieren …', icon: <RefreshCw />, run: () => setReplacing(true) }]
               : []),
@@ -754,12 +758,17 @@ export default function EditorPage() {
           onClose={() => setShowGoogle(false)}
         />
       )}
+      {showAddin && <AddinWizard presentationId={id} onClose={() => setShowAddin(false)} />}
       {showPowerPoint && (
         <PowerPointSourceDialog
           presentationId={id}
           source={pres.data.source}
           live={live}
           onClose={() => setShowPowerPoint(false)}
+          onConnectAddin={() => {
+            setShowPowerPoint(false);
+            setShowAddin(true);
+          }}
           onDone={(result) => {
             setShowPowerPoint(false);
             toast(syncSummary(result, 'file'));
