@@ -20,8 +20,31 @@ const STEPS: { key: Exclude<Step, 'overview'>; label: string }[] = [
   { key: 'install', label: 'Installieren' },
   { key: 'open', label: 'Öffnen' },
   { key: 'code', label: 'Code' },
-  { key: 'done', label: 'Verbunden' },
+  { key: 'done', label: 'Fertig' },
 ];
+
+/**
+ * Code in die Zwischenablage – noch im Klick aufrufen, auch wenn der Code erst kommt:
+ * Safari erlaubt das Schreiben nur in der Nutzeraktion, ein `ClipboardItem` mit Promise
+ * hält sie offen. Ohne Unterstützung danach mit `writeText` (klappt in Chrome meist noch).
+ */
+function copyWhenReady(code: Promise<string | null>): Promise<boolean> {
+  const text = code.then((c) => {
+    if (!c) throw new Error('kein Code');
+    return c;
+  });
+  const write =
+    typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write
+      ? navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((c) => new Blob([c], { type: 'text/plain' })) })])
+      : text.then((c) => navigator.clipboard.writeText(c));
+  return write.then(
+    () => true,
+    () => false,
+  );
+}
+
+const IS_MAC = /Mac/.test(navigator.userAgent);
+const PASTE = IS_MAC ? '⌘V' : 'Strg+V';
 
 const MAC_FOLDER = '~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef';
 
@@ -43,6 +66,8 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  /** Code liegt in der Zwischenablage (`null` = noch offen, `false` = ging nicht) */
+  const [copied, setCopied] = useState<boolean | null>(null);
   const [now, setNow] = useState(Date.now());
   const pairingRef = useRef<Pairing | null>(null);
   pairingRef.current = pairing;
@@ -72,7 +97,7 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
     return () => window.clearInterval(timer);
   }, [step, pairing]);
 
-  const newCode = async () => {
+  const fetchCode = async (): Promise<string | null> => {
     setCreating(true);
     setError(null);
     try {
@@ -82,20 +107,26 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
       setPairing(next);
       // Den alten Code gleich verwerfen
       if (old) void api(`/api/presentations/${presentationId}/addin/${old.id}`, { method: 'DELETE' }).catch(() => undefined);
+      return next.code;
     } catch (err) {
       setError(errorMessage(err));
+      return null;
     } finally {
       setCreating(false);
     }
   };
 
-  // Nur einmal anfordern (StrictMode ruft Effekte doppelt auf)
+  /** Neuen Code holen und gleich in die Zwischenablage legen – nur aus einem Klick aufrufen */
   const requested = useRef(false);
+  const newCode = () => {
+    requested.current = true;
+    setCopied(null);
+    void copyWhenReady(fetchCode()).then(setCopied);
+  };
+
+  // Fallback, falls der Schritt ohne Klick erreicht wird (StrictMode ruft Effekte doppelt auf)
   useEffect(() => {
-    if (step === 'code' && !pairingRef.current && !requested.current) {
-      requested.current = true;
-      void newCode();
-    }
+    if (step === 'code' && !pairingRef.current && !requested.current) newCode();
   }, [step]);
 
   const close = () => {
@@ -152,7 +183,11 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
         {index >= 0 && (
           <ol className="wizard-steps" aria-label="Schritte">
             {STEPS.map((s, i) => (
-              <li key={s.key} className={i < index ? 'is-done' : i === index ? 'is-current' : ''} aria-current={i === index ? 'step' : undefined}>
+              <li
+                key={s.key}
+                className={i < index ? 'is-done' : i === index ? 'is-current' : ''}
+                aria-current={i === index ? 'step' : undefined}
+              >
                 <span className="wizard-step-number">{i < index ? <Check /> : i + 1}</span>
                 {s.label}
               </li>
@@ -168,10 +203,7 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
 
         {step === 'overview' && (
           <>
-            <p className="muted small">
-              Mit dem TakePart-Add-in gleichst du die Präsentation direkt aus PowerPoint ab – ohne PDF-Export und Dateiauswahl. Diese
-              Geräte sind verbunden:
-            </p>
+            <p className="muted small">Verbunden:</p>
             <ul className="addin-links">
               {links.data?.links.map((link) => (
                 <li key={link.id} className="row-between">
@@ -189,7 +221,7 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
             </ul>
             <div className="row">
               <button className="btn btn-primary" onClick={() => setStep('install')}>
-                <Plus /> Weiteres Gerät verbinden
+                <Plus /> Weiteres Gerät
               </button>
             </div>
           </>
@@ -197,25 +229,14 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
 
         {step === 'install' && (
           <>
-            <p className="muted small">
-              Das Add-in fügt PowerPoint auf der Registerkarte <strong>Start</strong> den Knopf <strong>TakePart</strong> hinzu. Einmal je
-              Gerät (bzw. Browser) installieren – dafür brauchst du die Manifest-Datei:
-            </p>
-            <div className="row addin-manifest">
-              <a className="btn" href="/office/manifest.xml" download="takepart-powerpoint.xml">
-                <Download /> Manifest herunterladen
-              </a>
-              <button className="btn btn-ghost" onClick={() => void copy(manifestUrl, 'Adresse')}>
-                <Copy /> Adresse kopieren
-              </button>
-            </div>
+            <p className="muted small">Einmal pro Gerät: TakePart in PowerPoint hinzufügen.</p>
             <div className="segmented" role="group" aria-label="Plattform">
               {(
                 [
-                  ['windows', 'Windows'],
                   ['mac', 'Mac'],
-                  ['web', 'Im Web'],
-                  ['org', 'Organisation'],
+                  ['windows', 'Windows'],
+                  ['web', 'Im Browser'],
+                  ['org', 'Für die Firma'],
                 ] as const
               ).map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={platform === key} onClick={() => setPlatform(key)}>
@@ -223,70 +244,75 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
                 </button>
               ))}
             </div>
-            <div className="small addin-howto">
-              {platform === 'windows' && (
-                <ol>
-                  <li>
-                    Die Manifest-Datei in einen freigegebenen Ordner legen (Explorer: Ordner → Eigenschaften → Freigabe) und den
-                    Netzwerkpfad merken, z. B. <code>{'\\\\PC\\Add-ins'}</code>.
-                  </li>
-                  <li>
-                    In PowerPoint <strong>Datei → Optionen → Trust Center → Einstellungen für das Trust Center → Vertrauenswürdige
-                    Add-In-Kataloge</strong>: den Pfad als Katalog hinzufügen, „Im Menü anzeigen“ ankreuzen, PowerPoint neu starten.
-                  </li>
-                  <li>
-                    <strong>Start → Add-ins → Erweitert</strong>, oben <strong>Freigegebener Ordner</strong>, TakePart wählen und
-                    hinzufügen.
-                  </li>
-                  <li className="faint">
-                    Mit einem Microsoft-365-Konto gibt es unter Meine Add-ins teils auch „Mein Add-In hochladen“ – das geht schneller. In
-                    Organisationen stellt es am einfachsten die IT bereit (siehe „Organisation“).
-                  </li>
-                </ol>
+            <ol className="small addin-howto">
+              {platform !== 'org' && (
+                <li>
+                  <a className="btn btn-small" href="/office/manifest.xml" download="takepart-powerpoint.xml">
+                    <Download /> Datei herunterladen
+                  </a>
+                </li>
               )}
               {platform === 'mac' && (
-                <ol>
+                <>
                   <li>
-                    Im Finder <strong>⇧⌘G</strong> drücken und diesen Ordner öffnen (falls es <code>wef</code> nicht gibt, anlegen):
+                    Im Finder <strong>⇧⌘G</strong> drücken, diesen Ordner einfügen und die Datei hineinlegen:
                     <span className="row addin-path">
                       <code>{MAC_FOLDER}</code>
                       <button className="icon-btn" onClick={() => void copy(MAC_FOLDER, 'Ordner')} aria-label="Ordner kopieren">
                         <Copy />
                       </button>
                     </span>
+                    <span className="faint">Gibt es den Ordner „wef“ nicht, einfach anlegen.</span>
                   </li>
-                  <li>Die heruntergeladene Manifest-Datei dort hineinlegen.</li>
-                  <li>
-                    PowerPoint neu starten, dann <strong>Start → Add-ins</strong> – dort steht TakePart.
-                  </li>
-                </ol>
+                  <li>PowerPoint neu starten.</li>
+                </>
               )}
-              {platform === 'web' && (
-                <ol>
-                  <li>Die Präsentation in PowerPoint im Web öffnen (OneDrive oder SharePoint).</li>
-                  <li>
-                    <strong>Start → Add-ins</strong>, dann <strong>Weitere Einstellungen</strong> bzw. „Weitere Add-ins“.
-                  </li>
-                  <li>
-                    <strong>Mein Add-In hochladen</strong> wählen und die heruntergeladene Datei hochladen. Das gilt nur für diesen Browser.
-                  </li>
-                </ol>
+              {(platform === 'windows' || platform === 'web') && (
+                <li>
+                  In PowerPoint{platform === 'web' ? ' im Browser' : ''}: <strong>Start → Add-ins → Mein Add-In hochladen</strong> und die
+                  Datei wählen.
+                </li>
               )}
               {platform === 'org' && (
-                <ol>
+                <>
                   <li>
-                    Microsoft-365-Admins stellen das Add-in für alle bereit: <strong>Microsoft 365 Admin Center → Einstellungen →
-                    Integrierte Apps → Benutzerdefinierte Apps hochladen</strong>.
+                    Die IT stellt TakePart für alle bereit:{' '}
+                    <strong>Microsoft 365 Admin Center → Integrierte Apps → Benutzerdefinierte Apps hochladen</strong>.
                   </li>
-                  <li>Als Quelle die Manifest-Adresse oder -Datei angeben und festlegen, wer es bekommt.</li>
-                  <li className="faint">Bis es in PowerPoint erscheint, kann es einige Stunden dauern.</li>
-                </ol>
+                  <li>
+                    Diese Adresse angeben:
+                    <span className="row addin-path">
+                      <code>{manifestUrl}</code>
+                      <button className="icon-btn" onClick={() => void copy(manifestUrl, 'Adresse')} aria-label="Adresse kopieren">
+                        <Copy />
+                      </button>
+                    </span>
+                    <span className="faint">Bis es überall erscheint, kann es einige Stunden dauern.</span>
+                  </li>
+                </>
               )}
-              <p className="faint">Microsoft benennt die Menüs gelegentlich um – im Zweifel in der Office-Hilfe nach „Add-In querladen“ suchen.</p>
-            </div>
+            </ol>
+            {platform === 'windows' && (
+              <details className="small addin-more">
+                <summary>„Mein Add-In hochladen“ fehlt?</summary>
+                <ol className="addin-howto">
+                  <li>
+                    Die Datei in einen freigegebenen Ordner legen (Ordner → Eigenschaften → Freigabe) und den Pfad merken, z. B.{' '}
+                    <code>{'\\\\PC\\Add-ins'}</code>.
+                  </li>
+                  <li>
+                    <strong>Datei → Optionen → Trust Center → Einstellungen → Vertrauenswürdige Add-In-Kataloge</strong>: Pfad hinzufügen,
+                    „Im Menü anzeigen“ ankreuzen, PowerPoint neu starten.
+                  </li>
+                  <li>
+                    <strong>Start → Add-ins → Erweitert → Freigegebener Ordner</strong> → TakePart.
+                  </li>
+                </ol>
+              </details>
+            )}
             <div className="row">
               <button className="btn btn-primary" onClick={() => setStep('open')}>
-                Installiert – weiter
+                Erledigt – weiter
               </button>
             </div>
           </>
@@ -294,22 +320,23 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
 
         {step === 'open' && (
           <>
-            <ol className="small addin-howto">
-              <li>Die Präsentation in PowerPoint öffnen (am besten gespeichert in OneDrive oder auf dem Rechner).</li>
-              <li>
-                Auf der Registerkarte <strong>Start</strong> ganz rechts auf <strong>TakePart</strong> klicken. Rechts öffnet sich der
-                Seitenbereich und fragt nach einem Code.
-              </li>
-            </ol>
-            <p className="small faint">
-              Kein Knopf zu sehen? Unter <strong>Start → Add-ins</strong> steht TakePart ebenfalls. Notfalls PowerPoint neu starten.
+            <p className="small">
+              Öffne deine Präsentation in PowerPoint und klicke auf <strong>Start → TakePart</strong>. Rechts erscheint ein Feld für den
+              Code.
             </p>
+            <p className="small faint">Kein TakePart-Knopf? PowerPoint neu starten oder unter Start → Add-ins nachsehen.</p>
             <div className="row">
               <button className="btn btn-ghost" onClick={() => setStep('install')}>
                 Zurück
               </button>
-              <button className="btn btn-primary" onClick={() => setStep('code')}>
-                Seitenbereich ist offen – weiter
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  setStep('code');
+                  if (!pairingRef.current) newCode();
+                }}
+              >
+                Code anzeigen
               </button>
             </div>
           </>
@@ -317,13 +344,31 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
 
         {step === 'code' && (
           <>
-            <p className="muted small">Gib diesen Code im Seitenbereich in PowerPoint ein:</p>
+            <p className="small">
+              {copied ? (
+                <>
+                  Der Code ist kopiert – in PowerPoint einfach mit <strong>{PASTE}</strong> einfügen.
+                </>
+              ) : (
+                'Gib diesen Code in PowerPoint ein:'
+              )}
+            </p>
             <div className="pair-code" aria-live="polite">
               {pairing && expiresIn > 0 ? (
                 <>
-                  <strong>{pairing.code}</strong>
+                  <span className="row">
+                    <strong>{pairing.code}</strong>
+                    <button
+                      className="icon-btn"
+                      onClick={() => void copy(pairing.code, 'Code')}
+                      aria-label="Code kopieren"
+                      title="Code kopieren"
+                    >
+                      {copied ? <Check /> : <Copy />}
+                    </button>
+                  </span>
                   <span className="small faint">
-                    gültig noch {Math.floor(expiresIn / 60)}:{String(expiresIn % 60).padStart(2, '0')} Min. · nur einmal verwendbar
+                    noch {Math.floor(expiresIn / 60)}:{String(expiresIn % 60).padStart(2, '0')} Min. gültig
                   </span>
                 </>
               ) : pairing ? (
@@ -337,16 +382,13 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
                 <Spinner /> Warte auf PowerPoint …
               </span>
             )}
-            <p className="small faint">
-              Das Add-in darf danach nur diese Präsentation abgleichen – mit deinen Rechten. Verlierst du das Bearbeitungsrecht oder trennst
-              die Verbindung, kann es nichts mehr.
-            </p>
+            <p className="small faint">PowerPoint darf danach nur diese eine Präsentation aktualisieren.</p>
             <div className="row">
               <button className="btn btn-ghost" onClick={() => setStep('open')}>
                 Zurück
               </button>
-              <button className="btn" onClick={() => void newCode()} disabled={creating}>
-                <RefreshCw /> Neuen Code erzeugen
+              <button className="btn" onClick={newCode} disabled={creating}>
+                <RefreshCw /> Neuer Code
               </button>
             </div>
           </>
@@ -360,9 +402,9 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
                 Verbunden mit <strong>{connected?.device ?? 'PowerPoint'}</strong>
               </span>
             </div>
-            <p className="muted small">
-              Klicke im Seitenbereich auf <strong>Mit TakePart abgleichen</strong>, sobald du in PowerPoint etwas geändert hast. Neue
-              Folien erscheinen an der passenden Stelle, eigene Abstimmungen bleiben, wo sie sind. Vor jedem Abgleich entsteht eine Version.
+            <p className="small">PowerPoint schickt deine Folien jetzt zu TakePart. Das dauert einen Moment.</p>
+            <p className="small faint">
+              Später etwas in PowerPoint geändert? Dort auf <strong>Mit TakePart abgleichen</strong> klicken.
             </p>
             <div className="row">
               <button className="btn btn-primary" onClick={onClose}>

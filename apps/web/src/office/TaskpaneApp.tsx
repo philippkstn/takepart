@@ -1,6 +1,6 @@
-import { normalizePairingCode, PAIRING_MINUTES } from '@slides/shared';
+import { normalizePairingCode } from '@slides/shared';
 import { Check, ExternalLink, Link2, RefreshCw, Unlink } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { syncSummary, confirmRemoval, SyncProgressBar } from '../components/admin/GoogleSource.tsx';
 import { useConfirm } from '../components/ConfirmDialog.tsx';
 import { BrandMark, Spinner } from '../components/ui.tsx';
@@ -27,7 +27,8 @@ type State =
   | { kind: 'loading' }
   | { kind: 'outside' }
   | { kind: 'pair'; notice?: string }
-  | { kind: 'connected'; id: number; title: string; username: string; live: boolean };
+  /** `fresh`: gerade verbunden – dann gleich die Präsentation schicken */
+  | { kind: 'connected'; id: number; title: string; username: string; live: boolean; fresh?: boolean };
 
 interface PresentationInfo {
   title: string;
@@ -129,8 +130,7 @@ function Pair({
   const [error, setError] = useState<string | null>(null);
   const valid = normalizePairingCode(code) !== null;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const pair = async () => {
     if (!valid || busy) return;
     setBusy(true);
     setError(null);
@@ -140,7 +140,8 @@ function Pair({
       });
       storeToken(res.presentationId, res.token);
       await rememberPresentation(res.presentationId);
-      onPaired(await connect(res.presentationId, res.token));
+      const next = await connect(res.presentationId, res.token);
+      onPaired(next.kind === 'connected' ? { ...next, fresh: true } : next);
     } catch (err) {
       setError(err instanceof ApiError && err.status === 429 ? 'Zu viele Versuche – bitte eine Minute warten.' : errorMessage(err));
     } finally {
@@ -148,19 +149,28 @@ function Pair({
     }
   };
 
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void pair();
+  };
+
+  // Eingefügter oder fertig getippter Code: gleich verbinden – je Code nur einmal (sonst Schleife bei Fehlern)
+  const tried = useRef<string | null>(null);
+  const normalized = normalizePairingCode(code);
+  useEffect(() => {
+    if (normalized && tried.current !== normalized && !busy) {
+      tried.current = normalized;
+      void pair();
+    }
+  }, [normalized]);
+
   return (
-    <form className="stack" onSubmit={(e) => void submit(e)}>
+    <form className="stack" onSubmit={submit}>
       <h1 className="taskpane-title">Mit TakePart verbinden</h1>
       {notice && <div className="error-box">{notice}</div>}
-      <ol className="taskpane-steps small">
-        <li>
-          Öffne die Präsentation in TakePart unter <strong>{location.host}</strong>.
-        </li>
-        <li>
-          Wähle im Editor <strong>Importieren → Mit PowerPoint verbinden</strong> und gehe zum Code.
-        </li>
-        <li>Gib den Code hier ein. Er gilt {PAIRING_MINUTES} Minuten.</li>
-      </ol>
+      <p className="small muted">
+        Code aus TakePart hier einfügen. Du findest ihn im Editor unter <strong>Importieren → Mit PowerPoint verbinden</strong>.
+      </p>
       <label className="field">
         <span>Code</span>
         <input
@@ -177,7 +187,7 @@ function Pair({
         />
       </label>
       <span id="pair-hint" className="small faint">
-        Das Add-in darf danach nur diese eine Präsentation abgleichen – sonst nichts in deinem Konto.
+        Danach schickt PowerPoint die Folien gleich zu TakePart.
       </span>
       {error && <div className="error-box">{error}</div>}
       <button className="btn btn-primary btn-large btn-block" disabled={!valid || busy}>
@@ -187,13 +197,7 @@ function Pair({
   );
 }
 
-function Connected({
-  state,
-  onDisconnected,
-}: {
-  state: Extract<State, { kind: 'connected' }>;
-  onDisconnected: (notice?: string) => void;
-}) {
+function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'connected' }>; onDisconnected: (notice?: string) => void }) {
   const confirm = useConfirm();
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState<SyncProgress | null>(null);
@@ -231,6 +235,15 @@ function Connected({
       setProgress(null);
     }
   };
+
+  // Direkt nach dem Verbinden die Präsentation schicken – einmal (StrictMode ruft Effekte doppelt auf)
+  const sent = useRef(false);
+  useEffect(() => {
+    if (state.fresh && !state.live && !sent.current) {
+      sent.current = true;
+      void sync();
+    }
+  }, [state.fresh, state.live]);
 
   /** Durchführung beendet? (Der Seitenbereich bleibt oft lange offen) */
   const recheck = async () => {
@@ -298,17 +311,14 @@ function Connected({
           {error.pdf && (
             <>
               {' '}
-              Exportiere die Präsentation stattdessen selbst als PDF (Datei → Exportieren) und gleiche im TakePart-Editor unter „Importieren →
-              Mit PowerPoint abgleichen …“ mit PPTX und PDF ab.
+              Exportiere die Präsentation stattdessen selbst als PDF (Datei → Exportieren) und gleiche im TakePart-Editor unter „Importieren
+              → Mit PowerPoint abgleichen …“ mit PPTX und PDF ab.
             </>
           )}
         </div>
       )}
 
-      <p className="small faint">
-        Übernimmt Folienbilder, Sprechernotizen und Animationen. Neue Folien erscheinen an der passenden Stelle, gelöschte verschwinden
-        (außer mit Ergebnissen), unveränderte werden übersprungen. Vorher entsteht eine Version.
-      </p>
+      <p className="small faint">Nach Änderungen in PowerPoint hier klicken. Eigene Abstimmungen in TakePart bleiben an ihrem Platz.</p>
 
       <div className="row taskpane-actions">
         <a className="btn btn-ghost btn-small" href={`/admin/p/${state.id}`} target="_blank" rel="noreferrer">
