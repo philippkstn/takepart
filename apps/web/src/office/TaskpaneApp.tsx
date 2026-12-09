@@ -1,5 +1,5 @@
 import { normalizePairingCode } from '@slides/shared';
-import { Check, ExternalLink, Link2, RefreshCw, Unlink } from 'lucide-react';
+import { Check, ExternalLink, Link2, Send, Unlink } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { syncSummary, confirmRemoval, SyncProgressBar } from '../components/admin/GoogleSource.tsx';
 import { useConfirm } from '../components/ConfirmDialog.tsx';
@@ -219,7 +219,7 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
         confirmRemoval: (count, total) => confirmRemoval(confirm, 'PowerPoint', count, total),
       });
       setLive(false);
-      setResult(syncSummary(res, 'file'));
+      setResult(syncSummary(res, 'file', true));
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onDisconnected(err.message);
       if (err instanceof ApiError && err.status === 409 && err.message.includes('Durchführung')) setLive(true);
@@ -296,10 +296,10 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
       )}
 
       <button className="btn btn-primary btn-large btn-block" onClick={() => void sync()} disabled={busy || live}>
-        {busy ? <Spinner /> : <RefreshCw />} Mit TakePart abgleichen
+        {busy ? <Spinner /> : <Send />} An TakePart schicken
       </button>
-      {exporting && <span className="small muted">Hole die Präsentation aus PowerPoint …</span>}
-      {progress && <SyncProgressBar progress={progress} />}
+      {exporting && <span className="small muted">Bereite die Präsentation vor …</span>}
+      {progress && <SyncProgressBar progress={progress} send />}
       {result && (
         <p className="small taskpane-result" role="status">
           {result}

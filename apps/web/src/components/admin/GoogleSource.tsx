@@ -24,9 +24,10 @@ export interface SourceInfo {
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : 'noch nie';
 
-export function syncSummary(r: SyncResult, kind: SourceInfo['kind'] = 'google'): string {
+/** `send`: aus Sicht des PowerPoint-Add-ins (die Präsentation wurde zu TakePart geschickt) */
+export function syncSummary(r: SyncResult, kind: SourceInfo['kind'] = 'google', send = false): string {
   const label = kind === 'file' ? 'PowerPoint' : 'Google Slides';
-  if (r.noChange) return `${label}: keine Änderungen seit dem letzten Abgleich.`;
+  if (r.noChange) return send ? 'TakePart ist schon auf dem neuesten Stand.' : `${label}: keine Änderungen seit dem letzten Abgleich.`;
   const parts = [
     r.replaced > 0 && `${r.replaced} aktualisiert`,
     r.inserted > 0 && `${r.inserted} neu`,
@@ -34,7 +35,7 @@ export function syncSummary(r: SyncResult, kind: SourceInfo['kind'] = 'google'):
     r.unchanged > 0 && `${r.unchanged} unverändert`,
     r.moved && 'Reihenfolge übernommen',
   ].filter(Boolean);
-  const text = `${label} abgeglichen: ${parts.join(', ') || 'keine Änderungen'}.`;
+  const text = `${send ? 'An TakePart geschickt' : `${label} abgeglichen`}: ${parts.join(', ') || 'keine Änderungen'}.`;
   return r.kept > 0 ? `${text} ${r.kept} in ${label} gelöschte Folien bleiben, weil sie Ergebnisse haben – bitte selbst prüfen.` : text;
 }
 
@@ -87,15 +88,17 @@ export const confirmRemoval = (confirm: ReturnType<typeof useConfirm>, label: st
     danger: true,
   });
 
-export function SyncProgressBar({ progress }: { progress: SyncProgress }) {
+/** `send`: aus Sicht von PowerPoint (Add-in) – die Präsentation wird zu TakePart geschickt */
+export function SyncProgressBar({ progress, send = false }: { progress: SyncProgress; send?: boolean }) {
+  const page = `${Math.min((progress.done ?? 0) + 1, progress.total ?? 0)} von ${progress.total}`;
   const share = progress.step === 'pages' && progress.total ? (progress.done ?? 0) / progress.total : progress.step === 'saving' ? 1 : 0.05;
   return (
     <div className="stack-s" aria-live="polite">
       <span className="small muted">
         {progress.step === 'download' && 'Lade von Google Slides …'}
-        {progress.step === 'read' && 'Lese die Dateien …'}
-        {progress.step === 'pages' && `Folie ${Math.min((progress.done ?? 0) + 1, progress.total ?? 0)} von ${progress.total} …`}
-        {progress.step === 'saving' && 'Speichere …'}
+        {progress.step === 'read' && (send ? 'Bereite die Präsentation vor …' : 'Lese die Dateien …')}
+        {progress.step === 'pages' && (send ? `Schicke Folie ${page} zu TakePart …` : `Folie ${page} …`)}
+        {progress.step === 'saving' && (send ? 'Fast fertig …' : 'Speichere …')}
       </span>
       <div className="progress">
         <div style={{ width: `${share * 100}%` }} />

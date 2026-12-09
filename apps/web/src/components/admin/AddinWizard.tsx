@@ -416,7 +416,7 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
             </div>
             <p className="small">PowerPoint schickt deine Folien jetzt zu TakePart. Das dauert einen Moment.</p>
             <p className="small faint">
-              Später etwas in PowerPoint geändert? Dort auf <strong>Mit TakePart abgleichen</strong> klicken.
+              Später etwas in PowerPoint geändert? Dort auf <strong>An TakePart schicken</strong> klicken.
             </p>
             <div className="row">
               <button className="btn btn-primary" onClick={onClose}>
