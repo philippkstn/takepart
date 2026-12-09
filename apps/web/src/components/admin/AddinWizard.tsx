@@ -227,16 +227,20 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
               {platform === 'windows' && (
                 <ol>
                   <li>
-                    In PowerPoint <strong>Start → Add-ins</strong> wählen, dann <strong>Weitere Add-ins</strong> (je nach Version auch
-                    „Add-ins abrufen“).
+                    Die Manifest-Datei in einen freigegebenen Ordner legen (Explorer: Ordner → Eigenschaften → Freigabe) und den
+                    Netzwerkpfad merken, z. B. <code>{'\\\\PC\\Add-ins'}</code>.
                   </li>
                   <li>
-                    Unter <strong>Meine Add-ins</strong> auf <strong>Mein Add-In hochladen</strong> klicken und die heruntergeladene
-                    Datei wählen.
+                    In PowerPoint <strong>Datei → Optionen → Trust Center → Einstellungen für das Trust Center → Vertrauenswürdige
+                    Add-In-Kataloge</strong>: den Pfad als Katalog hinzufügen, „Im Menü anzeigen“ ankreuzen, PowerPoint neu starten.
+                  </li>
+                  <li>
+                    <strong>Start → Add-ins → Erweitert</strong>, oben <strong>Freigegebener Ordner</strong>, TakePart wählen und
+                    hinzufügen.
                   </li>
                   <li className="faint">
-                    Fehlt „Hochladen“ (manche Konten oder von der IT gesperrt), geht es über einen freigegebenen Netzwerkordner als
-                    vertrauenswürdigen Add-In-Katalog (Datei → Optionen → Trust Center) – oder die IT stellt es zentral bereit.
+                    Mit einem Microsoft-365-Konto gibt es unter Meine Add-ins teils auch „Mein Add-In hochladen“ – das geht schneller. In
+                    Organisationen stellt es am einfachsten die IT bereit (siehe „Organisation“).
                   </li>
                 </ol>
               )}
@@ -278,7 +282,7 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
                   <li className="faint">Bis es in PowerPoint erscheint, kann es einige Stunden dauern.</li>
                 </ol>
               )}
-              <p className="faint">Microsoft benennt die Menüs gelegentlich um – sinngemäß heißt es überall „eigenes Add-in hochladen“.</p>
+              <p className="faint">Microsoft benennt die Menüs gelegentlich um – im Zweifel in der Office-Hilfe nach „Add-In querladen“ suchen.</p>
             </div>
             <div className="row">
               <button className="btn btn-primary" onClick={() => setStep('open')}>

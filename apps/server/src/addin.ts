@@ -77,16 +77,20 @@ async function byToken(db: Db, token: string): Promise<{ account: Account; addin
   };
 }
 
+/**
+ * Add-in-Token aus dem Header – nur `Bearer tpa_…`. Andere Authorization-Header (z. B.
+ * Basic-Auth eines vorgeschalteten Proxys) gehen unverändert an die Cookie-Anmeldung.
+ */
 const bearerOf = (request: FastifyRequest): string | null => {
   const header = request.headers.authorization;
-  if (header === undefined) return null;
-  return /^Bearer (\S+)$/.exec(header)?.[1] ?? '';
+  if (!header?.startsWith(`Bearer ${TOKEN_PREFIX}`)) return null;
+  return header.slice('Bearer '.length).trim();
 };
 
 /**
- * Für `requireAccess`: Trägt die Anfrage einen Authorization-Header, gilt nur er (nie
- * zusätzlich das Cookie) – und nur auf den erlaubten Routen. `null` = kein Header,
- * weiter mit der Cookie-Anmeldung.
+ * Für `requireAccess`: Trägt die Anfrage ein Add-in-Token, gilt nur es (nie zusätzlich
+ * das Cookie) – und nur auf den erlaubten Routen. `null` = kein Token, weiter mit der
+ * Cookie-Anmeldung.
  */
 export async function addinAccount(db: Db, request: FastifyRequest, reply: FastifyReply): Promise<'handled' | 'ok' | null> {
   const token = bearerOf(request);
