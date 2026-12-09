@@ -43,7 +43,7 @@ interface PowerPointApi {
   run<T>(batch: (context: PowerPointContext) => Promise<T>): Promise<T>;
 }
 interface PowerPointContext {
-  presentation: { slides: { items: PowerPointSlide[]; load(props: string): void } };
+  presentation: { slides: { items: PowerPointSlide[]; load(props: string): void; getItemAt(index: number): PowerPointSlide } };
   sync(): Promise<void>;
 }
 interface PowerPointSlide {
@@ -177,30 +177,60 @@ async function toJpeg(base64: string): Promise<JpegPage> {
   return { data: new Uint8Array(await jpeg.arrayBuffer()), width: canvas.width, height: canvas.height };
 }
 
+/** Nach so langer Zeit ohne Bild gilt eine Folie als hängend (sonst bliebe der Seitenbereich ewig stehen) */
+const SLIDE_TIMEOUT_MS = 60_000;
+
+function within<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        window.clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      },
+    );
+  });
+}
+
+/** PowerPoint im Web reicht Bilder als Base64 durch seinen Nachrichtenkanal – große bleiben dort hängen */
+const isWeb = () => window.Office?.context.diagnostics?.platform === 'OfficeOnline';
+
 /**
  * Ersatz für den PDF-Export: jede sichtbare Folie über die PowerPoint-API als Bild rendern
  * (`getImageAsBase64`, PowerPointApi 1.8) und daraus ein PDF bauen. Ausgeblendete Folien
- * fehlen wie in einem echten PDF-Export – die PPTX sagt, welche es sind.
+ * fehlen wie in einem echten PDF-Export – die PPTX sagt, welche es sind. Je Folie ein eigener
+ * Durchlauf mit Zeitgrenze, damit eine hängende Folie nicht alles anhält.
  */
-async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: number) => void, width = IMAGE_WIDTH): Promise<Blob> {
+async function renderSlidesAsPdf(pptx: Blob, onSlide: ((done: number, total: number) => void) | undefined, width: number): Promise<Blob> {
   const ppt = window.PowerPoint;
   if (!ppt) throw new Error('Folienbilder gibt es in dieser PowerPoint-Fassung nicht');
   const info = await extractPptxNotes(new File([pptx], 'deck.pptx'));
-  const pages = await ppt.run(async (context) => {
+  const count = await ppt.run(async (context) => {
     const slides = context.presentation.slides;
     slides.load('items');
     await context.sync();
-    // Passt die Folienzahl nicht zur PPTX, lieber alle nehmen – der Abgleich prüft die Anzahl
-    const wanted = slides.items.filter((_, i) => slides.items.length !== info.length || !info[i]?.hidden);
-    const result: JpegPage[] = [];
-    for (const slide of wanted) {
-      onSlide?.(result.length, wanted.length);
-      const image = slide.getImageAsBase64({ width });
-      await context.sync();
-      result.push(await toJpeg(image.value));
-    }
-    return result;
+    return slides.items.length;
   });
+  // Passt die Folienzahl nicht zur PPTX, lieber alle nehmen – der Abgleich prüft die Anzahl
+  const wanted = Array.from({ length: count }, (_, i) => i).filter((i) => count !== info.length || !info[i]?.hidden);
+  const pages: JpegPage[] = [];
+  for (const index of wanted) {
+    onSlide?.(pages.length, wanted.length);
+    const base64 = await within(
+      ppt.run(async (context) => {
+        const image = context.presentation.slides.getItemAt(index).getImageAsBase64({ width });
+        await context.sync();
+        return image.value;
+      }),
+      SLIDE_TIMEOUT_MS,
+      `Folie ${pages.length + 1} kam nach ${SLIDE_TIMEOUT_MS / 1000} s nicht (${width} px)`,
+    );
+    pages.push(await toJpeg(base64));
+  }
   return imagesToPdf(pages);
 }
 
@@ -208,7 +238,6 @@ async function renderSlidesAsPdf(pptx: Blob, onSlide?: (done: number, total: num
 export async function readPresentation(onSlide?: (done: number, total: number) => void): Promise<{ pptx: File; pdf: File }> {
   const name = documentName(office().context.document.url);
   const pptx = await readFile('pptx');
-  // PowerPoint für Mac gibt oft kein PDF heraus – dann die Folien einzeln als Bild rendern
   // PowerPoint für Mac und im Web scheitern oft am PDF (z. B. „interner Fehler · 5001“) – dann der Reihe
   // nach: Folienbilder, kleinere Folienbilder, PDF in kleineren Scheiben. Scheitert alles, nennt die
   // Meldung jeden Grund.
@@ -225,13 +254,15 @@ export async function readPresentation(onSlide?: (done: number, total: number) =
   // Ist das PDF hier schon einmal gescheitert (PowerPoint im Web: nach rund einer Minute „5001“),
   // gleich mit den Folienbildern anfangen
   const pdfBroken = localStorage.getItem(PDF_BROKEN) === '1';
+  // Im Web kleinere Bilder (Nachrichtenkanal), sonst so groß wie das Druckbild beim PDF-Import
+  const [large, small] = isWeb() ? [1920, 1280] : [IMAGE_WIDTH, 1920];
   const pdf =
     (pdfBroken ? null : await attempt('PDF', () => readFile('pdf'))) ??
-    (await attempt('Folienbilder', () => renderSlidesAsPdf(pptx, onSlide)).then((images) => {
+    (await attempt('Folienbilder', () => renderSlidesAsPdf(pptx, onSlide, large)).then((images) => {
       if (images && !pdfBroken) localStorage.setItem(PDF_BROKEN, '1');
       return images;
     })) ??
-    (await attempt('Folienbilder (klein)', () => renderSlidesAsPdf(pptx, onSlide, 1920))) ??
+    (await attempt('Folienbilder (klein)', () => renderSlidesAsPdf(pptx, onSlide, small))) ??
     (await attempt('PDF in kleinen Teilen', () => readFile('pdf', 1024 * 1024)));
   if (!pdf) {
     // Nächstes Mal wieder mit dem PDF anfangen
