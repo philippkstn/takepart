@@ -159,12 +159,14 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
     }
   };
 
-  const copy = async (text: string, label: string) => {
+  const copy = async (text: string, label: string): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(text);
       toast(`${label} kopiert`);
+      return true;
     } catch {
       toast('Kopieren ging nicht – bitte von Hand markieren', 'error');
+      return false;
     }
   };
 
@@ -387,6 +389,16 @@ export function AddinWizard({ presentationId, onClose }: { presentationId: numbe
               <button className="btn btn-ghost" onClick={() => setStep('open')}>
                 Zurück
               </button>
+              {pairing && expiresIn > 0 && (
+                <button
+                  className="btn"
+                  onClick={() => {
+                    void copy(pairing.code, 'Code').then((ok) => ok && setCopied(true));
+                  }}
+                >
+                  <Copy /> Kopieren
+                </button>
+              )}
               <button className="btn" onClick={newCode} disabled={creating}>
                 <RefreshCw /> Neuer Code
               </button>
