@@ -595,32 +595,39 @@ export default function EditorPage() {
           <div className={`editor-empty card card-pad stack ${fileOver ? 'is-file-over' : ''}`} {...fileDrop}>
             <h2>Wie möchtest du anfangen?</h2>
             {canEdit ? (
-              <div className="start-options">
-                <button className="start-option" onClick={() => openInsert(null)}>
-                  <Plus />
-                  <strong>Folie anlegen</strong>
-                  <span className="small muted">Abstimmung, Quiz, Q&amp;A, Kartenwand … oder ein fertiger Übungsbaustein</span>
-                </button>
-                <button className="start-option" onClick={() => openImport(null)}>
-                  <FileDown />
-                  <strong>PDF importieren</strong>
-                  <span className="small muted">Vorhandene Folien übernehmen – oder die PDF einfach hierher ziehen</span>
-                </button>
-                <button className="start-option" onClick={() => setShowGoogle(true)}>
-                  <Link2 />
-                  <strong>Google Slides verknüpfen</strong>
-                  <span className="small muted">Folien übernehmen und bei Änderungen aktuell halten</span>
-                </button>
-                <button className="start-option" onClick={() => setShowPowerPoint(true)}>
-                  <PptIcon />
-                  <strong>Mit PowerPoint abgleichen</strong>
-                  <span className="small muted">PPTX und exportiertes PDF übernehmen – später erneut abgleichen</span>
-                </button>
-                <button className="start-option" onClick={() => takepartInput.current?.click()} disabled={importTakepart.isPending}>
-                  <FileArchive />
-                  <strong>{importTakepart.isPending ? 'Importiere …' : 'TakePart-Datei importieren'}</strong>
-                  <span className="small muted">Exportierte .takepart-Datei übernehmen – mit Folien, Notizen und Durchführungen</span>
-                </button>
+              <>
+                <div className="start-options">
+                  <button className="start-option" onClick={() => openInsert(null)}>
+                    <Plus />
+                    <strong>Folie anlegen</strong>
+                    <span className="small muted">Abstimmung, Quiz, Q&amp;A, Kartenwand … oder ein fertiger Übungsbaustein</span>
+                  </button>
+                  <button className="start-option" onClick={() => openImport(null)}>
+                    <FileDown />
+                    <strong>PDF importieren</strong>
+                    <span className="small muted">Vorhandene Folien übernehmen – oder die PDF einfach hierher ziehen</span>
+                  </button>
+                  <button className="start-option" onClick={() => setShowGoogle(true)}>
+                    <Link2 />
+                    <strong>Google Slides verknüpfen</strong>
+                    <span className="small muted">Folien übernehmen und bei Änderungen aktuell halten</span>
+                  </button>
+                  <button className="start-option" onClick={() => setShowPowerPoint(true)}>
+                    <PptIcon />
+                    <strong>Mit PowerPoint abgleichen</strong>
+                    <span className="small muted">PPTX und exportiertes PDF übernehmen – später erneut abgleichen</span>
+                  </button>
+                  <button className="start-option" onClick={() => takepartInput.current?.click()} disabled={importTakepart.isPending}>
+                    <FileArchive />
+                    <strong>{importTakepart.isPending ? 'Importiere …' : 'TakePart-Datei importieren'}</strong>
+                    <span className="small muted">Exportierte .takepart-Datei übernehmen – mit Folien, Notizen und Durchführungen</span>
+                  </button>
+                  <button className="start-option" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
+                    <Sparkles />
+                    <strong>Demo ansehen</strong>
+                    <span className="small muted">Beispielfolien mit allen Funktionen zum Ausprobieren</span>
+                  </button>
+                </div>
                 <input
                   ref={takepartInput}
                   type="file"
@@ -632,12 +639,7 @@ export default function EditorPage() {
                     if (file) importTakepart.mutate(file);
                   }}
                 />
-                <button className="start-option" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
-                  <Sparkles />
-                  <strong>Demo ansehen</strong>
-                  <span className="small muted">Beispielfolien mit allen Funktionen zum Ausprobieren</span>
-                </button>
-              </div>
+              </>
             ) : (
               <p className="muted">Noch keine Folien.</p>
             )}
