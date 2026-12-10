@@ -340,7 +340,7 @@ function DownloadStage({ view, slide }: { view: DisplayView; slide: Extract<Publ
           </span>
         )}
       </div>
-      <ScrollingResults key={slide.id} className="stage-results">
+      <ScrollingResults key={slide.id} className="stage-results download-stage">
         {files.length + links.length > 0 ? (
           <ul className="download-stage-list">
             {files.map((f, i) => (

@@ -1593,6 +1593,8 @@ fieldset.schedule-fields {
 }
 .control-groups > .control-group {
   flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 .control-group {
   display: grid;
@@ -1610,7 +1612,8 @@ fieldset.schedule-fields {
 }
 .control-group-items {
   display: flex;
-  flex-wrap: nowrap;
+  /* In schmalen Spalten umbrechen statt über den Rand laufen */
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
@@ -1861,6 +1864,13 @@ fieldset.schedule-fields {
 /* Reiter der Steuerung unter der Vorschau */
 .control-tabs {
   justify-self: start;
+  /* Fünf Reiter: in schmalen Spalten seitlich wischen statt abschneiden */
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.control-tabs button {
+  flex: none;
 }
 .control-tabs button {
   display: inline-flex;
@@ -2279,28 +2289,37 @@ input.download-edit-name:focus {
   justify-self: end;
 }
 
-/* Datei-Folie im Steuerpult: wer hat geöffnet */
-.download-opened {
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
+/* Datei-Folie im Steuerpult: Status, Freigabe, wer hat geöffnet */
+.download-state svg {
+  width: 13px;
+  height: 13px;
 }
-.download-opened-items,
-.download-opened-names {
+.download-state.is-released {
+  color: var(--good);
+  border-color: color-mix(in srgb, var(--good) 40%, var(--border));
+}
+.download-opened {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.download-opened-items {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: 2px;
+  font-size: 0.875rem;
 }
-.download-opened-items li,
-.download-opened-names li {
+.download-opened-items li {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  padding: 3px 0;
 }
-.download-opened-items .grow,
-.download-opened-names .grow {
+.download-opened-items .grow {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2310,12 +2329,47 @@ input.download-edit-name:focus {
   flex: none;
   width: 15px;
   height: 15px;
-  color: var(--muted);
+  color: var(--ink-3);
 }
-.download-opened-names {
-  margin-top: 6px;
-  max-height: 220px;
-  overflow: auto;
+.download-opened-items .tabular {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+/* Namen als Chips: geöffnet mit Haken, noch nicht geöffnet blass */
+.name-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.name-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.name-chips li.is-done {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+.name-chips li.is-more {
+  border-style: dashed;
+}
+.name-chips svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--good);
 }
 
 /* Startseite: Suche und Ansicht (Aktuell, Archiv, Papierkorb) */

@@ -1165,3 +1165,8 @@
   font-size: 0.8em;
   color: var(--muted);
 }
+/* Dateiliste direkt unter der Überschrift, nicht in der Mitte der Bühne */
+.stage-results.download-stage {
+  justify-content: flex-start;
+  padding-top: 0.6em;
+}

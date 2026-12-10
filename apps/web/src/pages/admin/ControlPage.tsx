@@ -732,37 +732,45 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
     case 'download': {
       const released = view.state.downloads?.includes(slide.id) ?? false;
       const count = slide.config.files.length + slide.config.links.length;
+      const toggle = (next: boolean) => command({ action: 'downloads', slideId: slide.id, released: next });
       return (
-        <div className="stack">
-          <h3>Dateien und Links</h3>
+        <div className="stack download-panel">
+          <div className="row-between">
+            <h3>Unterlagen</h3>
+            {count > 0 && (
+              <span className={`pill download-state ${released ? 'is-released' : ''}`}>
+                {released ? (
+                  <>
+                    <Check aria-hidden /> freigegeben
+                  </>
+                ) : (
+                  'nicht freigegeben'
+                )}
+              </span>
+            )}
+          </div>
           {count === 0 ? (
             <p className="small muted">Diese Folie hat noch keine Dateien oder Links – im Editor hinzufügen.</p>
           ) : released ? (
             <>
-              <p className="small muted">
-                Freigegeben: Die Teilnehmenden finden {count === 1 ? 'sie' : `alle ${count}`} auf dem Handy oben unter „Unterlagen“ – auch
-                auf den folgenden Folien.
-              </p>
-              <button
-                className="btn btn-small btn-on"
-                aria-pressed
-                disabled={busy}
-                title="Blendet „Unterlagen“ auf den Handys aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
-                onClick={() => command({ action: 'downloads', slideId: slide.id, released: false })}
-              >
-                <Download /> Freigegeben
-              </button>
+              <p className="small muted">Auf allen Handys oben unter „Unterlagen“ – auch auf den folgenden Folien.</p>
+              <div className="row">
+                <button
+                  className="btn btn-small btn-ghost"
+                  disabled={busy}
+                  title="Blendet „Unterlagen“ auf den Handys aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
+                  onClick={() => toggle(false)}
+                >
+                  <Undo2 /> Freigabe zurücknehmen
+                </button>
+              </div>
             </>
           ) : (
             <>
               <p className="small muted">
                 {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe auf allen Handys oben unter „Unterlagen“.
               </p>
-              <button
-                className="btn btn-primary"
-                disabled={busy}
-                onClick={() => command({ action: 'downloads', slideId: slide.id, released: true })}
-              >
+              <button className="btn btn-primary" disabled={busy} onClick={() => toggle(true)}>
                 <Download /> Freigeben
               </button>
             </>
@@ -954,60 +962,61 @@ function PresenterClock({ view, offset, onReset }: { view: HostView; offset: num
   );
 }
 
+/** Höchstens so viele Namen als Chips – darüber „+ n weitere“ */
+const MAX_NAME_CHIPS = 24;
+
 /**
- * Wer hat die Unterlagen dieser Folie geöffnet (Tippen auf dem Handy – nicht, ob der Download fertig wurde),
- * und wer von den Verbundenen mit Namen noch nicht.
+ * Wer hat die Unterlagen dieser Folie geöffnet (Antippen auf dem Handy – nicht, ob der Download fertig wurde):
+ * je Eintrag die Zahl, darunter Namen als Chips – geöffnet mit Haken, noch nicht (verbunden) blass.
  */
 function DownloadOpened({ view, slideId }: { view: HostView; slideId: number }) {
   const stats = view.downloads.find((d) => d.slideId === slideId);
   if (!stats) return null;
   const openedBy = new Set(stats.people.map((p) => p.name));
   const missing = view.presence.people.filter((p) => p.status !== 'offline' && !openedBy.has(p.name));
+  const chips = [
+    ...stats.people.map((p) => ({ name: p.name, opened: true, title: `${p.items} von ${stats.items.length} geöffnet` })),
+    ...missing.map((p) => ({ name: p.name, opened: false, title: `Noch nichts geöffnet (${PRESENCE_LABELS[p.status]})` })),
+  ];
+  const shown = chips.slice(0, MAX_NAME_CHIPS);
   return (
-    <div className="stack-s download-opened">
-      <p className="small">
-        Geöffnet von <strong className="tabular">{stats.total}</strong> {stats.total === 1 ? 'Person' : 'Personen'}
-        {stats.unnamed > 0 && <span className="muted"> (davon {stats.unnamed} ohne Namen)</span>}
-      </p>
+    <section className="download-opened" aria-label="Geöffnet">
+      <div className="row-between">
+        <span className="control-group-label" title="Gezählt wird das Antippen auf dem Handy, nicht ob der Download fertig wurde">
+          Geöffnet
+        </span>
+        <span className="small muted">
+          <strong className="tabular">{stats.total}</strong> {stats.total === 1 ? 'Person' : 'Personen'}
+        </span>
+      </div>
       <ul className="download-opened-items">
         {stats.items.map((item, i) => (
           <li key={i}>
             {item.kind === 'file' ? <FileText aria-hidden /> : <Link2 aria-hidden />}
-            <span className="grow">{item.label}</span>
-            <span className="tabular small muted">{item.count}</span>
+            <span className="grow" title={item.label}>
+              {item.label}
+            </span>
+            <span className="tabular">{item.count}</span>
           </li>
         ))}
       </ul>
-      {stats.people.length > 0 && (
-        <details className="small">
-          <summary>Geöffnet ({stats.people.length})</summary>
-          <ul className="download-opened-names">
-            {stats.people.map((p, i) => (
-              <li key={`${p.name}-${i}`}>
-                <span className="grow">{p.name}</span>
-                <span className="tabular muted">
-                  {p.items}/{stats.items.length}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
+      {(chips.length > 0 || stats.unnamed > 0) && (
+        <ul className="name-chips" aria-label="Personen">
+          {shown.map((c, i) => (
+            <li key={`${c.name}-${i}`} className={c.opened ? 'is-done' : ''} title={c.title}>
+              {c.opened && <Check aria-hidden />}
+              {c.name}
+            </li>
+          ))}
+          {chips.length > shown.length && <li className="is-more">+ {chips.length - shown.length} weitere</li>}
+          {stats.unnamed > 0 && (
+            <li className="is-more">
+              + {stats.unnamed} ohne Namen <Check aria-hidden />
+            </li>
+          )}
+        </ul>
       )}
-      {missing.length > 0 && (
-        <details className="small">
-          <summary>Noch nicht geöffnet ({missing.length})</summary>
-          <ul className="download-opened-names">
-            {missing.map((p, i) => (
-              <li key={`${p.name}-${i}`}>
-                <span className="grow">{p.name}</span>
-                <span className="muted">{PRESENCE_LABELS[p.status]}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      <p className="small faint">Gezählt wird das Antippen auf dem Handy, nicht ob der Download fertig wurde.</p>
-    </div>
+    </section>
   );
 }
 
