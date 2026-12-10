@@ -25,7 +25,7 @@ npm run build
 4. Jede Änderung, die Ansichten betrifft, ruft `live.notify(runId)`. Ansichten werden serverseitig vollständig gebaut; Clients schicken nur REST-Befehle.
 5. Quizlösungen erreichen Teilnehmende und Beamer erst nach dem Auflösen (`publicSlide`).
 6. **Konten:** Präsentationen und Brandings gehören einem Konto (`user_id`). Präsentationen lassen sich teilen (Rollen `view`, `edit`, `host`, `edit_host`, `owner` – keine Rangfolge, siehe „Teilen, Versionen, Google Slides“). Jede Host-Route mit ID prüft per `requireAccess(db, kind, permission)` (`access.ts`, Rechte `view|duplicate|edit|host|owner` je Rolle in `can`, shared `editing.ts`; ohne Zugriff 404, fehlendes Recht 403), Brandings per `requireBrandOwner`. Listen: eigene plus geteilte. Öffentliche Token-Routen (Beitritt, Beamer, Freigabe, Bilder, Logo) bleiben ohne Konto.
-7. Neue Folientypen: Schema in `slides.ts`, ggf. Antwort in `responses.ts` + Auswertung in `results.ts`, Formular in `SlideForm.tsx`, Teilnehmer-Ansicht in `Activities.tsx`, Bühne in `Stage.tsx`, Steuerung in `ControlPage.tsx`, CSV in `export.ts`. Neue Tabellen/Spalten mit Durchführungsdaten auch in `transfer.ts` (Export, Import mit ID-Umschreibung).
+7. Neue Folientypen: Schema in `slides.ts`, ggf. Antwort in `responses.ts` + Auswertung in `results.ts`, Formular in `SlideForm.tsx`, Teilnehmer-Ansicht in `Activities.tsx`, Bühne in `Stage.tsx`, Steuerung in `ControlPage.tsx`, CSV in `export.ts`, Platz in `slideGoals.ts` + Skizze in `TypeSketch.tsx`, eine Folie in der Demo (`demo.ts`, Test). Neue Tabellen/Spalten mit Durchführungsdaten auch in `transfer.ts` (Export, Import mit ID-Umschreibung).
 
 ## Slides-Engine
 
@@ -97,6 +97,12 @@ npm run build
 ## Pausen-Folie
 
 - Folientyp `pause` (`title`, `minutes`, `question`): Erreicht eine Durchführung die Folie (goto/step/jump), startet `startSlidePause` (`pause.ts`) in der `/command`-Route den Pausenmodus mit der voreingestellten Dauer; Weiterblättern beendet ihn wie sonst auch.
+
+## Datei-Folie (Unterlagen)
+
+- Folientyp `download` (`title`, `files` = `[{id, name, size}]`, `links` = `[{label, url}]` – nur http(s), je höchstens 10 –, `releaseOnShow`, `task`): Unterlagen, Aufgaben, Links zu SharePoint/OneDrive. Logik in shared `downloads.ts`, Server in `apps/server/src/files.ts`, Handy `participant/Downloads.tsx`.
+- Dateien liegen in der Tabelle `files` (Migration `022`, Blob je Präsentation, `public_id` = Zugriffskontrolle wie bei Bildern). Hochladen `POST /api/presentations/:id/files?name=…` (Rohdaten, höchstens 15 MB und `max_allowed_packet`, 60 MB je Präsentation); `PATCH` der Folie nimmt nur Kennungen dieser Präsentation und setzt Name/Größe aus der Tabelle (`checkedDownloadFiles`). Ausliefern `GET /api/files/:id` immer als `attachment` (RFC 5987), `nosniff`, Sandbox-CSP, Typ nur aus einer Positivliste (HTML/SVG/XML → octet-stream). Ein flüchtiger Zwischenspeicher im Speicher (10 Min., 150 MB) fängt 300 gleichzeitige Downloads ab – reine Optimierung, keine Daten. Aufräumen über `deleteOrphanFiles` (Folien-Configs + `version_assets`), Duplizieren (`copyFiles`/`withFileIds`), Versionen (`assetsOf`) und Export/Import (`files` im `.takepart`) nehmen sie mit.
+- **Kennungen und Link-Adressen gehen erst mit der Freigabe hinaus:** `publicSlide`/`publicSlideConfig` lassen nur Namen, Größen und Bezeichnungen durch (`publicDownloadConfig`). Freigabe = `RunState.downloads` (Folien-IDs, Host-Befehl `downloads`, oder `releaseOnShow` beim Erreichen der Folie). `ParticipantView.downloads` (`releasedDownloads`) trägt die Adressen – Knopf „Unterlagen“ oben in der Kopfzeile, auf jeder Folie, Punkt für Neues je Tab; Beamer/Steuerpult bekommen nur `downloadsReleased`. Zurücknehmen blendet nur aus: Schon geladene Dateien und weitergegebene Links bleiben gültig. Nicht in Freigabe-Link und Fotoprotokoll; nach dem Ende der Durchführung ist der Knopf weg.
 
 ## Moderationswerkzeuge (Handzeichen, Zufall, Anwesenheit)
 

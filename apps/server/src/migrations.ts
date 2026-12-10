@@ -490,4 +490,23 @@ export const migrations: Migration[] = [
     name: '021_slide_skipped',
     statements: ['ALTER TABLE slides ADD COLUMN skipped TINYINT(1) NOT NULL DEFAULT 0'],
   },
+  {
+    // Dateien zum Herunterladen (Folientyp „download“). Die zufällige public_id ist das Zugriffsrecht
+    // (wie bei Folienbildern); Folien verweisen über `config.files[].id` darauf.
+    name: '022_files',
+    statements: [
+      `CREATE TABLE files (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        presentation_id INT UNSIGNED NOT NULL,
+        public_id CHAR(32) NOT NULL,
+        name VARCHAR(200) NOT NULL,
+        size INT UNSIGNED NOT NULL,
+        data LONGBLOB NOT NULL,
+        created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uq_files_public_id (public_id),
+        INDEX idx_files_presentation (presentation_id),
+        CONSTRAINT fk_files_presentation FOREIGN KEY (presentation_id) REFERENCES presentations (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];

@@ -33,6 +33,7 @@ import {
   scheduleCountdown,
   type SlideSchedule,
   edgeSlide,
+  releaseOnShow,
   stepSlide,
 } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
@@ -189,6 +190,12 @@ export function applyCommand(
     case 'join':
       s.showJoin = cmd.visible;
       break;
+    case 'downloads': {
+      assertSlide(cmd.slideId);
+      const others = (s.downloads ?? []).filter((id) => id !== cmd.slideId);
+      s.downloads = cmd.released ? [...others, cmd.slideId] : others;
+      break;
+    }
     case 'leaderboard':
       s.leaderboard = cmd.visible;
       break;
@@ -328,6 +335,11 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
       ),
     );
     applyStartHidden(state, slides, null);
+    // Beginnt die Durchführung mit einer Datei-Folie, die sich selbst freigibt
+    releaseOnShow(
+      state,
+      slides.find((s) => s.id === state.slideId),
+    );
     for (let attempt = 0; attempt < 20; attempt++) {
       try {
         const result = await exec(db, 'INSERT INTO runs (presentation_id, code, display_token, state, rehearsal) VALUES (?, ?, ?, ?, ?)', [
@@ -487,6 +499,10 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
             now,
           );
           applyStartHidden(next, slides, run.state.slideId);
+          releaseOnShow(
+            next,
+            slides.find((s) => s.id === next.slideId),
+          );
         }
         await saveRunState(db, id, next);
       });

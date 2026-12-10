@@ -1126,3 +1126,42 @@
   letter-spacing: 0.05em;
   line-height: 1;
 }
+
+/* Datei-Folie: Namen der Dateien und Links (die Adressen bekommen nur die Handys, nach der Freigabe) */
+.download-stage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4em;
+  align-content: start;
+}
+.download-stage-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.55em 0.8em;
+  border: 1px solid var(--border);
+  border-radius: 0.4em;
+  background: var(--surface);
+  font-size: 0.95em;
+  min-width: 0;
+}
+.download-stage-list svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  color: var(--ink-2);
+}
+.download-stage-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.download-stage-meta {
+  flex: none;
+  font-size: 0.8em;
+  color: var(--muted);
+}

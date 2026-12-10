@@ -13,6 +13,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { accessOf, requireAccess } from './access.ts';
 import { deleteOrphanAssets, imageAssetIds } from './assets.ts';
+import { deleteOrphanFiles, downloadFileIds } from './files.ts';
 import { exec, isDuplicateKey, json, one, query, transaction, type Conn, type Db } from './db.ts';
 import { touchOf, touchPresentation, type EditHub, type Touch } from './editing.ts';
 import type { LiveHub } from './live.ts';
@@ -93,7 +94,12 @@ const assetOf = (config: Record<string, unknown> | undefined) => (typeof config?
 
 const hashOf = (data: VersionData) => createHash('sha256').update(stableJson(data)).digest('hex');
 
-const assetsOf = (data: VersionData) => [...new Set(data.slides.flatMap((s) => (s.type === 'image' ? imageAssetIds(s.config) : [])))];
+// Folienbilder und Dateien (Datei-Folien) – beide bleiben für die Wiederherstellung erhalten
+const assetsOf = (data: VersionData) => [
+  ...new Set(
+    data.slides.flatMap((s) => (s.type === 'image' ? imageAssetIds(s.config) : s.type === 'download' ? downloadFileIds(s.config) : [])),
+  ),
+];
 
 /**
  * Aktuellen Stand als Version sichern. Ist er gleich der letzten Version,
@@ -563,6 +569,7 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
       ]);
     });
     await deleteOrphanAssets(db, id);
+    await deleteOrphanFiles(db, id);
     await touchPresentation(db, live, edits, id, touchOf(request), { structure: true, versions: true });
     return { ok: true, plan };
   });

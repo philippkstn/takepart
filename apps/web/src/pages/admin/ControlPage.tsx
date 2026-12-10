@@ -1,6 +1,7 @@
 import {
   activeAnnouncement,
   buildSteps,
+  isInteractive,
   currentPhase,
   plannedTotal,
   stepSlide,
@@ -21,6 +22,7 @@ import {
   Eraser,
   ExternalLink,
   Eye,
+  Download,
   EyeOff,
   Lock,
   LockOpen,
@@ -436,7 +438,7 @@ export default function ControlPage() {
                     </button>
                   )}
                 </ControlGroup>
-                {slide && slide.type !== 'content' && slide.type !== 'image' && (
+                {slide && isInteractive(slide.type) && (
                   <ControlGroup label="Folie">
                     <button
                       className={`btn btn-small ${view.locked ? 'btn-on' : ''}`}
@@ -721,6 +723,48 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
 
     case 'teams':
       return <TeamsPanel view={view} command={command} busy={busy} />;
+
+    case 'download': {
+      const released = view.state.downloads?.includes(slide.id) ?? false;
+      const count = slide.config.files.length + slide.config.links.length;
+      return (
+        <div className="stack">
+          <h3>Dateien und Links</h3>
+          {count === 0 ? (
+            <p className="small muted">Diese Folie hat noch keine Dateien oder Links – im Editor hinzufügen.</p>
+          ) : released ? (
+            <>
+              <p className="small muted">
+                Freigegeben: Die Teilnehmenden finden {count === 1 ? 'sie' : `alle ${count}`} auf dem Handy oben unter „Unterlagen“ – auch
+                auf den folgenden Folien.
+              </p>
+              <button
+                className="btn btn-small btn-on"
+                aria-pressed
+                disabled={busy}
+                title="Blendet „Unterlagen“ auf den Handys aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
+                onClick={() => command({ action: 'downloads', slideId: slide.id, released: false })}
+              >
+                <Download /> Freigegeben
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="small muted">
+                {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe auf allen Handys oben unter „Unterlagen“.
+              </p>
+              <button
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => command({ action: 'downloads', slideId: slide.id, released: true })}
+              >
+                <Download /> Freigeben
+              </button>
+            </>
+          )}
+        </div>
+      );
+    }
 
     case 'pause':
       return (

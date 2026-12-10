@@ -8,11 +8,13 @@ import {
   scheduleInput,
   templateSlides,
   type SlideSchedule,
+  type SlideConfigs,
   type SlideType,
 } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z, ZodError } from 'zod';
 import { copyAssets, deleteOrphanAssets, imageAssetIds, withAssetIds } from './assets.ts';
+import { checkedDownloadFiles, copyFiles, deleteOrphanFiles, downloadFileIds, withFileIds } from './files.ts';
 import { accessOf, ownsBrand, requireAccess, type Role } from './access.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
@@ -319,8 +321,20 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
         result.insertId,
         slides.flatMap((s) => (s.type === 'image' ? imageAssetIds(s.config) : [])),
       );
+      // Dateien ebenfalls mit eigenen Kennungen
+      const fileMap = await copyFiles(
+        conn,
+        id,
+        result.insertId,
+        slides.flatMap((s) => (s.type === 'download' ? downloadFileIds(s.config) : [])),
+      );
       for (const [i, s] of slides.entries()) {
-        const config = s.type === 'image' ? withAssetIds(s.config, (id) => assetMap.get(id) ?? id) : s.config;
+        const config =
+          s.type === 'image'
+            ? withAssetIds(s.config, (id) => assetMap.get(id) ?? id)
+            : s.type === 'download'
+              ? withFileIds(s.config, (id) => fileMap.get(id))
+              : s.config;
         await insertSlide(
           conn,
           result.insertId,
@@ -352,7 +366,9 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       ]);
       const ids = slides.map((s) => s.id);
       const at = body.afterId === null ? ids.length : ids.indexOf(body.afterId) + 1 || ids.length;
-      const result = await insertSlide(conn, id, at, body.type, body.config ?? defaultConfig(body.type));
+      // Neue Folien bringen keine Dateien mit – die kommen über das Formular (Hochladen, dann PATCH)
+      const config = body.type === 'download' ? { ...(body.config as object), files: [] } : (body.config ?? defaultConfig(body.type));
+      const result = await insertSlide(conn, id, at, body.type, config);
       ids.splice(at, 0, result.insertId);
       for (const [i, sid] of ids.entries()) await exec(conn, 'UPDATE slides SET position = ? WHERE id = ?', [i, sid]);
       return result.insertId;
@@ -373,7 +389,8 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
     try {
       parsed = body.data.slides.map((s) => ({
         type: s.type,
-        config: parseConfig(s.type, s.config ?? {}),
+        // Bausteine bringen keine Dateien mit (die gehören einer anderen Präsentation)
+        config: parseConfig(s.type, s.type === 'download' ? { ...(s.config as object), files: [] } : (s.config ?? {})),
         notes: s.notes,
         schedule: s.schedule,
       }));
@@ -472,6 +489,12 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
         if (row.type === 'image' && config.asset !== current.config.asset) {
           return { kind: 'invalid', message: 'Das Folienbild kann nicht geändert werden' };
         }
+        // Datei-Folien: nur Dateien dieser Präsentation, Name und Größe aus der Datei
+        if (row.type === 'download') {
+          const files = await checkedDownloadFiles(conn, row.presentation_id, (config as SlideConfigs['download']).files);
+          if (!files) return { kind: 'invalid', message: 'Diese Datei gibt es nicht (mehr) – bitte erneut hochladen' };
+          config = { ...config, files };
+        }
       }
 
       const notes = body.notes ?? current.notes;
@@ -565,6 +588,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       await exec(conn, 'DELETE FROM slides WHERE id = ?', [id]);
     });
     await deleteOrphanAssets(db, slide.presentation_id);
+    await deleteOrphanFiles(db, slide.presentation_id);
     await touch(request, slide.presentation_id, { structure: true, versions: versionId !== null });
     return { ok: true, versionId };
   });

@@ -1,0 +1,88 @@
+import { formatBytes, type DownloadItem, type ParticipantView } from '@slides/shared';
+import { Download, ExternalLink, FileText, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+/**
+ * Freigegebene Unterlagen (Dateien und Links) – oben in der Kopfzeile, auf jeder Folie.
+ * Neue Freigaben markiert ein Punkt, bis das Blatt einmal geöffnet war (je Tab).
+ */
+export function DownloadsButton({ view }: { view: ParticipantView }) {
+  const [open, setOpen] = useState(false);
+  const key = `takepart-downloads-seen:${view.run.id}`;
+  const ids = view.downloads.map((d) => d.slideId);
+  const [seen, setSeen] = useState<number[]>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(key) ?? '[]') as number[];
+    } catch {
+      return [];
+    }
+  });
+  const fresh = ids.some((id) => !seen.includes(id));
+  useEffect(() => {
+    if (!open) return;
+    setSeen(ids);
+    sessionStorage.setItem(key, JSON.stringify(ids));
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- beim Öffnen und bei neuen Freigaben
+  }, [open, ids.join(',')]);
+  if (view.downloads.length === 0) return null;
+  const count = view.downloads.reduce((n, d) => n + d.files.length + d.links.length, 0);
+  return (
+    <>
+      <button className="pill parking-pill downloads-pill" aria-label={`Unterlagen (${count})`} onClick={() => setOpen(true)}>
+        <Download />
+        <span className="parking-label">Unterlagen</span>
+        <span className="parking-label-short">Dateien</span>
+        <span className="tabular">· {count}</span>
+        {fresh && <span className="downloads-new" aria-label="neu" />}
+      </button>
+      {open && (
+        <div className="sheet-backdrop" onClick={() => setOpen(false)}>
+          <div className="sheet card card-pad stack anim-rise" role="dialog" aria-label="Unterlagen" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <h2>Unterlagen</h2>
+              <button className="icon-btn" aria-label="Schließen" onClick={() => setOpen(false)}>
+                <X />
+              </button>
+            </div>
+            {view.downloads.map((d) => (
+              <section key={d.slideId} className="stack-s">
+                {view.downloads.length > 1 && <h3 className="downloads-group">{d.title}</h3>}
+                <DownloadList item={d} />
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Dateien und Links einer Datei-Folie */
+export function DownloadList({ item }: { item: DownloadItem }) {
+  return (
+    <ul className="downloads-list">
+      {item.files.map((f) => (
+        <li key={f.url}>
+          <a className="downloads-item" href={f.url} download={f.name}>
+            <FileText aria-hidden />
+            <span className="grow downloads-name">{f.name}</span>
+            <span className="small faint tabular">{formatBytes(f.size)}</span>
+            <Download aria-hidden className="downloads-action" />
+          </a>
+        </li>
+      ))}
+      {item.links.map((l, i) => (
+        <li key={`${l.url}-${i}`}>
+          <a className="downloads-item" href={l.url} target="_blank" rel="noopener noreferrer">
+            <ExternalLink aria-hidden />
+            <span className="grow downloads-name">{l.label}</span>
+            <span className="small faint">Link</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}

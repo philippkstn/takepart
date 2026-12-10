@@ -29,6 +29,7 @@ import {
   type InboxView,
   type AnytimeSlide,
   stepSlide,
+  releasedDownloads,
 } from '@slides/shared';
 import { buildBoardView } from './board.ts';
 import { breakoutPosts, breakoutView, myTeamView } from './breakout.ts';
@@ -263,6 +264,7 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     kind: 'participant',
     run: runInfo(snap),
     serverTime: snap.now,
+    downloads: releasedDownloads(snap.slides, snap.run.state.downloads),
     name,
     nameUses: name ? [] : [...new Set(snap.slides.map(nameUse).filter((u): u is NameUse => u !== null))],
     slide: slide ? participantSlide(snap, slide) : null,
@@ -323,6 +325,7 @@ export function displayView(snap: Snapshot, participants: number, rejoin = false
     kind: 'display',
     run: runInfo(snap),
     serverTime: snap.now,
+    downloadsReleased: state.downloads ?? [],
     participants,
     slide: slide ? publicSlide(slide, state) : null,
     slideIndex: snap.index,

@@ -33,3 +33,4 @@ export * from './sections.ts';
 export * from './addin.ts';
 export * from './skipped.ts';
 export * from './syncEntries.ts';
+export * from './downloads.ts';

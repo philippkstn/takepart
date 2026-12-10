@@ -1,0 +1,206 @@
+import { contentDisposition, downloadMime, type SlideConfigs } from '@slides/shared';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { requireAccess } from './access.ts';
+import { newPublicId } from './assets.ts';
+import { exec, one, query, type Conn, type Db } from './db.ts';
+
+/**
+ * Dateien zum Herunterladen (Folientyp `download`, Tabelle `files`). Wie bei den Folienbildern ist
+ * die zufällige `public_id` das Zugriffsrecht: Beamer und Handys bekommen sie erst mit der Freigabe
+ * (`releasedDownloads`), über die Folie selbst nie (`publicDownloadConfig`).
+ *
+ * Nach einer Freigabe laden oft alle Handys gleichzeitig. Damit nicht jede Anfrage die Datei einzeln
+ * aus der Datenbank holt und als eigenen Puffer hält, teilen sich gleichzeitige Abrufe einen Puffer
+ * (kurzlebiger Zwischenspeicher, nur Kopie der Datenbank – kein Zustand im Sinne von Regel 3).
+ */
+
+/** Obergrenze je Datei; zusätzlich durch `max_allowed_packet` der Datenbank begrenzt */
+const MAX_FILE_BYTES = 15 * 1024 * 1024;
+/** Alle Dateien einer Präsentation zusammen – Export (.takepart) und Kopien bleiben handhabbar */
+export const MAX_PRESENTATION_FILE_BYTES = 60 * 1024 * 1024;
+
+let packetLimit: number | null = null;
+/** Größte Datei, die die Datenbank in einem Befehl annimmt (mit Reserve für den Rest der Anfrage) */
+async function fileLimit(db: Db): Promise<number> {
+  if (packetLimit === null) {
+    const row = await one<{ packet: number }>(db, 'SELECT @@max_allowed_packet AS packet');
+    packetLimit = Number(row?.packet ?? 16 * 1024 * 1024);
+  }
+  return Math.min(MAX_FILE_BYTES, packetLimit - 512 * 1024);
+}
+
+const mb = (bytes: number) => `${Math.floor(bytes / 1024 / 1024)} MB`;
+
+/** Kennungen der Dateien einer Datei-Folie */
+export function downloadFileIds(config: Record<string, unknown>): string[] {
+  const files = (config as Partial<SlideConfigs['download']>).files;
+  return Array.isArray(files) ? files.map((f) => f.id).filter((id): id is string => typeof id === 'string') : [];
+}
+
+/** Kennungen umschreiben (Kopie, Import); unbekannte fallen weg */
+export function withFileIds(config: Record<string, unknown>, map: (id: string) => string | undefined): Record<string, unknown> {
+  const files = (config as Partial<SlideConfigs['download']>).files ?? [];
+  return { ...config, files: files.flatMap((f) => (map(f.id) ? [{ ...f, id: map(f.id)! }] : [])) };
+}
+
+/**
+ * Dateien einer Datei-Folie gegen die Tabelle prüfen: nur Dateien dieser Präsentation,
+ * Name und Größe aus der Datei (nicht vom Client). `null`, wenn eine fehlt.
+ */
+export async function checkedDownloadFiles(
+  conn: Conn,
+  presentationId: number,
+  files: SlideConfigs['download']['files'],
+): Promise<SlideConfigs['download']['files'] | null> {
+  if (files.length === 0) return [];
+  const rows = await query<{ public_id: string; name: string; size: number }>(
+    conn,
+    'SELECT public_id, name, size FROM files WHERE presentation_id = ? AND public_id IN (?)',
+    [presentationId, files.map((f) => f.id)],
+  );
+  const byId = new Map(rows.map((r) => [r.public_id, r]));
+  if (files.some((f) => !byId.has(f.id))) return null;
+  return files.map((f) => ({ id: f.id, name: byId.get(f.id)!.name, size: Number(byId.get(f.id)!.size) }));
+}
+
+/** Dateien in eine andere Präsentation kopieren (neue Kennungen); liefert alte → neue */
+export async function copyFiles(conn: Conn, fromId: number, toId: number, used: string[]): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  for (const id of new Set(used)) {
+    const fresh = newPublicId();
+    const result = await exec(
+      conn,
+      'INSERT INTO files (presentation_id, public_id, name, size, data) SELECT ?, ?, name, size, data FROM files WHERE public_id = ? AND presentation_id = ?',
+      [toId, fresh, id, fromId],
+    );
+    if (result.affectedRows > 0) map.set(id, fresh);
+  }
+  return map;
+}
+
+/**
+ * Dateien abräumen, auf die keine Folie und keine Version mehr verweist (älter als eine Stunde –
+ * frisch hochgeladene stehen noch nicht in der Folie). Ohne `presentationId` für alle.
+ */
+export async function deleteOrphanFiles(conn: Conn, presentationId: number | null): Promise<number> {
+  const result = await exec(
+    conn,
+    `DELETE f FROM files f
+      WHERE ${presentationId === null ? '1 = 1' : 'f.presentation_id = ?'}
+        AND f.created_at < UTC_TIMESTAMP(3) - INTERVAL 1 HOUR
+        AND NOT EXISTS (
+          SELECT 1 FROM slides s
+           WHERE s.presentation_id = f.presentation_id AND s.type = 'download'
+             AND JSON_SEARCH(s.config, 'one', f.public_id, NULL, '$.files[*].id') IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM version_assets va WHERE va.public_id = f.public_id)`,
+    presentationId === null ? [] : [presentationId],
+  );
+  return result.affectedRows;
+}
+
+/* ───────────── Ausliefern mit gemeinsamem Puffer ───────────── */
+
+interface FileRow {
+  name: string;
+  data: Buffer;
+}
+const CACHE_MS = 10 * 60 * 1000;
+const CACHE_BYTES = 150 * 1024 * 1024;
+const cache = new Map<string, { at: number; size: number; value: Promise<FileRow | undefined> }>();
+let cachedBytes = 0;
+
+function forget(id: string) {
+  const hit = cache.get(id);
+  if (!hit) return;
+  cachedBytes -= hit.size;
+  cache.delete(id);
+}
+
+function loadFile(db: Db, id: string): Promise<FileRow | undefined> {
+  const now = Date.now();
+  const hit = cache.get(id);
+  if (hit && now - hit.at < CACHE_MS) return hit.value;
+  forget(id);
+  const value = one<FileRow>(db, 'SELECT name, data FROM files WHERE public_id = ?', [id]).then(
+    (row) => {
+      const entry = cache.get(id);
+      if (!row || row.data.length > CACHE_BYTES / 2) {
+        // Unbekannt oder sehr groß: nicht behalten (gleichzeitige Abrufe teilen ihn trotzdem)
+        if (entry?.value === value) setTimeout(() => cache.get(id)?.value === value && forget(id), 0);
+        return row;
+      }
+      if (entry?.value === value) {
+        entry.size = row.data.length;
+        cachedBytes += row.data.length;
+        // Älteste zuerst hinaus (Map behält die Einfügereihenfolge)
+        for (const [key] of cache) {
+          if (cachedBytes <= CACHE_BYTES) break;
+          if (key !== id) forget(key);
+        }
+      }
+      return row;
+    },
+    (err) => {
+      if (cache.get(id)?.value === value) forget(id);
+      throw err;
+    },
+  );
+  cache.set(id, { at: now, size: 0, value });
+  return value;
+}
+
+export function fileRoutes(app: FastifyInstance, db: Db) {
+  // Rohe Bytes kommen als application/octet-stream (Parser registriert transfer.ts, Grenze je Route)
+  app.post(
+    '/api/presentations/:id/files',
+    {
+      ...requireAccess(db, 'presentation', 'edit'),
+      bodyLimit: MAX_FILE_BYTES + 1024,
+      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const { id } = z.object({ id: z.coerce.number().int() }).parse(request.params);
+      const { name } = z.object({ name: z.string().trim().min(1).max(200) }).parse(request.query);
+      const data = request.body;
+      if (!Buffer.isBuffer(data) || data.length === 0) return reply.code(400).send({ error: 'Leere Datei' });
+      const limit = await fileLimit(db);
+      if (data.length > limit) return reply.code(413).send({ error: `Die Datei ist zu groß (höchstens ${mb(limit)}).` });
+      const used = await one<{ total: number | null }>(db, 'SELECT SUM(size) AS total FROM files WHERE presentation_id = ?', [id]);
+      if (Number(used?.total ?? 0) + data.length > MAX_PRESENTATION_FILE_BYTES) {
+        return reply.code(413).send({
+          error: `Zusammen höchstens ${mb(MAX_PRESENTATION_FILE_BYTES)} Dateien je Präsentation – bitte nicht mehr benötigte entfernen.`,
+        });
+      }
+      const publicId = newPublicId();
+      // Steuerzeichen und Pfade raus – der Name landet in Header und Liste
+      const clean =
+        name
+          .replace(/\p{Cc}/gu, '')
+          .replace(/[/\\]/g, '_')
+          .slice(0, 200) || 'datei';
+      await exec(db, 'INSERT INTO files (presentation_id, public_id, name, size, data) VALUES (?, ?, ?, ?, ?)', [
+        id,
+        publicId,
+        clean,
+        data.length,
+        data,
+      ]);
+      return { id: publicId, name: clean, size: data.length };
+    },
+  );
+
+  app.get('/api/files/:file', async (request, reply) => {
+    const parsed = z.object({ file: z.string().regex(/^[A-Za-z0-9_-]{32}$/) }).safeParse(request.params);
+    if (!parsed.success) return reply.code(404).send({ error: 'Nicht gefunden' });
+    const row = await loadFile(db, parsed.data.file);
+    if (!row) return reply.code(404).send({ error: 'Nicht gefunden' });
+    return reply
+      .header('Content-Type', downloadMime(row.name))
+      .header('Content-Disposition', contentDisposition(row.name))
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Security-Policy', "default-src 'none'; sandbox")
+      .header('Cache-Control', 'private, max-age=86400')
+      .send(row.data);
+  });
+}

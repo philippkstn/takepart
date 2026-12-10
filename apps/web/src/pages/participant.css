@@ -1432,3 +1432,62 @@ button.board-group-name:hover {
   color: var(--good);
   flex-shrink: 0;
 }
+
+/* Unterlagen (Datei-Folien): Knopf in der Kopfzeile, Liste im Blatt und auf der Folie */
+.parking-pill {
+  position: relative;
+}
+.downloads-new {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 2px solid var(--surface);
+}
+.downloads-group {
+  font-size: 0.9rem;
+  margin: 0;
+}
+.downloads-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.downloads-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.downloads-item:hover,
+.downloads-item:focus-visible {
+  border-color: var(--primary);
+}
+.downloads-item svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-2);
+}
+.downloads-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+@media (max-width: 400px) {
+  /* Bei drei Knöpfen in der Kopfzeile nur Symbol und Anzahl */
+  .p-header .downloads-pill .parking-label-short {
+    display: none;
+  }
+}

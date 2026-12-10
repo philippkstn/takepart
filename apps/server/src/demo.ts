@@ -238,6 +238,16 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
     notes:
       'Startet beim Erreichen der Folie: Countdown auf Beamer und Handys, „Ich bin wieder da“ und Energie-Frage. Weiterblättern beendet die Pause.',
   },
+  {
+    type: 'download',
+    config: {
+      title: 'Unterlagen zum Mitnehmen',
+      links: [{ label: 'Beispiel-Link (z. B. Ordner auf SharePoint)', url: 'https://example.com/' }],
+      task: 'Im Editor lassen sich hier Dateien hochladen (PDF, Word …) oder Links zu SharePoint/OneDrive eintragen.',
+    },
+    notes:
+      'Im Steuerpult „Freigeben“ – danach finden alle die Unterlagen auf dem Handy oben unter „Unterlagen“, auch auf den folgenden Folien.',
+  },
   { type: 'qa', config: { title: 'Eure Fragen', moderated: true } },
   { type: 'feedback', config: { question: 'Wie hat dir der Vortrag gefallen?', withComment: true } },
   { type: 'content', config: { title: 'Danke fürs Mitmachen!', body: 'Die Ergebnisse gibt es im Anschluss.', showJoin: false } },

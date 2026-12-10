@@ -2,6 +2,7 @@ import type { SlideType } from '@slides/shared';
 import {
   Cloud,
   Coffee,
+  FileDown,
   Image,
   LayoutGrid,
   Lightbulb,
@@ -35,6 +36,7 @@ export const SLIDE_ICONS: Record<SlideType, LucideIcon> = {
   board: LayoutGrid,
   teams: UsersRound,
   pause: Coffee,
+  download: FileDown,
   image: Image,
 };
 

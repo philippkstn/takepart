@@ -17,6 +17,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
 import { newPublicId, withAssetIds } from './assets.ts';
+import { MAX_PRESENTATION_FILE_BYTES, withFileIds } from './files.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { exec, json, one, query, transaction, type Conn, type Db } from './db.ts';
 import { SCHEDULE_COLUMNS, scheduleFromRow, scheduleValues, type ScheduleRow } from './schedule.ts';
@@ -77,6 +78,11 @@ const fileSchema = z.object({
       text: z.unknown().optional(),
     }),
   ),
+  // Dateien der Datei-Folien (seit 022, optional – ältere Dateien haben keine)
+  files: z
+    .array(z.object({ id: z.string(), name: z.string().trim().min(1).max(200), data: base64 }))
+    .max(500)
+    .optional(),
   slides: z
     .array(
       z.object({
@@ -267,6 +273,16 @@ export async function exportPresentation(db: Db, presentationId: number): Promis
       ORDER BY a.id`,
     [presentationId],
   );
+  // Nur Dateien, die eine Datei-Folie verwendet
+  const files = await query<{ public_id: string; name: string; data: Buffer }>(
+    db,
+    `SELECT f.public_id, f.name, f.data FROM files f
+      WHERE f.presentation_id = ?
+        AND EXISTS (SELECT 1 FROM slides s WHERE s.presentation_id = f.presentation_id AND s.type = 'download'
+                     AND JSON_SEARCH(s.config, 'one', f.public_id, NULL, '$.files[*].id') IS NOT NULL)
+      ORDER BY f.id`,
+    [presentationId],
+  );
   const slides = await query<
     ScheduleRow & { id: number; type: SlideType; config: string; notes: string | null; section: string | null; skipped: number }
   >(
@@ -407,6 +423,7 @@ export async function exportPresentation(db: Db, presentationId: number): Promis
       hiresMime: a.hires_mime,
       text: a.text_layer ? json<unknown>(a.text_layer) : undefined,
     })),
+    files: files.map((f) => ({ id: f.public_id, name: f.name, data: f.data.toString('base64') })),
     slides: slides.map((s) => {
       const schedule = scheduleFromRow(s);
       return {
@@ -483,12 +500,37 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
       assets.set(a.id, publicId);
     }
 
+    // Dateien ebenso mit neuen Kennungen
+    const fileIds = new Map<string, string>();
+    let fileBytes = 0;
+    for (const f of file.files ?? []) {
+      const data = Buffer.from(f.data, 'base64');
+      fileBytes += data.length;
+      if (fileBytes > MAX_PRESENTATION_FILE_BYTES) throw new ImportError('Die Datei enthält zu viele Unterlagen zum Herunterladen');
+      const publicId = newPublicId();
+      await exec(conn, 'INSERT INTO files (presentation_id, public_id, name, size, data) VALUES (?, ?, ?, ?, ?)', [
+        presentationId,
+        publicId,
+        f.name,
+        data.length,
+        data,
+      ]);
+      fileIds.set(f.id, publicId);
+    }
+
     const slides: IdMap = new Map();
     for (const [position, s] of file.slides.entries()) {
       let config: Record<string, unknown>;
       try {
         const raw = s.config as Record<string, unknown>;
-        config = parseConfig(s.type, s.type === 'image' ? withAssetIds(raw, (id) => assets.get(id)) : raw);
+        config = parseConfig(
+          s.type,
+          s.type === 'image'
+            ? withAssetIds(raw, (id) => assets.get(id))
+            : s.type === 'download'
+              ? withFileIds(raw, (id) => fileIds.get(id))
+              : raw,
+        );
       } catch {
         throw new ImportError(`Folie ${position + 1} ist ungültig`);
       }

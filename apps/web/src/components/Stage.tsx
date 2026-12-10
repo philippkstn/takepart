@@ -8,8 +8,9 @@ import {
   type DisplayView,
   type PostView,
   type PublicSlide,
+  formatBytes,
 } from '@slides/shared';
-import { ChevronUp, EyeOff, MessageCircleQuestion, Trophy, Users } from 'lucide-react';
+import { ChevronUp, Download, EyeOff, FileText, Link2, MessageCircleQuestion, Trophy, Users } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { brandStyle } from '../lib/brand.ts';
@@ -325,6 +326,46 @@ function Headline({
   );
 }
 
+/** Dateien und Links: nur Namen (die Adressen bekommen die Handys erst mit der Freigabe) */
+function DownloadStage({ view, slide }: { view: DisplayView; slide: Extract<PublicSlide, { type: 'download' }> }) {
+  const released = view.downloadsReleased?.includes(slide.id) ?? false;
+  const { files, links } = slide.config;
+  return (
+    <>
+      <div className="row-between stage-head-row">
+        <Headline kicker="Zum Herunterladen" text={slide.config.title} task={slideTask(slide)} field="title" />
+        {released && (
+          <span className="stage-pill">
+            <Download aria-hidden /> Auf euren Handys oben unter „Unterlagen“
+          </span>
+        )}
+      </div>
+      <ScrollingResults key={slide.id} className="stage-results">
+        {files.length + links.length > 0 ? (
+          <ul className="download-stage-list">
+            {files.map((f, i) => (
+              <li key={`f${i}`}>
+                <FileText aria-hidden />
+                <span className="grow download-stage-name">{f.name}</span>
+                <span className="download-stage-meta tabular">{formatBytes(f.size)}</span>
+              </li>
+            ))}
+            {links.map((l, i) => (
+              <li key={`l${i}`}>
+                <Link2 aria-hidden />
+                <span className="grow download-stage-name">{l.label}</span>
+                <span className="download-stage-meta">Link</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="stage-body faint">Noch keine Dateien oder Links</p>
+        )}
+      </ScrollingResults>
+    </>
+  );
+}
+
 /** Gruppen bilden: erst die Namen der Beigetretenen, nach dem Einteilen die Gruppen */
 function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicSlide, { type: 'teams' }> }) {
   const teams = view.teams ?? { groups: [], unassigned: [], unnamed: 0 };
@@ -414,6 +455,9 @@ function SlideStage({
 
     case 'teams':
       return <TeamsStage view={view} slide={slide} />;
+
+    case 'download':
+      return <DownloadStage view={view} slide={slide} />;
 
     // Läuft die Pause, liegt die Pausenansicht darüber; sonst (vorher/nachher) die Folie selbst
     case 'pause':

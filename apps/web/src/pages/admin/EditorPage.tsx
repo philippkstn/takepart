@@ -1093,6 +1093,7 @@ function SlideEditor({
         <form className="stack" onSubmit={(e) => e.preventDefault()}>
           <fieldset className="plain-fieldset stack" disabled={readOnly}>
             <SlideForm
+              presentationId={presentation.id}
               slide={slide}
               value={draft}
               onChange={field.set}

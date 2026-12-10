@@ -7,7 +7,7 @@ import {
   type PublicSlide,
   type ResponsePayloads,
 } from '@slides/shared';
-import { Check, ChevronUp, Clock, Hourglass, Lock, MessageCircleQuestion, RotateCcw, Send, Star, Trophy } from 'lucide-react';
+import { Check, ChevronUp, Clock, Download, Hourglass, Lock, MessageCircleQuestion, RotateCcw, Send, Star, Trophy } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
 import { useCountdown, type InkState } from '../../lib/live.ts';
@@ -16,6 +16,7 @@ import { BuildLayer } from '../BuildLayer.tsx';
 import { InkOverlay } from '../Ink.tsx';
 import { usePageVisible } from '../Stage.tsx';
 import { BoardActivity } from './BoardActivity.tsx';
+import { DownloadList } from './Downloads.tsx';
 import { useToast } from '../ui.tsx';
 
 type Slide<T extends PublicSlide['type']> = Extract<PublicSlide, { type: T }>;
@@ -859,5 +860,25 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
     case 'pause':
       // Während der Pause zeigt die Seite die Pausenansicht; hier nur der Stand davor/danach
       return <Info icon={<Hourglass size={20} />}>{slide.config.title || 'Pause'} – gleich geht es weiter.</Info>;
+    case 'download': {
+      // Adressen gibt es erst mit der Freigabe – vorher nur die Namen
+      const released = view.downloads.find((d) => d.slideId === slide.id);
+      return (
+        <div className="stack">
+          <Question kicker="Zum Herunterladen" text={slide.config.title} task={slideTask(slide)} />
+          {released ? (
+            <>
+              <DownloadList item={released} />
+              <p className="small faint">Auch später oben unter „Unterlagen“.</p>
+            </>
+          ) : (
+            <Info icon={<Download size={20} />}>
+              {slide.config.files.length + slide.config.links.length === 1 ? 'Die Datei kommt' : 'Die Unterlagen kommen'} gleich – sobald
+              sie freigegeben sind, hier und oben unter „Unterlagen“.
+            </Info>
+          )}
+        </div>
+      );
+    }
   }
 }

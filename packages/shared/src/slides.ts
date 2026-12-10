@@ -21,6 +21,7 @@ export const SLIDE_TYPES = [
   'board',
   'teams',
   'pause',
+  'download',
   'image',
 ] as const;
 export type SlideType = (typeof SLIDE_TYPES)[number];
@@ -44,6 +45,7 @@ export const SLIDE_TYPE_LABELS: Record<SlideType, string> = {
   board: 'Kartenwand',
   teams: 'Gruppen bilden',
   pause: 'Pause',
+  download: 'Dateien',
   image: 'Folie',
 };
 
@@ -63,6 +65,7 @@ export const SLIDE_TYPE_HINTS: Record<SlideType, string> = {
   board: 'Karten sammeln, clustern, zuordnen, punkten und bewerten',
   teams: 'Alle nennen ihren Namen, du teilst automatisch in Gruppen ein',
   pause: 'Pause mit voreingestellter Dauer – startet beim Erreichen der Folie',
+  download: 'Unterlagen und Aufgaben zum Herunterladen – nach der Freigabe auf allen Handys',
   image: 'Importierte Folie aus PDF/PowerPoint',
 };
 
@@ -285,6 +288,39 @@ export const pauseConfig = z.object({
   question: z.boolean().default(true),
 });
 
+/**
+ * Dateien zum Herunterladen (Unterlagen, Aufgaben): Die Moderation gibt sie frei, danach stehen
+ * sie den Teilnehmenden oben unter „Unterlagen“ zur Verfügung. Die Kennung jeder Datei ist
+ * zugleich das Zugriffsrecht – sie erreicht Beamer und Handys nie über die Folie (`publicDownloadConfig`),
+ * nur nach der Freigabe als Link (`releasedDownloads`). Name und Größe setzt der Server aus der Datei.
+ */
+export const downloadFile = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_-]{32}$/, 'Ungültige Dateikennung'),
+  name: z.string().trim().min(1).max(200),
+  size: z.number().int().min(0),
+});
+export const MAX_DOWNLOAD_FILES = 10;
+/** Link zu Unterlagen anderswo (SharePoint, OneDrive …) – nur http(s); ohne Bezeichnung die Adresse */
+export const downloadLink = z
+  .object({
+    label: text(120).default(''),
+    url: z
+      .string()
+      .trim()
+      .max(2000)
+      .regex(/^https?:\/\/[^\s]+$/i, 'Bitte eine vollständige Adresse mit https:// angeben'),
+  })
+  // Ohne Bezeichnung nur der Hostname: Bezeichnungen sieht der Beamer schon vor der Freigabe, Pfade wie /s/<Freigabe> nie
+  .transform((l) => ({ url: l.url, label: l.label || (/^https?:\/\/([^/?#:@]+)/i.exec(l.url)?.[1] ?? 'Link').slice(0, 120) }));
+export const downloadConfig = z.object({
+  title: text(200).default('Unterlagen'),
+  files: z.array(downloadFile).max(MAX_DOWNLOAD_FILES).default([]),
+  links: z.array(downloadLink).max(MAX_DOWNLOAD_FILES).default([]),
+  /** Beim Erreichen der Folie automatisch freigeben */
+  releaseOnShow: z.boolean().default(false),
+  task,
+});
+
 export const teamsConfig = z.object({
   title: text(200).default('Gruppen bilden'),
   /** Frage zur Kennzeichnung, z. B. „Deine Rolle“ – nur mit Kennzeichnungen */
@@ -406,6 +442,7 @@ export const slideConfigSchemas = {
   board: boardConfig,
   teams: teamsConfig,
   pause: pauseConfig,
+  download: downloadConfig,
   image: imageConfig,
 } satisfies Record<SlideType, z.ZodType>;
 
@@ -446,7 +483,7 @@ export function slideHeadline(slide: Pick<Slide, 'type' | 'config'>): string {
 
 /** Folientypen, auf die das Publikum antwortet (alles außer der Textfolie). */
 export function isInteractive(type: SlideType): boolean {
-  return type !== 'content' && type !== 'image';
+  return type !== 'content' && type !== 'image' && type !== 'download';
 }
 
 /** Klicks bis zum Endzustand einer Folie (0 = kein Aufbau). */

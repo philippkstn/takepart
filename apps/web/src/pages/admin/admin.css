@@ -2212,3 +2212,50 @@ ol.addin-howto {
   flex: none;
   color: var(--muted);
 }
+
+/* Datei-Folie im Editor: Liste der Dateien und Links, Link hinzufügen */
+.file-drop.is-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.download-edit-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.download-edit-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.download-edit-list li > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.download-edit-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.download-edit-url {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.download-link-add {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10em, 1fr));
+  gap: 8px;
+}
+.download-link-add .btn {
+  grid-column: 1 / -1;
+  justify-self: end;
+}

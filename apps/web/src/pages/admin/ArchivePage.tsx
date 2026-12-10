@@ -1,4 +1,4 @@
-import type { BoardConfig, BoardSummary, PublicSlide, SlideResults, SlideType } from '@slides/shared';
+import { isInteractive, type BoardConfig, type BoardSummary, type PublicSlide, type SlideResults, type SlideType } from '@slides/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CalendarPlus, ChevronUp, FileText, MoreHorizontal, Radio, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
@@ -153,7 +153,7 @@ export default function ArchivePage() {
             <SlideIcon type={s.type} />
             <span className="label">{s.typeLabel}</span>
             <span className="grow" />
-            {s.type !== 'content' && <span className="pill tabular">{s.responses} Antworten</span>}
+            {isInteractive(s.type) && <span className="pill tabular">{s.responses} Antworten</span>}
           </div>
           {s.headline && <h2>{s.headline}</h2>}
           {s.sentence && <p className="sentence-preview">{s.sentence}</p>}

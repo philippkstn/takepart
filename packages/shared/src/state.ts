@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { LeaderboardEntry, SlideResults } from './results.ts';
 import { BOARD_KEY } from './board.ts';
 import type { Callback } from './breakout.ts';
+import type { DownloadItem, PublicDownloadConfig } from './downloads.ts';
 import { participantName } from './responses.ts';
 import {
   BOARD_RIGHTS,
@@ -54,6 +55,8 @@ export interface SentenceState {
  */
 export interface RunState {
   slideId: number | null;
+  /** Freigegebene Datei-Folien (IDs): ihre Dateien stehen den Teilnehmenden oben unter „Unterlagen“ */
+  downloads?: number[];
   /** Ergebnisse der aktuellen Folie auf dem Beamer zeigen */
   resultsVisible: boolean;
   /** Ein einzelner Beitrag (Post-ID), groß auf dem Beamer */
@@ -247,6 +250,8 @@ export const hostCommand = z.discriminatedUnion('action', [
   /** Zu Folie Nummer `index` (0-basiert, -1 = letzte) – für Pos1/Ende und Nummer + Enter */
   // `edge`: Pos1/Ende – erste/letzte sichtbare Folie; ohne: genau diese Nummer (auch ausgeblendet)
   z.object({ action: z.literal('jump'), index: z.number().int().min(-1).max(10000), edge: z.boolean().optional() }),
+  /** Dateien einer Datei-Folie freigeben oder zurückziehen (schon geladene Links bleiben gültig) */
+  z.object({ action: z.literal('downloads'), slideId: z.number().int(), released: z.boolean() }),
   z.object({ action: z.literal('results'), visible: z.boolean() }),
   z.object({ action: z.literal('lock'), slideId: z.number().int(), locked: z.boolean() }),
   z.object({ action: z.literal('spotlight'), postId: z.number().int().nullable() }),
@@ -514,8 +519,10 @@ export interface InboxView {
 
 /** Folie, wie sie das Publikum sieht – bei Quizfragen ohne Lösung, bis sie aufgelöst ist. */
 export type PublicSlide =
-  | Exclude<Slide, { type: 'quiz' }>
-  | { id: number; type: 'quiz'; position: number; config: Omit<SlideConfigs['quiz'], 'correct'> & { correct?: number[] } };
+  | Exclude<Slide, { type: 'quiz' | 'download' }>
+  | { id: number; type: 'quiz'; position: number; config: Omit<SlideConfigs['quiz'], 'correct'> & { correct?: number[] } }
+  // Dateien ohne Kennung – die ist das Zugriffsrecht und kommt erst mit der Freigabe (`ParticipantView.downloads`)
+  | { id: number; type: 'download'; position: number; config: PublicDownloadConfig };
 
 /** Branding, wie es Beamer und Publikum bekommen (Logo als URL, nicht als Daten). */
 export interface BrandView {
@@ -554,6 +561,8 @@ export interface ParticipantView {
   kind: 'participant';
   run: RunInfo;
   serverTime: number;
+  /** Freigegebene Unterlagen (Dateien und Links) – oben in der Kopfzeile, auf jeder Folie */
+  downloads: DownloadItem[];
   name: string | null;
   /** Ohne Namen: wofür die Präsentation ihn irgendwo braucht – das Handy fragt dann gleich beim Beitritt */
   nameUses: NameUse[];
@@ -650,6 +659,8 @@ export interface DisplayView {
   kind: 'display';
   run: RunInfo;
   serverTime: number;
+  /** Freigegebene Datei-Folien (nur IDs – die Bühne zeigt „freigegeben“, nie Links) */
+  downloadsReleased?: number[];
   participants: number;
   slide: PublicSlide | null;
   slideIndex: number;

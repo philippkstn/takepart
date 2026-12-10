@@ -9,12 +9,18 @@ import {
   type RatingSource,
   type BoardMode,
   defaultConfig,
+  downloadLink,
+  formatBytes,
+  MAX_DOWNLOAD_FILES,
   type Slide,
   type SlideConfigs,
   type SlideType,
 } from '@slides/shared';
-import { Check, GripVertical, Plus, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Check, FileText, GripVertical, Link2, Plus, Upload, X } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { errorMessage } from '../../lib/api.ts';
+import { uploadFile } from '../../lib/uploadPage.ts';
+import { BusyIcon } from '../ui.tsx';
 import { MoreOptions, type SummaryPart } from './MoreOptions.tsx';
 
 /*
@@ -504,6 +510,194 @@ function PauseForm({ value, onChange, more }: FormProps<'pause'>) {
         Weiterblättern beendet sie; im Steuerpult lässt sie sich verlängern.
       </p>
       {more(null, [])}
+    </>
+  );
+}
+
+/**
+ * Dateien und Links zum Herunterladen. Dateien gehen sofort hoch (eigene Kennung je Datei),
+ * die Folie verweist nur darauf; Entfernen nimmt sie aus der Folie, den Rest räumt der Server ab.
+ */
+function DownloadForm({ value, onChange, more, presentationId }: FormProps<'download'> & { presentationId: number }) {
+  // Immer der neueste Stand – Hochladen dauert, in der Zwischenzeit kann sich die Überschrift ändern
+  const latest = useRef(value);
+  latest.current = value;
+  const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const [label, setLabel] = useState('');
+  const [url, setUrl] = useState('');
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const room = MAX_DOWNLOAD_FILES - value.files.length;
+
+  const upload = async (list: File[]) => {
+    if (list.length === 0 || uploading) return;
+    setError(null);
+    const files = list.slice(0, room);
+    if (list.length > room) setError(`Höchstens ${MAX_DOWNLOAD_FILES} Dateien je Folie – ${list.length - room} nicht übernommen.`);
+    setUploading({ done: 0, total: files.length });
+    try {
+      for (const [i, file] of files.entries()) {
+        const uploaded = await uploadFile(presentationId, file);
+        // Jede Datei gleich in die Folie – bricht eine spätere ab, bleiben die früheren
+        onChange({ ...latest.current, files: [...latest.current.files, uploaded] });
+        setUploading({ done: i + 1, total: files.length });
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const addLink = () => {
+    const parsed = downloadLink.safeParse({ label, url });
+    if (!parsed.success) return setLinkError(parsed.error.issues[0]?.message ?? 'Ungültiger Link');
+    onChange({ ...value, links: [...value.links, parsed.data] });
+    setLabel('');
+    setUrl('');
+    setLinkError(null);
+  };
+
+  return (
+    <>
+      <Text label="Überschrift" value={value.title} max={200} onChange={(title) => onChange({ ...value, title })} autoFocus />
+
+      <div className="field">
+        <span>Dateien</span>
+        {value.files.length > 0 && (
+          <ul className="download-edit-list">
+            {value.files.map((f) => (
+              <li key={f.id}>
+                <FileText aria-hidden />
+                <span className="grow download-edit-name">{f.name}</span>
+                <span className="small faint tabular">{formatBytes(f.size)}</span>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`${f.name} entfernen`}
+                  onClick={() => onChange({ ...value, files: value.files.filter((x) => x.id !== f.id) })}
+                >
+                  <X />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {room > 0 && (
+          <label
+            className={`file-drop ${over ? 'is-over' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(false);
+              // Nur ansehen: Das Formular steht in einem gesperrten fieldset, Ziehen ginge sonst trotzdem
+              if (e.currentTarget.closest('fieldset:disabled')) return;
+              void upload([...e.dataTransfer.files]);
+            }}
+          >
+            <BusyIcon busy={!!uploading}>
+              <Upload />
+            </BusyIcon>
+            <span className="grow">
+              <strong>{uploading ? `Lade hoch … ${uploading.done} von ${uploading.total}` : 'Dateien hinzufügen'}</strong>
+              <span className="small faint" style={{ display: 'block' }}>
+                PDF, Word, Excel, PowerPoint, Bilder … – bis 15 MB je Datei, oder hierher ziehen
+              </span>
+            </span>
+            <input
+              type="file"
+              multiple
+              className="visually-hidden"
+              disabled={!!uploading}
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])];
+                e.target.value = '';
+                void upload(files);
+              }}
+            />
+          </label>
+        )}
+        {error && <div className="error-box">{error}</div>}
+      </div>
+
+      <div className="field">
+        <span>Links (SharePoint, OneDrive, Teams …)</span>
+        {value.links.length > 0 && (
+          <ul className="download-edit-list">
+            {value.links.map((l, i) => (
+              <li key={`${l.url}-${i}`}>
+                <Link2 aria-hidden />
+                <span className="grow download-edit-name" title={l.url}>
+                  {l.label}
+                  <span className="small faint download-edit-url">{l.url}</span>
+                </span>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`${l.label} entfernen`}
+                  onClick={() => onChange({ ...value, links: value.links.filter((_, j) => j !== i) })}
+                >
+                  <X />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {value.links.length < MAX_DOWNLOAD_FILES && (
+          <div className="download-link-add">
+            <input
+              className="input"
+              placeholder="Bezeichnung (optional)"
+              value={label}
+              maxLength={120}
+              onChange={(e) => setLabel(e.target.value)}
+            />
+            <input
+              className="input"
+              placeholder="https://…"
+              inputMode="url"
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setLinkError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addLink();
+                }
+              }}
+            />
+            <button type="button" className="btn" onClick={addLink} disabled={!url.trim()}>
+              <Plus /> Link hinzufügen
+            </button>
+          </div>
+        )}
+        {linkError && <div className="error-box">{linkError}</div>}
+        <p className="small faint">Damit es ohne Anmeldung klappt, den Link in SharePoint/OneDrive für „Jeder mit dem Link“ freigeben.</p>
+      </div>
+
+      <p className="small faint">
+        Erst nach der Freigabe im Steuerpult erscheinen Dateien und Links auf den Handys – oben unter „Unterlagen“, auf jeder Folie. Der
+        Beamer zeigt nur die Namen.
+      </p>
+      {more(
+        <>
+          <Toggle
+            label="Beim Zeigen der Folie freigeben"
+            hint="Sonst gibst du sie im Steuerpult frei."
+            checked={value.releaseOnShow}
+            onChange={(releaseOnShow) => onChange({ ...value, releaseOnShow })}
+          />
+          <TaskField value={value.task} onChange={(task) => onChange({ ...value, task })} />
+        </>,
+        [value.releaseOnShow && 'automatisch freigeben', value.task && 'Aufgabe'],
+      )}
     </>
   );
 }
@@ -1076,7 +1270,10 @@ export function SlideForm({
   boards,
   schedule,
   scheduleSummary = [],
+  presentationId,
 }: {
+  /** Für das Hochladen von Dateien (Datei-Folie) */
+  presentationId: number;
   slide: Slide;
   value: Slide['config'];
   onChange: (v: Slide['config']) => void;
@@ -1129,5 +1326,7 @@ export function SlideForm({
       return <TeamsForm {...props} />;
     case 'pause':
       return <PauseForm {...props} />;
+    case 'download':
+      return <DownloadForm {...props} presentationId={presentationId} />;
   }
 }

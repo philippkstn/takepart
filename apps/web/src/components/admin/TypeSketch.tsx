@@ -170,6 +170,18 @@ const SKETCHES: Record<string, () => ReactNode> = {
       ))}
     </>
   ),
+  download: () => (
+    <>
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          {card(8, 6 + i * 13, 64, 10)}
+          {i === 0 ? accent(11, 8 + i * 13, 5, 6, 1) : line(11, 8 + i * 13, 5, 6)}
+          {line(20, 9.5 + i * 13, 34 - i * 6, 2.5)}
+          <path className={i === 0 ? 'sk-mark' : 'sk-line'} d={`M65 ${8.5 + i * 13} v4 m-2 -2 l2 2 l2 -2`} fill="none" />
+        </g>
+      ))}
+    </>
+  ),
   pause: () => (
     <>
       <circle className="sk-card" cx={40} cy={22} r={12} />

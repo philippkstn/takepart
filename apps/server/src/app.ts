@@ -8,6 +8,7 @@ import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { ZodError, z } from 'zod';
 import { EDIT_CLIENT_PATTERN } from '@slides/shared';
 import { assetRoutes, deleteAllOrphanAssets } from './assets.ts';
+import { deleteOrphanFiles, fileRoutes } from './files.ts';
 import { accessTo, hasAccess } from './access.ts';
 import { authRoutes, currentAccount } from './auth.ts';
 import { blockRoutes } from './blocks.ts';
@@ -69,6 +70,8 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
     try {
       const removed = await deleteAllOrphanAssets(db);
       if (removed > 0) app.log.info({ removed }, 'Verwaiste Folienbilder entfernt');
+      const files = await deleteOrphanFiles(db, null);
+      if (files > 0) app.log.info({ files }, 'Verwaiste Dateien entfernt');
     } catch (err) {
       app.log.warn({ err }, 'Aufräumen der Folienbilder fehlgeschlagen');
     }
@@ -176,6 +179,7 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   versionRoutes(app, db, live, edits);
   googleRoutes(app, db, live, edits);
   assetRoutes(app, db);
+  fileRoutes(app, db);
   brandRoutes(app, db, live);
   runRoutes(app, db, live);
   userRoutes(app, db, live);

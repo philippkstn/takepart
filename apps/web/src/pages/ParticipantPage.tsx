@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { ParticipantActivity } from '../components/participant/Activities.tsx';
 import { AnnouncementPopup } from '../components/participant/AnnouncementPopup.tsx';
 import { AnytimeButtons } from '../components/participant/AnytimeButtons.tsx';
+import { DownloadsButton } from '../components/participant/Downloads.tsx';
 import { CountdownAlert } from '../components/participant/CountdownAlert.tsx';
 import { PauseActivity, PauseAlert } from '../components/participant/PauseActivity.tsx';
 import { PickedAlert, SignalButton } from '../components/participant/SignalBar.tsx';
@@ -144,6 +145,7 @@ export default function ParticipantPage({ code }: { code: string }) {
                 {view.team.name}
               </span>
             )}
+            <DownloadsButton view={view} />
             <AnytimeButtons view={view} token={token} />
             <SignalButton signals={view.signals} offset={offset} token={token} />
             {/* Phasen stehen groß darunter (PhaseBanner) */}

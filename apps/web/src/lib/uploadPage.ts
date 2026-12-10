@@ -41,3 +41,13 @@ export async function uploadStartImage(presentationId: number, page: RenderedPag
   )) as { asset: string };
   return asset;
 }
+
+/** Datei für eine Datei-Folie hochladen (Unterlagen, Aufgaben) – Name und Größe setzt der Server */
+export async function uploadFile(presentationId: number, file: File): Promise<{ id: string; name: string; size: number }> {
+  return (await send(
+    `/api/presentations/${presentationId}/files?name=${encodeURIComponent(file.name)}`,
+    file,
+    'POST',
+    'application/octet-stream',
+  )) as { id: string; name: string; size: number };
+}

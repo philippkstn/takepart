@@ -28,6 +28,7 @@ import {
   type SlideResults,
   type SlideType,
   type SlideSchedule,
+  publicDownloadConfig,
 } from '@slides/shared';
 import { boardSlides, collectSlideIds, loadBoard, loadCards, type BoardData } from './board.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
@@ -382,6 +383,8 @@ export function computeResults(slide: Slide, payloads: unknown[]): SlideResults 
 
 /** Quizlösung erst nach dem Auflösen mitschicken. */
 export function publicSlide(slide: Slide, state: RunState): PublicSlide {
+  // Dateikennungen sind Zugriffsrechte – sie gehen nur nach der Freigabe als Link hinaus
+  if (slide.type === 'download') return { ...slide, config: publicDownloadConfig(slide.config) };
   if (slide.type !== 'quiz') return slide;
   if (quizState(state, slide.id).revealed) return slide;
   const { correct: _hidden, ...config } = slide.config;

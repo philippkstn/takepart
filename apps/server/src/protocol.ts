@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { BoardSummary, SlideConfigs, SlideResults } from '@slides/shared';
+import { publicDownloadConfig, type BoardSummary, type SlideConfigs, type SlideResults } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
@@ -83,6 +83,8 @@ function publicBoard(
  * und – ohne „Folien mitteilen“ – ohne Bildkennung, nur mit dem Titel.
  */
 export function publicSlideConfig(slide: Pick<ResultSlide, 'type' | 'config'>, withSlides: boolean): ResultSlide['config'] {
+  // Dateikennungen sind Zugriffsrechte – nie im geteilten Link
+  if (slide.type === 'download') return publicDownloadConfig(slide.config as SlideConfigs['download']) as unknown as ResultSlide['config'];
   if (slide.type !== 'image') return slide.config;
   const { asset, width, height, title } = slide.config as SlideConfigs['image'];
   return (withSlides ? { asset, width, height, title } : { title }) as ResultSlide['config'];
