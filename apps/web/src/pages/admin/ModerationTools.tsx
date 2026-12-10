@@ -99,10 +99,14 @@ function useFresh<T extends { key: string }>(scope: string, items: T[], onNew: (
 }
 
 /** Ein Handzeichen-Zähler; Klick zeigt, wer es gegeben hat, und quittiert auf Wunsch */
+/** Kurze Namen für die Kopfzeile des Steuerpults (das Handy zeigt die ausführlichen) */
+const SIGNAL_SHORT: Record<SignalKind, string> = { fast: 'Langsamer', question: 'Frage', break: 'Pause' };
+
 function SignalChip({ kind, entries, now, command }: { kind: SignalKind; entries: SignalEntry[]; now: number; command: Cmd }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const label = SIGNAL_LABELS[kind];
+  const short = SIGNAL_SHORT[kind];
   const n = entries.length;
   useEffect(() => {
     if (!open) return;
@@ -129,7 +133,7 @@ function SignalChip({ kind, entries, now, command }: { kind: SignalKind; entries
   if (n === 0) {
     return (
       <span className="signal-count" title={`${label}: keine Handzeichen`}>
-        <span>{label}</span>
+        <span>{short}</span>
         <span className="tabular">0</span>
       </span>
     );
@@ -147,7 +151,7 @@ function SignalChip({ kind, entries, now, command }: { kind: SignalKind; entries
         title={`${label}: ${n} – Klick zeigt, von wem`}
         onClick={() => setOpen(!open)}
       >
-        <span>{label}</span>
+        <span>{short}</span>
         <strong className="tabular">{n}</strong>
       </button>
       {open && (
