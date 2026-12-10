@@ -1,5 +1,7 @@
 import {
   activeSignals,
+  PRESENCE_LABELS,
+  type PresenceStatus,
   SIGNAL_KINDS,
   SIGNAL_LABELS,
   type HostCommand,
@@ -7,7 +9,7 @@ import {
   type SignalEntry,
   type SignalKind,
 } from '@slides/shared';
-import { Check, Dices, Eye, EyeOff, RotateCcw, Users } from 'lucide-react';
+import { Check, Dices, Download, Eye, EyeOff, RotateCcw, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useToast } from '../../components/ui.tsx';
 import { useServerNow } from '../../lib/serverNow.ts';
@@ -185,15 +187,118 @@ function SignalChip({ kind, entries, now, command }: { kind: SignalKind; entries
   );
 }
 
+/** „seit 3 Min.“ bzw. „seit 14:05“ – grob genug, damit die Liste nicht im Sekundentakt flackert */
+function sinceLabel(since: number | null, now: number): string {
+  if (since === null) return '';
+  const min = Math.floor((now - since) / 60_000);
+  if (min < 1) return 'gerade eben';
+  if (min < 60) return `seit ${min} Min.`;
+  return `seit ${new Date(since).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+const STATUS_HINT: Record<PresenceStatus, string> = {
+  active: 'Verbunden, die Seite ist offen',
+  idle: 'Verbunden, aber App/Tab im Hintergrund oder Bildschirm aus',
+  offline: 'Keine Verbindung',
+};
+
 /**
- * Teilnehmerzahl mit aufklappbarer Anwesenheitsliste: wer mit Namen verbunden
- * oder getrennt ist, ab 20 Personen durchsuchbar.
+ * Teilnehmende mit aktiv/inaktiv/getrennt, filter- und durchsuchbar. Gibt es freigegebene
+ * Unterlagen, steht bei jeder Person, wie viele Einträge sie geöffnet hat.
  */
-export function PresenceButton({ view }: { view: HostView }) {
-  const [open, setOpen] = useState(false);
+export function ParticipantList({ view, offset, compact = false }: { view: HostView; offset: number; compact?: boolean }) {
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<PresenceStatus | null>(null);
+  const now = useServerNow(offset, true, 30_000);
+  const { people, unnamed, simulated } = view.presence;
+  const counts: Record<PresenceStatus, number> = { active: 0, idle: 0, offline: 0 };
+  for (const p of people) counts[p.status]++;
+
+  // Unterlagen: geöffnete Einträge je Name über alle Datei-Folien
+  const itemTotal = view.downloads.reduce((n, d) => n + d.items.length, 0);
+  const opened = new Map<string, number>();
+  for (const d of view.downloads) for (const p of d.people) opened.set(p.name, (opened.get(p.name) ?? 0) + p.items);
+
+  const term = search.trim().toLocaleLowerCase('de');
+  const shown = people.filter((p) => (!filter || p.status === filter) && (!term || p.name.toLocaleLowerCase('de').includes(term)));
+  const unnamedTotal = unnamed.active + unnamed.idle + unnamed.offline;
+
+  return (
+    <div className={`participant-list ${compact ? 'is-compact' : ''}`}>
+      <div className="participant-filters" role="group" aria-label="Nach Zustand filtern">
+        {(['active', 'idle', 'offline'] as const).map((st) => (
+          <button
+            key={st}
+            className={`btn btn-small ${filter === st ? 'btn-on' : ''}`}
+            aria-pressed={filter === st}
+            title={STATUS_HINT[st]}
+            onClick={() => setFilter(filter === st ? null : st)}
+          >
+            <span className={`presence-dot is-${st}`} aria-hidden /> {PRESENCE_LABELS[st]}{' '}
+            <span className="tabular">{counts[st] + unnamed[st]}</span>
+          </button>
+        ))}
+      </div>
+      {people.length > (compact ? 20 : 8) && (
+        <input
+          className="input"
+          type="search"
+          placeholder="Name suchen …"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Name suchen"
+          autoFocus={compact}
+        />
+      )}
+      {people.length === 0 ? (
+        <p className="small faint">Noch niemand hat einen Namen eingegeben – Namen erscheinen, sobald eine Folie danach fragt.</p>
+      ) : (
+        <ul className="presence-list">
+          {shown.map((p, i) => (
+            <li key={`${p.name}-${i}`} className={`is-${p.status}`}>
+              <span className={`presence-dot is-${p.status}`} aria-hidden />
+              <span className="grow presence-name">{p.name}</span>
+              {itemTotal > 0 && (
+                <span
+                  className={`small tabular presence-downloads ${opened.get(p.name) ? '' : 'faint'}`}
+                  title={`${opened.get(p.name) ?? 0} von ${itemTotal} Unterlagen geöffnet`}
+                >
+                  <Download aria-hidden /> {opened.get(p.name) ?? 0}/{itemTotal}
+                </span>
+              )}
+              <span className="small faint presence-status" title={STATUS_HINT[p.status]}>
+                {PRESENCE_LABELS[p.status]}
+                {p.status !== 'active' && p.since !== null && ` · ${sinceLabel(p.since, now)}`}
+              </span>
+            </li>
+          ))}
+          {shown.length === 0 && <li className="small faint">Kein Treffer</li>}
+        </ul>
+      )}
+      {(unnamedTotal > 0 || simulated > 0) && (
+        <p className="small muted">
+          {unnamedTotal > 0 && (
+            <>
+              Ohne Namen: <span className="tabular">{unnamed.active}</span> aktiv · <span className="tabular">{unnamed.idle}</span> inaktiv
+              · <span className="tabular">{unnamed.offline}</span> getrennt
+            </>
+          )}
+          {unnamedTotal > 0 && simulated > 0 && <br />}
+          {simulated > 0 && (
+            <>
+              Dazu <span className="tabular">{simulated}</span> simulierte Testteilnehmende
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Teilnehmerzahl mit aufklappbarer Anwesenheitsliste (die ausführliche steht im Reiter „Teilnehmende“) */
+export function PresenceButton({ view, offset }: { view: HostView; offset: number }) {
+  const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  const { people, unnamed } = view.presence;
 
   useEffect(() => {
     if (!open) return;
@@ -214,10 +319,6 @@ export function PresenceButton({ view }: { view: HostView }) {
     };
   }, [open]);
 
-  const term = search.trim().toLocaleLowerCase('de');
-  const shown = term ? people.filter((p) => p.name.toLocaleLowerCase('de').includes(term)) : people;
-  const onlineNamed = people.filter((p) => p.online).length;
-
   return (
     <span className="presence" ref={ref}>
       <button
@@ -231,46 +332,7 @@ export function PresenceButton({ view }: { view: HostView }) {
       </button>
       {open && (
         <div className="presence-panel card" role="dialog" aria-label="Anwesenheit">
-          <div className="presence-summary small muted">
-            <span>
-              <strong className="tabular">{view.participants}</strong> verbunden
-            </span>
-            <span className="tabular">
-              {onlineNamed} / {people.length} mit Namen
-            </span>
-          </div>
-          {people.length > 20 && (
-            <input
-              className="input"
-              type="search"
-              placeholder="Name suchen …"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Name suchen"
-              autoFocus
-            />
-          )}
-          {people.length === 0 ? (
-            <p className="small faint">Noch niemand hat einen Namen eingegeben.</p>
-          ) : (
-            <ul className="presence-list">
-              {shown.map((p, i) => (
-                <li key={`${p.name}-${i}`} className={p.online ? '' : 'is-offline'}>
-                  <span className={`presence-dot ${p.online ? 'is-online' : ''}`} aria-hidden />
-                  <span className="grow">{p.name}</span>
-                  <span className="small faint">{p.online ? 'verbunden' : 'getrennt'}</span>
-                </li>
-              ))}
-              {shown.length === 0 && <li className="small faint">Kein Treffer</li>}
-            </ul>
-          )}
-          {unnamed.total > 0 && (
-            <p className="small muted">
-              Ohne Namen: <span className="tabular">{unnamed.total}</span>
-              {' · '}
-              <span className="tabular">{unnamed.online}</span> verbunden
-            </p>
-          )}
+          <ParticipantList view={view} offset={offset} compact />
         </div>
       )}
     </span>

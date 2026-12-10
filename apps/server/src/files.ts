@@ -1,9 +1,19 @@
-import { contentDisposition, downloadMime, type SlideConfigs } from '@slides/shared';
-import type { FastifyInstance } from 'fastify';
+import {
+  cleanFileName,
+  contentDisposition,
+  downloadItemKey,
+  downloadMime,
+  renamedFile,
+  type RunState,
+  type SlideConfigs,
+} from '@slides/shared';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
 import { newPublicId } from './assets.ts';
-import { exec, one, query, type Conn, type Db } from './db.ts';
+import { exec, json, one, query, type Conn, type Db } from './db.ts';
+import type { LiveHub } from './live.ts';
+import { PARTICIPANT_HEADER, participantByToken } from './participants.ts';
 
 /**
  * Dateien zum Herunterladen (Folientyp `download`, Tabelle `files`). Wie bei den Folienbildern ist
@@ -61,7 +71,8 @@ export async function checkedDownloadFiles(
   );
   const byId = new Map(rows.map((r) => [r.public_id, r]));
   if (files.some((f) => !byId.has(f.id))) return null;
-  return files.map((f) => ({ id: f.id, name: byId.get(f.id)!.name, size: Number(byId.get(f.id)!.size) }));
+  // Name aus der Folie (umbenannt), aber immer mit der echten Endung; Größe nur aus der Tabelle
+  return files.map((f) => ({ id: f.id, name: renamedFile(f.name, byId.get(f.id)!.name), size: Number(byId.get(f.id)!.size) }));
 }
 
 /** Dateien in eine andere Präsentation kopieren (neue Kennungen); liefert alte → neue */
@@ -150,7 +161,53 @@ function loadFile(db: Db, id: string): Promise<FileRow | undefined> {
   return value;
 }
 
-export function fileRoutes(app: FastifyInstance, db: Db) {
+export function fileRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
+  /**
+   * Handy meldet „geöffnet“ (Tippen auf Datei oder Link) – fürs Steuerpult. Nur freigegebene Folien
+   * dieser Durchführung und nur deren Einträge; je Person und Eintrag ein Mal (INSERT IGNORE).
+   * Zählt das Tippen, nicht den fertigen Download.
+   */
+  app.post(
+    '/api/p/downloaded',
+    {
+      config: {
+        rateLimit: {
+          max: 60,
+          timeWindow: '1 minute',
+          keyGenerator: (req: FastifyRequest) => String(req.headers[PARTICIPANT_HEADER] ?? req.ip),
+        },
+      },
+    },
+    async (request, reply) => {
+      const header = request.headers[PARTICIPANT_HEADER];
+      const p = await participantByToken(db, typeof header === 'string' ? header : undefined);
+      if (!p) return reply.code(401).send({ error: 'Bitte erneut beitreten – die Sitzung ist abgelaufen' });
+      const parsed = z.object({ slideId: z.number().int().positive(), item: z.string().max(40) }).safeParse(request.body);
+      if (!parsed.success) return reply.code(400).send({ error: 'Ungültige Meldung' });
+      const { slideId, item } = parsed.data;
+      const row = await one<{ state: string; ended_at: Date | null; config: string }>(
+        db,
+        `SELECT r.state, r.ended_at, s.config FROM runs r
+           JOIN slides s ON s.presentation_id = r.presentation_id AND s.id = ? AND s.type = 'download'
+          WHERE r.id = ?`,
+        [slideId, p.runId],
+      );
+      if (!row || row.ended_at) return reply.code(404).send({ error: 'Nicht gefunden' });
+      if (!json<RunState>(row.state).downloads?.includes(slideId)) return reply.code(404).send({ error: 'Nicht freigegeben' });
+      const config = json<SlideConfigs['download']>(row.config);
+      const keys = [...config.files.map(downloadItemKey), ...(config.links ?? []).map(downloadItemKey)];
+      if (!keys.includes(item)) return reply.code(404).send({ error: 'Nicht gefunden' });
+      const result = await exec(db, 'INSERT IGNORE INTO downloads (run_id, participant_id, slide_id, item) VALUES (?, ?, ?, ?)', [
+        p.runId,
+        p.id,
+        slideId,
+        item,
+      ]);
+      if (result.affectedRows > 0) live.notify(p.runId);
+      return { ok: true };
+    },
+  );
+
   // Rohe Bytes kommen als application/octet-stream (Parser registriert transfer.ts, Grenze je Route)
   app.post(
     '/api/presentations/:id/files',
@@ -174,11 +231,7 @@ export function fileRoutes(app: FastifyInstance, db: Db) {
       }
       const publicId = newPublicId();
       // Steuerzeichen und Pfade raus – der Name landet in Header und Liste
-      const clean =
-        name
-          .replace(/\p{Cc}/gu, '')
-          .replace(/[/\\]/g, '_')
-          .slice(0, 200) || 'datei';
+      const clean = cleanFileName(name) || 'datei';
       await exec(db, 'INSERT INTO files (presentation_id, public_id, name, size, data) VALUES (?, ?, ?, ?, ?)', [
         id,
         publicId,
@@ -190,17 +243,24 @@ export function fileRoutes(app: FastifyInstance, db: Db) {
     },
   );
 
-  app.get('/api/files/:file', async (request, reply) => {
-    const parsed = z.object({ file: z.string().regex(/^[A-Za-z0-9_-]{32}$/) }).safeParse(request.params);
+  // Mit Namen im Pfad (`fileUrl`): Der in der Folie vergebene Name wird zum Dateinamen –
+  // immer mit der echten Endung (`renamedFile`), der Inhaltstyp kommt nur aus dem hochgeladenen Namen.
+  const serve = async (request: FastifyRequest, reply: FastifyReply) => {
+    const parsed = z
+      .object({ file: z.string().regex(/^[A-Za-z0-9_-]{32}$/), name: z.string().max(600).optional() })
+      .safeParse(request.params);
     if (!parsed.success) return reply.code(404).send({ error: 'Nicht gefunden' });
     const row = await loadFile(db, parsed.data.file);
     if (!row) return reply.code(404).send({ error: 'Nicht gefunden' });
+    const name = parsed.data.name ? renamedFile(parsed.data.name, row.name) : row.name;
     return reply
       .header('Content-Type', downloadMime(row.name))
-      .header('Content-Disposition', contentDisposition(row.name))
+      .header('Content-Disposition', contentDisposition(name))
       .header('X-Content-Type-Options', 'nosniff')
       .header('Content-Security-Policy', "default-src 'none'; sandbox")
       .header('Cache-Control', 'private, max-age=86400')
       .send(row.data);
-  });
+  };
+  app.get('/api/files/:file', serve);
+  app.get('/api/files/:file/:name', serve);
 }

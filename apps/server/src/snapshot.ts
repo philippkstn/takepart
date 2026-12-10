@@ -29,6 +29,7 @@ import {
   type SlideType,
   type SlideSchedule,
   publicDownloadConfig,
+  type DownloadRow,
 } from '@slides/shared';
 import { boardSlides, collectSlideIds, loadBoard, loadCards, type BoardData } from './board.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
@@ -90,6 +91,10 @@ export interface Snapshot {
   /** participantId → hochgevotete Post-IDs der aktuellen Folie */
   votes: Map<number, Set<number>>;
   names: Map<number, string>;
+  /** Simulierte Testteilnehmende (nur Probelauf) – nicht in der Anwesenheitsliste */
+  fakeIds: Set<number>;
+  /** Wer welche Unterlagen geöffnet hat (nur fürs Steuerpult; nur geladen, wenn es Datei-Folien gibt) */
+  downloadRows: DownloadRow[];
   /** Alle Teilnehmenden der Durchführung, auch ohne Namen */
   participantTotal: number;
   /** Gruppen bilden: Kennzeichnung je Person (auch von früheren Gruppen-Folien übernommen) */
@@ -235,9 +240,19 @@ export async function loadSnapshot(db: Conn, runId: number): Promise<Snapshot | 
   // nachträglich, damit ein später abgefragter Name auch an früheren Karten erscheint.
   posts = withAuthorNames(posts, names);
   const total = await one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM participants WHERE run_id = ?', [runId]);
-  const fakes = run.rehearsal
-    ? Number((await one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM participants WHERE run_id = ? AND fake = 1', [runId]))?.n ?? 0)
-    : 0;
+  const fakeIds = run.rehearsal
+    ? new Set((await query<{ id: number }>(db, 'SELECT id FROM participants WHERE run_id = ? AND fake = 1', [runId])).map((r) => r.id))
+    : new Set<number>();
+  const fakes = fakeIds.size;
+  const downloadRows = slides.some((s) => s.type === 'download')
+    ? (
+        await query<{ participant_id: number; slide_id: number; item: string }>(
+          db,
+          'SELECT participant_id, slide_id, item FROM downloads WHERE run_id = ?',
+          [runId],
+        )
+      ).map((r) => ({ participantId: r.participant_id, slideId: r.slide_id, item: r.item }))
+    : [];
 
   let ranking: LeaderboardEntry[] = [];
   if (slides.some((s) => s.type === 'quiz')) {
@@ -328,6 +343,8 @@ export async function loadSnapshot(db: Conn, runId: number): Promise<Snapshot | 
     recall,
     votes,
     names,
+    fakeIds,
+    downloadRows,
     participantTotal: Number(total?.n ?? 0),
     teamTags: current?.type === 'teams' ? await loadTeamTags(db, runId, current.id) : new Map(),
     leaderboard: ranking,

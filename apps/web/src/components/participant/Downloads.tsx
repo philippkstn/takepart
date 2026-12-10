@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
  * Freigegebene Unterlagen (Dateien und Links) – oben in der Kopfzeile, auf jeder Folie.
  * Neue Freigaben markiert ein Punkt, bis das Blatt einmal geöffnet war (je Tab).
  */
-export function DownloadsButton({ view }: { view: ParticipantView }) {
+export function DownloadsButton({ view, token }: { view: ParticipantView; token: string }) {
   const [open, setOpen] = useState(false);
   const key = `takepart-downloads-seen:${view.run.id}`;
   const ids = view.downloads.map((d) => d.slideId);
@@ -50,7 +50,7 @@ export function DownloadsButton({ view }: { view: ParticipantView }) {
             {view.downloads.map((d) => (
               <section key={d.slideId} className="stack-s">
                 {view.downloads.length > 1 && <h3 className="downloads-group">{d.title}</h3>}
-                <DownloadList item={d} />
+                <DownloadList item={d} token={token} />
               </section>
             ))}
           </div>
@@ -60,13 +60,27 @@ export function DownloadsButton({ view }: { view: ParticipantView }) {
   );
 }
 
+/**
+ * „Geöffnet“ fürs Steuerpult melden – nebenbei, ohne auf die Antwort zu warten (`keepalive`:
+ * die Meldung kommt auch an, wenn der Link die Seite verlässt). Fehler sind egal.
+ */
+function reportOpened(token: string, slideId: number, item: string) {
+  void fetch('/api/p/downloaded', {
+    method: 'POST',
+    keepalive: true,
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-Participant': token },
+    body: JSON.stringify({ slideId, item }),
+  }).catch(() => undefined);
+}
+
 /** Dateien und Links einer Datei-Folie */
-export function DownloadList({ item }: { item: DownloadItem }) {
+export function DownloadList({ item, token }: { item: DownloadItem; token: string }) {
   return (
     <ul className="downloads-list">
       {item.files.map((f) => (
         <li key={f.url}>
-          <a className="downloads-item" href={f.url} download={f.name}>
+          <a className="downloads-item" href={f.url} download={f.name} onClick={() => reportOpened(token, item.slideId, f.key)}>
             <FileText aria-hidden />
             <span className="grow downloads-name">{f.name}</span>
             <span className="small faint tabular">{formatBytes(f.size)}</span>
@@ -76,7 +90,13 @@ export function DownloadList({ item }: { item: DownloadItem }) {
       ))}
       {item.links.map((l, i) => (
         <li key={`${l.url}-${i}`}>
-          <a className="downloads-item" href={l.url} target="_blank" rel="noopener noreferrer">
+          <a
+            className="downloads-item"
+            href={l.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => reportOpened(token, item.slideId, l.key)}
+          >
             <ExternalLink aria-hidden />
             <span className="grow downloads-name">{l.label}</span>
             <span className="small faint">Link</span>

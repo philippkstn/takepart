@@ -179,7 +179,7 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   versionRoutes(app, db, live, edits);
   googleRoutes(app, db, live, edits);
   assetRoutes(app, db);
-  fileRoutes(app, db);
+  fileRoutes(app, db, live);
   brandRoutes(app, db, live);
   runRoutes(app, db, live);
   userRoutes(app, db, live);

@@ -1,5 +1,6 @@
 import {
   activeAnnouncement,
+  PRESENCE_LABELS,
   buildSteps,
   isInteractive,
   currentPhase,
@@ -24,6 +25,8 @@ import {
   Eye,
   Download,
   EyeOff,
+  FileText,
+  Link2,
   Lock,
   LockOpen,
   Maximize2,
@@ -60,7 +63,7 @@ import { useRequireHost } from './AdminLayout.tsx';
 import { BoardPanel } from './BoardPanel.tsx';
 import { CallbackControl, hasTeams } from '../../components/board/Breakout.tsx';
 import { TeamsPanel } from './TeamsPanel.tsx';
-import { HostToasts, PickerControl, PresenceButton, SignalsBar } from './ModerationTools.tsx';
+import { HostToasts, ParticipantList, PickerControl, PresenceButton, SignalsBar } from './ModerationTools.tsx';
 import { AnnounceControl } from './AnnounceControl.tsx';
 import { InboxButton } from './InboxButton.tsx';
 import { ModItem } from './ModItem.tsx';
@@ -128,6 +131,7 @@ export default function ControlPage() {
     beamer: !!view.blank || !!view.spotlight || view.showJoin,
     time: !!view.countdown || !!view.state.pause,
     moderation: !!view.picker.shown || !!view.callback || !!activeAnnouncement(view.state.announcement, view.serverTime),
+    people: false,
     share: false,
   };
 
@@ -219,7 +223,7 @@ export default function ControlPage() {
         <SignalsBar view={view} offset={offset} command={command} />
         <HostToasts view={view} />
         <InboxButton view={view} command={command} />
-        <PresenceButton view={view} />
+        <PresenceButton view={view} offset={offset} />
         <DisplayStatus displays={view.displays} />
         <div className="row control-head-actions">
           {/* Beamer öffnen, Links und Einladung in einem Menü – die Kopfzeile bleibt einzeilig */}
@@ -501,6 +505,7 @@ export default function ControlPage() {
                 )}
               </>
             )}
+            {tab === 'people' && <ParticipantList view={view} offset={offset} />}
             {tab === 'share' && (
               <>
                 <ControlGroup label="Teilen">
@@ -762,6 +767,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
               </button>
             </>
           )}
+          <DownloadOpened view={view} slideId={slide.id} />
         </div>
       );
     }
@@ -948,10 +954,68 @@ function PresenterClock({ view, offset, onReset }: { view: HostView; offset: num
   );
 }
 
+/**
+ * Wer hat die Unterlagen dieser Folie geöffnet (Tippen auf dem Handy – nicht, ob der Download fertig wurde),
+ * und wer von den Verbundenen mit Namen noch nicht.
+ */
+function DownloadOpened({ view, slideId }: { view: HostView; slideId: number }) {
+  const stats = view.downloads.find((d) => d.slideId === slideId);
+  if (!stats) return null;
+  const openedBy = new Set(stats.people.map((p) => p.name));
+  const missing = view.presence.people.filter((p) => p.status !== 'offline' && !openedBy.has(p.name));
+  return (
+    <div className="stack-s download-opened">
+      <p className="small">
+        Geöffnet von <strong className="tabular">{stats.total}</strong> {stats.total === 1 ? 'Person' : 'Personen'}
+        {stats.unnamed > 0 && <span className="muted"> (davon {stats.unnamed} ohne Namen)</span>}
+      </p>
+      <ul className="download-opened-items">
+        {stats.items.map((item, i) => (
+          <li key={i}>
+            {item.kind === 'file' ? <FileText aria-hidden /> : <Link2 aria-hidden />}
+            <span className="grow">{item.label}</span>
+            <span className="tabular small muted">{item.count}</span>
+          </li>
+        ))}
+      </ul>
+      {stats.people.length > 0 && (
+        <details className="small">
+          <summary>Geöffnet ({stats.people.length})</summary>
+          <ul className="download-opened-names">
+            {stats.people.map((p, i) => (
+              <li key={`${p.name}-${i}`}>
+                <span className="grow">{p.name}</span>
+                <span className="tabular muted">
+                  {p.items}/{stats.items.length}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {missing.length > 0 && (
+        <details className="small">
+          <summary>Noch nicht geöffnet ({missing.length})</summary>
+          <ul className="download-opened-names">
+            {missing.map((p, i) => (
+              <li key={`${p.name}-${i}`}>
+                <span className="grow">{p.name}</span>
+                <span className="muted">{PRESENCE_LABELS[p.status]}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="small faint">Gezählt wird das Antippen auf dem Handy, nicht ob der Download fertig wurde.</p>
+    </div>
+  );
+}
+
 const CONTROL_TABS = [
   { id: 'beamer', label: 'Beamer' },
   { id: 'time', label: 'Zeit' },
   { id: 'moderation', label: 'Moderation' },
+  { id: 'people', label: 'Teilnehmende' },
   { id: 'share', label: 'Teilen' },
 ] as const;
 type ControlTab = (typeof CONTROL_TABS)[number]['id'];

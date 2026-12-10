@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { contentDisposition, downloadMime, publicDownloadConfig, releaseOnShow, releasedDownloads } from './downloads.ts';
+import {
+  contentDisposition,
+  downloadItemKey,
+  downloadMime,
+  downloadStats,
+  fileUrl,
+  publicDownloadConfig,
+  releaseOnShow,
+  releasedDownloads,
+  renamedFile,
+} from './downloads.ts';
 import { initialRunState } from './state.ts';
 import { downloadConfig, type Slide } from './slides.ts';
 
@@ -56,7 +66,7 @@ describe('releasedDownloads – Unterlagen in der Kopfzeile der Teilnehmenden', 
     const onlyLinks = download(5, [], { links: [{ label: 'Aufgaben', url: 'https://x.sharepoint.com/a' }] });
     const items = releasedDownloads([onlyLinks], [5]);
     expect(items).toHaveLength(1);
-    expect(items[0]!.links).toEqual([{ label: 'Aufgaben', url: 'https://x.sharepoint.com/a' }]);
+    expect(items[0]!.links).toMatchObject([{ label: 'Aufgaben', url: 'https://x.sharepoint.com/a' }]);
     expect(items[0]!.files).toEqual([]);
   });
 
@@ -120,5 +130,114 @@ describe('downloadMime – nie etwas, das der Browser als Seite ausführt', () =
     for (const name of ['seite.html', 'bild.svg', 'x.xhtml', 'feed.xml', 'datei.xyz', 'ohneendung']) {
       expect(downloadMime(name)).toBe('application/octet-stream');
     }
+  });
+});
+
+describe('renamedFile – umbenennen, ohne dass die Datei auf dem Handy unbrauchbar wird', () => {
+  it('ohne Endung: die ursprüngliche Endung kommt dazu', () => {
+    expect(renamedFile('Übungsblatt Kapitel 3', 'scan_0001.pdf')).toBe('Übungsblatt Kapitel 3.pdf');
+  });
+  it('mit derselben Endung (Groß/klein egal): bleibt wie eingegeben', () => {
+    expect(renamedFile('Übungsblatt.PDF', 'scan.pdf')).toBe('Übungsblatt.PDF');
+  });
+  it('fremde Endung oder Punkt im Namen: die echte Endung wird angehängt, nichts abgeschnitten', () => {
+    expect(renamedFile('Lösung.docx', 'scan.pdf')).toBe('Lösung.docx.pdf');
+    expect(renamedFile('Version 1.2', 'liste.xlsx')).toBe('Version 1.2.xlsx');
+  });
+  it('leer oder nur Leerzeichen: der bisherige Name', () => {
+    expect(renamedFile('   ', 'scan.pdf')).toBe('scan.pdf');
+  });
+  it('Pfade und Steuerzeichen fliegen raus, Länge bleibt begrenzt (mit Endung)', () => {
+    const name = renamedFile('../a/b\\c\r\nd', 'x.pdf');
+    expect(name).not.toMatch(/[/\\\r\n]/);
+    expect(name.endsWith('.pdf')).toBe(true);
+    const long = renamedFile('x'.repeat(500), 'y.pdf');
+    expect(long.length).toBeLessThanOrEqual(200);
+    expect(long.endsWith('.pdf')).toBe(true);
+  });
+  it('Original ohne Endung: der neue Name wie eingegeben', () => {
+    expect(renamedFile('Notizen', 'README')).toBe('Notizen');
+  });
+});
+
+describe('fileUrl – der Name der Folie bestimmt den Dateinamen beim Herunterladen', () => {
+  it('Name im Pfad, sicher kodiert', () => {
+    expect(fileUrl(fid('a'), 'Übung 1/2.pdf')).toBe(`/api/files/${fid('a')}/${encodeURIComponent('Übung 1/2.pdf')}`);
+  });
+  it('freigegebene Dateien zeigen auf ihren (umbenannten) Namen', () => {
+    const slide = download(1, [{ id: fid('a'), name: 'Übungsblatt.pdf', size: 10 }]);
+    const [item] = releasedDownloads([slide], [1]);
+    expect(item!.files[0]!.url).toBe(fileUrl(fid('a'), 'Übungsblatt.pdf'));
+  });
+});
+
+describe('downloadItemKey – Einträge bleiben zuordenbar, auch wenn davor etwas entfernt wird', () => {
+  it('Dateien über ihre Kennung, Links über die Adresse – nicht über die Stelle', () => {
+    expect(downloadItemKey({ id: fid('a') })).toBe(`f:${fid('a')}`);
+    const a = downloadItemKey({ url: 'https://x.sharepoint.com/a' });
+    expect(a).toMatch(/^l:[a-z0-9]{1,12}$/);
+    expect(downloadItemKey({ url: 'https://x.sharepoint.com/a' })).toBe(a);
+    expect(downloadItemKey({ url: 'https://x.sharepoint.com/b' })).not.toBe(a);
+  });
+  it('freigegebene Einträge tragen ihren Schlüssel (zum Melden „geöffnet“)', () => {
+    const slide = download(1, [{ id: fid('a'), name: 'a.pdf', size: 1 }], { links: [{ label: 'L', url: 'https://x.de/l' }] });
+    const [item] = releasedDownloads([slide], [1]);
+    expect(item!.files[0]!.key).toBe(`f:${fid('a')}`);
+    expect(item!.links[0]!.key).toBe(downloadItemKey({ url: 'https://x.de/l' }));
+  });
+});
+
+describe('downloadStats – wer hat welche Unterlagen geöffnet (nur Steuerpult)', () => {
+  const slide = download(
+    1,
+    [
+      { id: fid('a'), name: 'a.pdf', size: 1 },
+      { id: fid('b'), name: 'b.pdf', size: 1 },
+    ],
+    {
+      links: [{ label: 'Ordner', url: 'https://x.de/o' }],
+    },
+  );
+  const fa = `f:${fid('a')}`;
+  const lo = downloadItemKey({ url: 'https://x.de/o' });
+  const names = new Map([
+    [10, 'Anna'],
+    [11, 'Ben'],
+  ]);
+
+  it('zählt je Eintrag Personen, nicht Klicks; Namen mit Anzahl geöffneter Einträge', () => {
+    const rows = [
+      { participantId: 10, slideId: 1, item: fa },
+      { participantId: 10, slideId: 1, item: lo },
+      { participantId: 11, slideId: 1, item: fa },
+      { participantId: 12, slideId: 1, item: fa },
+    ];
+    const [s] = downloadStats([slide], [1], rows, names);
+    expect(s!.items.map((i) => [i.label, i.count])).toEqual([
+      ['a.pdf', 3],
+      ['b.pdf', 0],
+      ['Ordner', 1],
+    ]);
+    expect(s!.people).toEqual([
+      { name: 'Anna', items: 2 },
+      { name: 'Ben', items: 1 },
+    ]);
+    expect(s!.unnamed).toBe(1);
+    expect(s!.total).toBe(3);
+  });
+
+  it('Meldungen zu inzwischen entfernten Einträgen zählen nicht', () => {
+    const rows = [{ participantId: 10, slideId: 1, item: `f:${fid('z')}` }];
+    const [s] = downloadStats([slide], [1], rows, names);
+    expect(s!.total).toBe(0);
+    expect(s!.people).toEqual([]);
+  });
+
+  it('nur Datei-Folien, die freigegeben sind oder schon Meldungen haben – in Folienreihenfolge', () => {
+    const other = download(2, [{ id: fid('c'), name: 'c.pdf', size: 1 }]);
+    const third = download(3, [{ id: fid('d'), name: 'd.pdf', size: 1 }]);
+    const rows = [{ participantId: 10, slideId: 3, item: `f:${fid('d')}` }];
+    expect(downloadStats([content(0), slide, other, third], [1], rows, names).map((s) => s.slideId)).toEqual([1, 3]);
+    expect(downloadStats([third, slide], [], [], names)).toEqual([]);
   });
 });

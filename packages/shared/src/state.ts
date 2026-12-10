@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { LeaderboardEntry, SlideResults } from './results.ts';
 import { BOARD_KEY } from './board.ts';
 import type { Callback } from './breakout.ts';
-import type { DownloadItem, PublicDownloadConfig } from './downloads.ts';
+import type { DownloadItem, DownloadStats, PublicDownloadConfig } from './downloads.ts';
 import { participantName } from './responses.ts';
 import {
   BOARD_RIGHTS,
@@ -741,6 +741,8 @@ export interface HostView extends Omit<DisplayView, 'kind' | 'slide' | 'leaderbo
   turnsHost: TurnsHostView;
   /** Wer gerade verbunden ist */
   presence: PresenceView;
+  /** Wer welche Unterlagen geöffnet hat (Datei-Folien, freigegeben oder mit Meldungen) */
+  downloads: DownloadStats[];
   /** Probelauf: wird nicht archiviert, Testteilnehmende möglich */
   rehearsal: boolean;
   /** Davon simulierte Testteilnehmende (in `participants` mitgezählt) */

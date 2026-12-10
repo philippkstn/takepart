@@ -2240,10 +2240,29 @@ ol.addin-howto {
   color: var(--muted);
 }
 .download-edit-name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Dateiname als schlichtes Eingabefeld – Rahmen erst beim Zeigen/Bearbeiten */
+input.download-edit-name {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 2px);
+  padding: 3px 6px;
+  margin: -4px 0 -4px -6px;
+}
+input.download-edit-name:hover {
+  border-color: var(--border);
+}
+input.download-edit-name:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
 }
 .download-edit-url {
   display: block;
@@ -2258,4 +2277,43 @@ ol.addin-howto {
 .download-link-add .btn {
   grid-column: 1 / -1;
   justify-self: end;
+}
+
+/* Datei-Folie im Steuerpult: wer hat geöffnet */
+.download-opened {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.download-opened-items,
+.download-opened-names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.download-opened-items li,
+.download-opened-names li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.download-opened-items .grow,
+.download-opened-names .grow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.download-opened-items svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.download-opened-names {
+  margin-top: 6px;
+  max-height: 220px;
+  overflow: auto;
 }

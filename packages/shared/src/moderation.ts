@@ -160,11 +160,50 @@ export interface PickerView {
 /* ───────────────────────── Anwesenheit ───────────────────────── */
 
 /** Wer gerade verbunden ist – nur im Steuerpult */
+/** aktiv = mindestens ein sichtbarer Tab, inaktiv = verbunden, aber App/Tab im Hintergrund, getrennt = keine Verbindung */
+export type PresenceStatus = 'active' | 'idle' | 'offline';
+export const PRESENCE_LABELS: Record<PresenceStatus, string> = { active: 'aktiv', idle: 'inaktiv', offline: 'getrennt' };
+
 export interface PresenceView {
-  /** Mit Namen: verbundene zuerst, dann alphabetisch */
-  people: { name: string; online: boolean }[];
-  /** Ohne Namen */
-  unnamed: { online: number; total: number };
+  /** Mit Namen: aktiv, inaktiv, getrennt – darin alphabetisch. `since` = seit wann inaktiv/getrennt (falls bekannt) */
+  people: { name: string; status: PresenceStatus; since: number | null }[];
+  /** Ohne Namen: nur Zahlen */
+  unnamed: Record<PresenceStatus, number>;
+  /** Simulierte Testteilnehmende (Probelauf) – nicht in der Liste */
+  simulated: number;
+}
+
+/**
+ * Anwesenheit aus den offenen Verbindungen (`hiddenAt` = seit wann der Tab verdeckt ist, `null` = sichtbar)
+ * und den Trennungszeitpunkten. Eine Person kann mehrere Verbindungen haben; eine sichtbare genügt für „aktiv“.
+ */
+export function presenceOf(input: {
+  names: ReadonlyMap<number, string>;
+  total: number;
+  fakeIds: ReadonlySet<number>;
+  connections: readonly { participantId: number; hiddenAt: number | null }[];
+  left: ReadonlyMap<number, number>;
+}): PresenceView {
+  const idleSince = new Map<number, number | null>();
+  for (const c of input.connections) {
+    const prev = idleSince.get(c.participantId);
+    if (prev === null || c.hiddenAt === null) idleSince.set(c.participantId, null);
+    else idleSince.set(c.participantId, Math.max(prev ?? 0, c.hiddenAt));
+  }
+  const statusOf = (id: number): { status: PresenceStatus; since: number | null } => {
+    if (!idleSince.has(id)) return { status: 'offline', since: input.left.get(id) ?? null };
+    const since = idleSince.get(id) ?? null;
+    return since === null ? { status: 'active', since: null } : { status: 'idle', since };
+  };
+  const order: Record<PresenceStatus, number> = { active: 0, idle: 1, offline: 2 };
+  const people: PresenceView['people'] = [];
+  for (const [id, name] of input.names) if (!input.fakeIds.has(id)) people.push({ name, ...statusOf(id) });
+  people.sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name, 'de'));
+  const unnamed: Record<PresenceStatus, number> = { active: 0, idle: 0, offline: 0 };
+  for (const id of idleSince.keys()) if (!input.names.has(id) && !input.fakeIds.has(id)) unnamed[statusOf(id).status]++;
+  const unnamedTotal = Math.max(0, input.total - people.length - input.fakeIds.size);
+  unnamed.offline = Math.max(0, unnamedTotal - unnamed.active - unnamed.idle);
+  return { people, unnamed, simulated: input.fakeIds.size };
 }
 
 /* ───────────────────────── Reihum (Redereihenfolge) ───────────────────────── */

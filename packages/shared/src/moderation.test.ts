@@ -6,6 +6,7 @@ import {
   emptyPicker,
   ownSignals,
   pickCandidates,
+  presenceOf,
   pruneSignals,
   setSignal,
   SIGNAL_TTL_MS,
@@ -200,5 +201,79 @@ describe('Reihum', () => {
     expect(hostCommand.parse({ action: 'turns-make', source: 'board', board: 'Ideen' })).toMatchObject({ source: 'board' });
     expect(hostCommand.safeParse({ action: 'turns-make', source: 'abc' }).success).toBe(false);
     expect(hostCommand.parse({ action: 'turns-go', index: null })).toEqual({ action: 'turns-go', index: null });
+  });
+});
+
+describe('Anwesenheit: aktiv, inaktiv, getrennt', () => {
+  const names = new Map([
+    [1, 'Anna'],
+    [2, 'Ben'],
+    [3, 'Cem'],
+    [4, 'Dora'],
+  ]);
+  const base = { names, total: 6, fakeIds: new Set<number>(), left: new Map<number, number>(), connections: [] };
+
+  it('eine sichtbare Verbindung genügt für „aktiv“ (zweiter Tab im Hintergrund zählt nicht dagegen)', () => {
+    const p = presenceOf({
+      ...base,
+      connections: [
+        { participantId: 1, hiddenAt: 500 },
+        { participantId: 1, hiddenAt: null },
+      ],
+    });
+    expect(p.people.find((x) => x.name === 'Anna')).toEqual({ name: 'Anna', status: 'active', since: null });
+  });
+
+  it('alle Verbindungen verdeckt: „inaktiv“ seit dem letzten Verdecken', () => {
+    const p = presenceOf({
+      ...base,
+      connections: [
+        { participantId: 2, hiddenAt: 100 },
+        { participantId: 2, hiddenAt: 300 },
+      ],
+    });
+    expect(p.people.find((x) => x.name === 'Ben')).toEqual({ name: 'Ben', status: 'idle', since: 300 });
+  });
+
+  it('ohne Verbindung: „getrennt“, seit wann nur wenn bekannt (nach einem Neustart nicht)', () => {
+    const p = presenceOf({ ...base, connections: [], left: new Map([[3, 900]]) });
+    expect(p.people.find((x) => x.name === 'Cem')).toEqual({ name: 'Cem', status: 'offline', since: 900 });
+    expect(p.people.find((x) => x.name === 'Dora')).toEqual({ name: 'Dora', status: 'offline', since: null });
+  });
+
+  it('Reihenfolge: aktiv, inaktiv, getrennt – darin alphabetisch', () => {
+    const p = presenceOf({
+      ...base,
+      connections: [
+        { participantId: 4, hiddenAt: null },
+        { participantId: 2, hiddenAt: null },
+        { participantId: 1, hiddenAt: 5 },
+      ],
+    });
+    expect(p.people.map((x) => x.name)).toEqual(['Ben', 'Dora', 'Anna', 'Cem']);
+  });
+
+  it('ohne Namen nur als Zahlen je Zustand; nie verbunden gewesene zählen als getrennt', () => {
+    const p = presenceOf({
+      ...base,
+      connections: [
+        { participantId: 7, hiddenAt: null },
+        { participantId: 8, hiddenAt: 3 },
+      ],
+      total: 9, // 4 mit Namen, 5 ohne
+    });
+    expect(p.unnamed).toEqual({ active: 1, idle: 1, offline: 3 });
+  });
+
+  it('simulierte Testteilnehmende stehen nicht in der Liste, nur als Anzahl', () => {
+    const p = presenceOf({ ...base, fakeIds: new Set([3, 4, 9]), total: 7 });
+    expect(p.people.map((x) => x.name)).toEqual(['Anna', 'Ben']);
+    expect(p.simulated).toBe(3);
+    expect(p.unnamed.offline).toBe(2); // 7 gesamt − 2 echte mit Namen − 3 simuliert
+  });
+
+  it('keine Teilnehmer-IDs in der Ansicht', () => {
+    const p = presenceOf({ ...base, connections: [{ participantId: 1, hiddenAt: null }] });
+    expect(JSON.stringify(p)).not.toMatch(/participantId|"id"/);
   });
 });

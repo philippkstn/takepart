@@ -868,7 +868,7 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
           <Question kicker="Zum Herunterladen" text={slide.config.title} task={slideTask(slide)} />
           {released ? (
             <>
-              <DownloadList item={released} />
+              <DownloadList item={released} token={token} />
               <p className="small faint">Auch später oben unter „Unterlagen“.</p>
             </>
           ) : (

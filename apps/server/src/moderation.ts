@@ -13,6 +13,7 @@ import {
   type ParticipantView,
   type PickerView,
   type PresenceView,
+  presenceOf,
   type RunState,
   type Slide,
   type SignalsView,
@@ -117,19 +118,18 @@ export function pickerView(snap: Snapshot): PickerView {
   };
 }
 
+/** Offene Verbindungen der Handys (mit Sichtbarkeit) und Trennungszeitpunkte – nur im Speicher von `live.ts` */
+export interface PresenceConnections {
+  connections: readonly { participantId: number; hiddenAt: number | null }[];
+  left: ReadonlyMap<number, number>;
+}
+
 /**
- * Anwesenheit: Namen und verbunden/getrennt – ohne IDs, die braucht das
+ * Anwesenheit: Namen mit aktiv/inaktiv/getrennt – ohne IDs, die braucht das
  * Steuerpult nicht (die Zufallsauswahl läuft auf dem Server).
  */
-export function presenceView(snap: Snapshot, online: ReadonlySet<number>): PresenceView {
-  const people = [...snap.names].map(([id, name]) => ({ name, online: online.has(id) }));
-  people.sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, 'de'));
-  let unnamedOnline = 0;
-  for (const id of online) if (!snap.names.has(id)) unnamedOnline++;
-  return {
-    people,
-    unnamed: { online: unnamedOnline, total: Math.max(0, snap.participantTotal - snap.names.size) },
-  };
+export function presenceView(snap: Snapshot, live: PresenceConnections): PresenceView {
+  return presenceOf({ names: snap.names, total: snap.participantTotal, fakeIds: snap.fakeIds, ...live });
 }
 
 /* ───────────── Teilnehmer-Route ───────────── */

@@ -30,13 +30,14 @@ import {
   type AnytimeSlide,
   stepSlide,
   releasedDownloads,
+  downloadStats,
 } from '@slides/shared';
 import { buildBoardView } from './board.ts';
 import { breakoutPosts, breakoutView, myTeamView } from './breakout.ts';
 import { participantTeam, teamsView } from './teams.ts';
 import { displayTurns, participantTurn, turnsHostView } from './turns.ts';
 import { displayPause, participantPause, pauseStats } from './pause.ts';
-import { displayPicked, hostSignals, participantModeration, pickerView, presenceView } from './moderation.ts';
+import { displayPicked, hostSignals, participantModeration, pickerView, presenceView, type PresenceConnections } from './moderation.ts';
 import { computeResults, effectiveQuiz, publicPosts, publicSlide, sentenceText, stripPost, type Snapshot } from './snapshot.ts';
 
 /** Aufgedeckter Animationsschritt der aktuellen Folie (begrenzt auf die vorhandenen Schritte) */
@@ -360,6 +361,7 @@ export function hostView(
   participants: number,
   online: ReadonlySet<number> = new Set(),
   displays: HostView['displays'] = { connected: 0, hidden: 0 },
+  connections: PresenceConnections = { connections: [], left: new Map() },
 ): HostView {
   const { state } = snap.run;
   const slide = snap.current;
@@ -413,7 +415,8 @@ export function hostView(
     signals: hostSignals(snap),
     picker: pickerView(snap),
     turnsHost: turnsHostView(snap, online),
-    presence: presenceView(snap, online),
+    presence: presenceView(snap, connections),
+    downloads: downloadStats(snap.slides, state.downloads, snap.downloadRows, snap.names),
     rehearsal: snap.run.rehearsal,
     fakeParticipants: snap.run.fakeParticipants,
     simulating: snap.run.rehearsal && !!snap.run.state.sim?.auto,

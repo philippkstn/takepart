@@ -12,6 +12,7 @@ import {
   downloadLink,
   formatBytes,
   MAX_DOWNLOAD_FILES,
+  renamedFile,
   type Slide,
   type SlideConfigs,
   type SlideType,
@@ -515,6 +516,45 @@ function PauseForm({ value, onChange, more }: FormProps<'pause'>) {
 }
 
 /**
+ * Dateiname zum Umbenennen: übernimmt beim Verlassen oder mit Enter, Escape verwirft.
+ * Die Endung bleibt immer (fehlt sie, kommt sie dazu) – so öffnet sich die Datei auf dem Handy.
+ */
+function FileNameInput({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [text, setText] = useState(name);
+  const [prev, setPrev] = useState(name);
+  // Neuer Name von außen (gespeichert, andere Person): übernehmen
+  if (name !== prev) {
+    setPrev(name);
+    setText(name);
+  }
+  const commit = () => {
+    const next = renamedFile(text, name);
+    setText(next);
+    if (next !== name) onRename(next);
+  };
+  return (
+    <input
+      className="download-edit-name"
+      value={text}
+      maxLength={200}
+      aria-label={`Name der Datei ${name} – so heißt sie beim Herunterladen`}
+      title="Umbenennen – so heißt die Datei beim Herunterladen"
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          setText(name);
+        }
+      }}
+    />
+  );
+}
+
+/**
  * Dateien und Links zum Herunterladen. Dateien gehen sofort hoch (eigene Kennung je Datei),
  * die Folie verweist nur darauf; Entfernen nimmt sie aus der Folie, den Rest räumt der Server ab.
  */
@@ -570,7 +610,12 @@ function DownloadForm({ value, onChange, more, presentationId }: FormProps<'down
             {value.files.map((f) => (
               <li key={f.id}>
                 <FileText aria-hidden />
-                <span className="grow download-edit-name">{f.name}</span>
+                <FileNameInput
+                  name={f.name}
+                  onRename={(name) =>
+                    onChange({ ...latest.current, files: latest.current.files.map((x) => (x.id === f.id ? { ...x, name } : x)) })
+                  }
+                />
                 <span className="small faint tabular">{formatBytes(f.size)}</span>
                 <button
                   type="button"

@@ -145,7 +145,7 @@ export default function ParticipantPage({ code }: { code: string }) {
                 {view.team.name}
               </span>
             )}
-            <DownloadsButton view={view} />
+            <DownloadsButton view={view} token={token} />
             <AnytimeButtons view={view} token={token} />
             <SignalButton signals={view.signals} offset={offset} token={token} />
             {/* Phasen stehen groß darunter (PhaseBanner) */}

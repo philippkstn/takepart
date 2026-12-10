@@ -509,4 +509,22 @@ export const migrations: Migration[] = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    // Wer welche Unterlagen geöffnet hat (Datei-Folie): je Person und Eintrag höchstens einmal.
+    // item = 'f:<public_id>' (Datei) oder 'l:<Prüfsumme der Adresse>' (Link) – siehe downloadItemKey.
+    name: '023_downloads',
+    statements: [
+      `CREATE TABLE downloads (
+        run_id INT UNSIGNED NOT NULL,
+        participant_id INT UNSIGNED NOT NULL,
+        slide_id INT UNSIGNED NOT NULL,
+        item VARCHAR(40) NOT NULL,
+        created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        PRIMARY KEY (run_id, participant_id, slide_id, item),
+        CONSTRAINT fk_downloads_run FOREIGN KEY (run_id) REFERENCES runs (id) ON DELETE CASCADE,
+        CONSTRAINT fk_downloads_participant FOREIGN KEY (participant_id) REFERENCES participants (id) ON DELETE CASCADE,
+        CONSTRAINT fk_downloads_slide FOREIGN KEY (slide_id) REFERENCES slides (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];

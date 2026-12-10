@@ -149,6 +149,11 @@ const fileSchema = z.object({
       ),
       /** Protokollnotizen der Moderation – fehlt in älteren Dateien */
       notes: z.array(z.object({ slideId: id, text: z.string().max(10000) })).default([]),
+      /** Wer welche Unterlagen geöffnet hat – fehlt in älteren Dateien */
+      downloads: z
+        .array(z.object({ participantId: id, slideId: id, item: z.string().max(40) }))
+        .max(100_000)
+        .default([]),
     }),
   ),
 });
@@ -190,6 +195,7 @@ export function remapState(state: RunState, slides: IdMap, posts: IdMap, partici
     slideId: state.slideId === null ? null : (slides.get(state.slideId) ?? null),
     spotlight: state.spotlight === null ? null : (posts.get(state.spotlight) ?? null),
     locked: (state.locked ?? []).flatMap((sid) => slides.get(sid) ?? []),
+    downloads: state.downloads?.flatMap((sid) => slides.get(sid) ?? []),
     quiz: remapKeys(state.quiz, slideKey),
     sentence: remapKeys(state.sentence, slideKey),
     build: state.build ? remapKeys(state.build, slideKey) : undefined,
@@ -351,6 +357,11 @@ export async function exportPresentation(db: Db, presentationId: number): Promis
       fields: string | null;
     }>(db, 'SELECT slide_id, target, lane, cell, position, fields FROM board_places WHERE run_id = ?', [run.id]);
     const notes = await query<{ slide_id: number; text: string }>(db, 'SELECT slide_id, text FROM run_notes WHERE run_id = ?', [run.id]);
+    const downloads = await query<{ participant_id: number; slide_id: number; item: string }>(
+      db,
+      'SELECT participant_id, slide_id, item FROM downloads WHERE run_id = ?',
+      [run.id],
+    );
     runData.push({
       startedAt: iso(run.started_at),
       endedAt: iso(run.ended_at),
@@ -395,6 +406,7 @@ export async function exportPresentation(db: Db, presentationId: number): Promis
         fields: p.fields ? json<string[]>(p.fields) : null,
       })),
       notes: notes.map((n) => ({ slideId: n.slide_id, text: n.text })),
+      downloads: downloads.map((d) => ({ participantId: d.participant_id, slideId: d.slide_id, item: d.item })),
     });
   }
 
@@ -652,6 +664,20 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
         const slideId = slides.get(n.slideId);
         if (slideId && n.text.trim())
           await exec(conn, 'INSERT IGNORE INTO run_notes (run_id, slide_id, text) VALUES (?, ?, ?)', [runId, slideId, n.text]);
+      }
+
+      // Dateien bekommen neue Kennungen – der Schlüssel „f:<Kennung>“ zieht mit; Links (Prüfsumme der Adresse) bleiben
+      for (const d of run.downloads) {
+        const slideId = slides.get(d.slideId);
+        const participantId = participants.get(d.participantId);
+        const item = d.item.startsWith('f:') ? (fileIds.has(d.item.slice(2)) ? `f:${fileIds.get(d.item.slice(2))}` : null) : d.item;
+        if (slideId && participantId && item)
+          await exec(conn, 'INSERT IGNORE INTO downloads (run_id, participant_id, slide_id, item) VALUES (?, ?, ?, ?)', [
+            runId,
+            participantId,
+            slideId,
+            item,
+          ]);
       }
 
       const state = remapState(run.state as unknown as RunState, slides, posts, participants);

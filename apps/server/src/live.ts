@@ -48,6 +48,8 @@ type Client =
       alive: boolean;
       /** Tab verdeckt (Page Visibility) – bekommt dann keine Zeichnungen, beim Zurückkehren den Stand */
       hidden?: boolean;
+      /** Seit wann verdeckt – für „inaktiv seit …“ im Steuerpult */
+      hiddenAt?: number;
     }
   | {
       ws: WebSocket;
@@ -286,6 +288,9 @@ export class LiveHub {
     }
     if (sender.hidden === hidden) return;
     sender.hidden = hidden;
+    sender.hiddenAt = hidden ? Date.now() : undefined;
+    // Steuerpult: aktiv/inaktiv – gebündelt, wie jede andere Änderung
+    this.notify(runId);
     const room = this.rooms.get(runId);
     if (hidden || !room || sender.ws.readyState !== sender.ws.OPEN) return;
     // Auch ohne Striche: Im verdeckten Tab kann ein Löschen verpasst worden sein
@@ -381,7 +386,12 @@ export class LiveHub {
         else if (room.ink.strokes.size > 0) this.sendParticipants(room, { type: 'ink-state', strokes: this.strokes(room) });
       }
       const participantIds = new Set<number>();
-      for (const c of room.clients) if (c.role === 'participant') participantIds.add(c.participantId);
+      const connections: { participantId: number; hiddenAt: number | null }[] = [];
+      for (const c of room.clients) {
+        if (c.role !== 'participant') continue;
+        participantIds.add(c.participantId);
+        connections.push({ participantId: c.participantId, hiddenAt: c.hidden ? (c.hiddenAt ?? Date.now()) : null });
+      }
       // Probelauf: simulierte Testteilnehmende zählen mit (sie haben keine Verbindung)
       const participants = participantIds.size + snap.run.fakeParticipants;
       const lost = countLost(room.left, participantIds, Date.now());
@@ -405,7 +415,7 @@ export class LiveHub {
         } else {
           msg = host ??= JSON.stringify({
             type: 'view',
-            view: hostView(snap, participants, participantIds, displays),
+            view: hostView(snap, participants, participantIds, displays, { connections, left: room.left }),
           } satisfies ServerMessage);
         }
         c.ws.send(msg);
