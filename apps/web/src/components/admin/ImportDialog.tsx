@@ -1,4 +1,4 @@
-import { FileText, Presentation as PptIcon, Upload, X } from 'lucide-react';
+import { Download, FileText, Presentation as PptIcon, X } from 'lucide-react';
 import { useState } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
 import { planNotes, type BuildsConfig, type NotesPlan, type PptxSlideInfo, type RawBuildRegion } from '@slides/shared';
@@ -194,7 +194,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
 
         <div className="row">
           <button className="btn btn-primary" onClick={start} disabled={!pdf || busy}>
-            <Upload /> Importieren
+            <Download /> Importieren
           </button>
           <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
             Abbrechen

@@ -26,7 +26,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
-  FileUp,
+  FileDown,
+  FileArchive,
   Heading,
   History,
   Layers,
@@ -70,6 +71,7 @@ import { VersionsDialog } from '../../components/admin/VersionsDialog.tsx';
 import { PresentationSettingsDialog } from '../../components/admin/PresentationSettingsDialog.tsx';
 import { scheduleSummary } from '../../components/admin/MoreOptions.tsx';
 import { GoogleSourceDialog, SyncProgressBar, syncSummary, useGoogleSync, type SourceInfo } from '../../components/admin/GoogleSource.tsx';
+import { importTakepartFile, TAKEPART_ACCEPT } from '../../lib/takepartFile.ts';
 import { useEditSession } from '../../lib/editSession.ts';
 import { onParkedConflict, useSyncedField } from '../../lib/syncedField.ts';
 import { ApiError } from '../../lib/api.ts';
@@ -235,6 +237,27 @@ export default function EditorPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['runs', id] });
       await refresh();
+    },
+    onError,
+  });
+  /**
+   * `.takepart`-Datei als neue Präsentation übernehmen (Server legt immer eine neue an) und dorthin
+   * wechseln. Diese hier ist noch leer – gehört sie dem Konto und hat keine Durchführungen, verschwindet
+   * sie, statt als leere „Neue Präsentation“ liegen zu bleiben.
+   */
+  const takepartInput = useRef<HTMLInputElement>(null);
+  const importTakepart = useMutation({
+    mutationFn: async (file: File) => {
+      const newId = await importTakepartFile(file);
+      if (isOwner && slides.length === 0 && runs.data?.length === 0) {
+        await api(`/api/presentations/${id}`, { method: 'DELETE' }).catch(() => undefined);
+      }
+      return newId;
+    },
+    onSuccess: (newId) => {
+      void queryClient.invalidateQueries({ queryKey: ['presentations'] });
+      toast('TakePart-Datei importiert');
+      navigate(`/admin/p/${newId}`);
     },
     onError,
   });
@@ -526,7 +549,7 @@ export default function EditorPage() {
                   aria-expanded={!!importMenu}
                   onClick={(e) => setImportMenu(below(e.currentTarget))}
                 >
-                  <FileUp /> Importieren <ChevronDown size={16} />
+                  <FileDown /> Importieren <ChevronDown size={16} />
                 </button>
                 {slides.some(needsRefit) && (
                   <button
@@ -579,7 +602,7 @@ export default function EditorPage() {
                   <span className="small muted">Abstimmung, Quiz, Q&amp;A, Kartenwand … oder ein fertiger Übungsbaustein</span>
                 </button>
                 <button className="start-option" onClick={() => openImport(null)}>
-                  <FileUp />
+                  <FileDown />
                   <strong>PDF importieren</strong>
                   <span className="small muted">Vorhandene Folien übernehmen – oder die PDF einfach hierher ziehen</span>
                 </button>
@@ -593,6 +616,22 @@ export default function EditorPage() {
                   <strong>Mit PowerPoint abgleichen</strong>
                   <span className="small muted">PPTX und exportiertes PDF übernehmen – später erneut abgleichen</span>
                 </button>
+                <button className="start-option" onClick={() => takepartInput.current?.click()} disabled={importTakepart.isPending}>
+                  <FileArchive />
+                  <strong>{importTakepart.isPending ? 'Importiere …' : 'TakePart-Datei importieren'}</strong>
+                  <span className="small muted">Exportierte .takepart-Datei übernehmen – mit Folien, Notizen und Durchführungen</span>
+                </button>
+                <input
+                  ref={takepartInput}
+                  type="file"
+                  accept={TAKEPART_ACCEPT}
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) importTakepart.mutate(file);
+                  }}
+                />
                 <button className="start-option" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
                   <Sparkles />
                   <strong>Demo ansehen</strong>
@@ -663,7 +702,7 @@ export default function EditorPage() {
           onClose={() => setMenu(null)}
           items={[
             { label: 'Danach einfügen …', icon: <Plus />, run: () => openInsert(menu.slideId) },
-            { label: 'PDF danach importieren …', icon: <FileUp />, run: () => openImport(menu.slideId) },
+            { label: 'PDF danach importieren …', icon: <FileDown />, run: () => openImport(menu.slideId) },
             {
               label: menu.ids.length > 1 ? `${menu.ids.length} Folien duplizieren` : 'Duplizieren',
               icon: <Copy />,
@@ -695,7 +734,7 @@ export default function EditorPage() {
           above={importMenu.above}
           onClose={() => setImportMenu(null)}
           items={[
-            { label: 'PDF importieren …', icon: <FileUp />, run: () => openImport(selected?.id ?? null) },
+            { label: 'PDF importieren …', icon: <FileDown />, run: () => openImport(selected?.id ?? null) },
             {
               label: pres.data.source?.kind === 'google' ? 'Google Slides …' : 'Google Slides verknüpfen …',
               icon: <Link2 />,

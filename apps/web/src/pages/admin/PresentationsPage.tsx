@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { importTakepartFile, TAKEPART_ACCEPT } from '../../lib/takepartFile.ts';
 import { ROLE_LABELS, can, type PresentationRole } from '@slides/shared';
 import { Copy, Download, Eye, FlaskConical, Pencil, Play, Plus, Radio, Sparkles, Trash2, Upload, UserMinus, Users } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
@@ -69,17 +70,7 @@ export default function PresentationsPage() {
   });
 
   const importFile = useMutation({
-    mutationFn: async (file: File) => {
-      const res = await fetch('/api/presentations/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: file,
-        credentials: 'same-origin',
-      });
-      const data = (await res.json().catch(() => null)) as { id?: number; error?: string } | null;
-      if (!res.ok || !data?.id) throw new Error(data?.error ?? `Fehler ${res.status}`);
-      return data.id;
-    },
+    mutationFn: importTakepartFile,
     onSuccess: (id) => {
       toast('Präsentation importiert');
       navigate(`/admin/p/${id}`);
@@ -107,10 +98,10 @@ export default function PresentationsPage() {
             disabled={importFile.isPending}
             title="Eine exportierte .takepart-Datei samt Durchführungen übernehmen"
           >
-            <Upload /> {importFile.isPending ? 'Importiere …' : 'Importieren'}
+            <Download /> {importFile.isPending ? 'Importiere …' : 'Importieren'}
           </button>
         </div>
-        <input ref={fileInput} type="file" accept=".takepart,application/gzip" hidden onChange={pickFile} />
+        <input ref={fileInput} type="file" accept={TAKEPART_ACCEPT} hidden onChange={pickFile} />
       </div>
       {creating && <NewPresentationDialog onClose={() => setCreating(false)} />}
 
@@ -183,7 +174,7 @@ export default function PresentationsPage() {
                     aria-label="Exportieren"
                     title="Exportieren – mit allen Durchführungen, Namen und Antworten"
                   >
-                    <Download />
+                    <Upload />
                   </a>
                 )}
                 {p.role === 'owner' ? (
