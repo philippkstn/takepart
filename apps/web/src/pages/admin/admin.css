@@ -2439,3 +2439,10 @@ input.download-edit-name:focus {
   width: 15px;
   height: 15px;
 }
+/* Unter der Vorschau im Editor nur die Animationsschritte, rechtsbündig */
+.preview-caption {
+  justify-content: flex-end;
+}
+.preview-caption:empty {
+  display: none;
+}

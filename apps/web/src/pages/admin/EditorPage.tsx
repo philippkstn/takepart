@@ -1133,8 +1133,7 @@ function SlideEditor({
             <Stage view={preview} />
           </InlineEditProvider>
         </div>
-        <div className="row-between preview-caption">
-          <span className="label">Vorschau Beamer</span>
+        <div className="row preview-caption">
           {steps > 0 && (
             <span className="build-stepper small">
               <button
