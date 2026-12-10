@@ -869,12 +869,12 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
           {released ? (
             <>
               <DownloadList item={released} token={token} />
-              <p className="small faint">Auch später oben unter „Unterlagen“.</p>
+              <p className="small faint">Auch später oben unter „Dateien“.</p>
             </>
           ) : (
             <Info icon={<Download size={20} />}>
               {slide.config.files.length + slide.config.links.length === 1 ? 'Die Datei kommt' : 'Die Unterlagen kommen'} gleich – sobald
-              sie freigegeben sind, hier und oben unter „Unterlagen“.
+              sie freigegeben sind, hier und oben unter „Dateien“.
             </Info>
           )}
         </div>

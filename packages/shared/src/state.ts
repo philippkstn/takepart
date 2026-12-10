@@ -55,7 +55,7 @@ export interface SentenceState {
  */
 export interface RunState {
   slideId: number | null;
-  /** Freigegebene Datei-Folien (IDs): ihre Dateien stehen den Teilnehmenden oben unter „Unterlagen“ */
+  /** Freigegebene Datei-Folien (IDs): ihre Dateien stehen den Teilnehmenden oben unter „Dateien“ */
   downloads?: number[];
   /** Ergebnisse der aktuellen Folie auf dem Beamer zeigen */
   resultsVisible: boolean;

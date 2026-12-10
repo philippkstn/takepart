@@ -1487,7 +1487,7 @@ button.board-group-name:hover {
 }
 @media (max-width: 400px) {
   /* Bei drei Knöpfen in der Kopfzeile nur Symbol und Anzahl */
-  .p-header .downloads-pill .parking-label-short {
+  .p-header .downloads-pill .downloads-label {
     display: none;
   }
 }

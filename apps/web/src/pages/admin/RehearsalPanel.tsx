@@ -13,9 +13,10 @@ import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 /** Deutlicher Hinweis in der Kopfzeile: Dieser Lauf landet nicht im Archiv. */
 export function RehearsalBadge() {
+  const title = 'Probelauf – wird nicht archiviert und blockiert keinen echten Live-Start';
   return (
-    <span className="pill pill-warn" title="Probelauf – wird nicht archiviert und blockiert keinen echten Live-Start">
-      <FlaskConical /> Probelauf
+    <span className="status-icon is-warn" title={title} aria-label={title} role="status">
+      <FlaskConical />
     </span>
   );
 }
@@ -72,28 +73,20 @@ export async function copyInvitation(code: string | null, title?: string): Promi
 
 /** Ist das Beamer-Fenster geöffnet und sichtbar? Verdeckte Fenster zeichnen Browser nicht neu. */
 export function DisplayStatus({ displays }: { displays: HostView['displays'] | undefined }) {
-  if (!displays || displays.connected === 0)
-    return (
-      <span className="pill" title="Kein Beamer-Fenster verbunden">
-        <MonitorOff /> Beamer zu
-      </span>
-    );
-  if (displays.hidden > 0)
-    return (
-      <span
-        className="pill pill-warn"
-        title="Das Beamer-Fenster ist verdeckt oder minimiert. Browser zeichnen verdeckte Fenster nicht neu – Beamer und Bildschirmfreigabe zeigen dann ein altes Bild."
-        role="status"
-      >
-        <MonitorOff /> Beamer verdeckt
-      </span>
-    );
+  // Nur ein farbiges Symbol – der Zustand steht im Tooltip
+  const [cls, title, Icon] =
+    !displays || displays.connected === 0
+      ? (['is-off', 'Beamer zu – kein Beamer-Fenster verbunden', MonitorOff] as const)
+      : displays.hidden > 0
+        ? ([
+            'is-warn',
+            'Beamer verdeckt – das Beamer-Fenster ist verdeckt oder minimiert. Browser zeichnen verdeckte Fenster nicht neu, Beamer und Bildschirmfreigabe zeigen dann ein altes Bild.',
+            MonitorOff,
+          ] as const)
+        : (['is-good', displays.connected === 1 ? 'Beamer sichtbar' : `${displays.connected} Beamer-Fenster sichtbar`, Monitor] as const);
   return (
-    <span
-      className="pill pill-good"
-      title={displays.connected === 1 ? 'Beamer-Fenster sichtbar' : `${displays.connected} Beamer-Fenster sichtbar`}
-    >
-      <Monitor /> Beamer sichtbar
+    <span className={`status-icon ${cls}`} title={title} aria-label={title} role="status">
+      <Icon />
     </span>
   );
 }

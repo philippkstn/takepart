@@ -290,7 +290,7 @@ export const pauseConfig = z.object({
 
 /**
  * Dateien zum Herunterladen (Unterlagen, Aufgaben): Die Moderation gibt sie frei, danach stehen
- * sie den Teilnehmenden oben unter „Unterlagen“ zur Verfügung. Die Kennung jeder Datei ist
+ * sie den Teilnehmenden oben unter „Dateien“ zur Verfügung. Die Kennung jeder Datei ist
  * zugleich das Zugriffsrecht – sie erreicht Beamer und Handys nie über die Folie (`publicDownloadConfig`),
  * nur nach der Freigabe als Link (`releasedDownloads`). Name und Größe setzt der Server aus der Datei.
  */

@@ -57,7 +57,7 @@
   right: 0;
   top: calc(100% + 6px);
   z-index: 40;
-  width: min(320px, calc(100vw - 32px));
+  width: min(400px, calc(100vw - 32px));
   max-height: min(70vh, 560px);
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
@@ -259,4 +259,16 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-weight: 600;
+}
+
+/* Im Popup an der Personenzahl: die drei Zustände nebeneinander */
+.presence-panel .participant-filters {
+  flex-wrap: nowrap;
+}
+.presence-panel .participant-filters .btn {
+  flex: 1 1 0;
+  justify-content: center;
+  white-space: nowrap;
+  padding-inline: 8px;
+  gap: 5px;
 }

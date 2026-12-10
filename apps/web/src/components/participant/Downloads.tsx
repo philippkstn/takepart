@@ -2,26 +2,41 @@ import { formatBytes, type DownloadItem, type ParticipantView } from '@slides/sh
 import { Download, ExternalLink, FileText, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+/** Gesehene Datei-Folien je Tab (sessionStorage) – geteilt von Kopfzeilen-Knopf und Folie */
+const SEEN_EVENT = 'takepart-downloads-seen';
+const seenKey = (token: string) => `takepart-downloads-seen:${token}`;
+function readSeen(token: string): number[] {
+  try {
+    return JSON.parse(sessionStorage.getItem(seenKey(token)) ?? '[]') as number[];
+  } catch {
+    return [];
+  }
+}
+function markSeen(token: string, ids: number[]) {
+  const seen = readSeen(token);
+  const next = [...new Set([...seen, ...ids])];
+  if (next.length === seen.length) return;
+  sessionStorage.setItem(seenKey(token), JSON.stringify(next));
+  window.dispatchEvent(new Event(SEEN_EVENT));
+}
+
 /**
- * Freigegebene Unterlagen (Dateien und Links) – oben in der Kopfzeile, auf jeder Folie.
- * Neue Freigaben markiert ein Punkt, bis das Blatt einmal geöffnet war (je Tab).
+ * Freigegebene Dateien und Links – oben in der Kopfzeile, auf jeder Folie.
+ * Neue Freigaben markiert ein Punkt, bis das Blatt geöffnet oder auf der Folie etwas geladen wurde (je Tab).
  */
 export function DownloadsButton({ view, token }: { view: ParticipantView; token: string }) {
   const [open, setOpen] = useState(false);
-  const key = `takepart-downloads-seen:${view.run.id}`;
   const ids = view.downloads.map((d) => d.slideId);
-  const [seen, setSeen] = useState<number[]>(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(key) ?? '[]') as number[];
-    } catch {
-      return [];
-    }
-  });
+  const [seen, setSeen] = useState<number[]>(() => readSeen(token));
+  useEffect(() => {
+    const update = () => setSeen(readSeen(token));
+    window.addEventListener(SEEN_EVENT, update);
+    return () => window.removeEventListener(SEEN_EVENT, update);
+  }, [token]);
   const fresh = ids.some((id) => !seen.includes(id));
   useEffect(() => {
     if (!open) return;
-    setSeen(ids);
-    sessionStorage.setItem(key, JSON.stringify(ids));
+    markSeen(token, ids);
     const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
@@ -31,18 +46,17 @@ export function DownloadsButton({ view, token }: { view: ParticipantView; token:
   const count = view.downloads.reduce((n, d) => n + d.files.length + d.links.length, 0);
   return (
     <>
-      <button className="pill parking-pill downloads-pill" aria-label={`Unterlagen (${count})`} onClick={() => setOpen(true)}>
+      <button className="pill parking-pill downloads-pill" aria-label={`Dateien (${count})`} onClick={() => setOpen(true)}>
         <Download />
-        <span className="parking-label">Unterlagen</span>
-        <span className="parking-label-short">Dateien</span>
+        <span className="downloads-label">Dateien</span>
         <span className="tabular">· {count}</span>
         {fresh && <span className="downloads-new" aria-label="neu" />}
       </button>
       {open && (
         <div className="sheet-backdrop" onClick={() => setOpen(false)}>
-          <div className="sheet card card-pad stack anim-rise" role="dialog" aria-label="Unterlagen" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet card card-pad stack anim-rise" role="dialog" aria-label="Dateien" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
-              <h2>Unterlagen</h2>
+              <h2>Dateien</h2>
               <button className="icon-btn" aria-label="Schließen" onClick={() => setOpen(false)}>
                 <X />
               </button>
@@ -65,6 +79,7 @@ export function DownloadsButton({ view, token }: { view: ParticipantView; token:
  * die Meldung kommt auch an, wenn der Link die Seite verlässt). Fehler sind egal.
  */
 function reportOpened(token: string, slideId: number, item: string) {
+  markSeen(token, [slideId]);
   void fetch('/api/p/downloaded', {
     method: 'POST',
     keepalive: true,

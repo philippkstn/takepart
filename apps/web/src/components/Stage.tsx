@@ -336,7 +336,7 @@ function DownloadStage({ view, slide }: { view: DisplayView; slide: Extract<Publ
         <Headline kicker="Zum Herunterladen" text={slide.config.title} task={slideTask(slide)} field="title" />
         {released && (
           <span className="stage-pill">
-            <Download aria-hidden /> Auf euren Handys oben unter „Unterlagen“
+            <Download aria-hidden /> Auf euren Handys oben unter „Dateien“
           </span>
         )}
       </div>

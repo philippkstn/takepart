@@ -63,7 +63,7 @@ import { useRequireHost } from './AdminLayout.tsx';
 import { BoardPanel } from './BoardPanel.tsx';
 import { CallbackControl, hasTeams } from '../../components/board/Breakout.tsx';
 import { TeamsPanel } from './TeamsPanel.tsx';
-import { HostToasts, ParticipantList, PickerControl, PresenceButton, SignalsBar } from './ModerationTools.tsx';
+import { HostToasts, PickerControl, PresenceButton, SignalsBar } from './ModerationTools.tsx';
 import { AnnounceControl } from './AnnounceControl.tsx';
 import { InboxButton } from './InboxButton.tsx';
 import { ModItem } from './ModItem.tsx';
@@ -88,6 +88,7 @@ export default function ControlPage() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [endingRehearsal, setEndingRehearsal] = useState(false);
+  const [endOpen, setEndOpen] = useState(false);
   /** Durchführung wird gerade beendet bzw. gelöscht (Spinner am Beenden-Knopf) */
   const [ending, setEnding] = useState(false);
   /** Menü „Beamer & Link“ */
@@ -131,8 +132,6 @@ export default function ControlPage() {
     beamer: !!view.blank || !!view.spotlight || view.showJoin,
     time: !!view.countdown || !!view.state.pause,
     moderation: !!view.picker.shown || !!view.callback || !!activeAnnouncement(view.state.announcement, view.serverTime),
-    people: false,
-    share: false,
   };
 
   const displayUrl = `${location.origin}/d/${view.displayToken}`;
@@ -160,22 +159,12 @@ export default function ControlPage() {
     }
   };
 
-  const end = async () => {
-    if (view.rehearsal) {
-      setEndingRehearsal(true);
-      return;
-    }
-    const handoutNote = view.handoutUrl
-      ? ''
-      : '\n\nHinweis: Folien und Ergebnisse sind nicht freigegeben. Gibst du sie erst nach dem Ende frei, erreicht der Link die Teilnehmenden nicht mehr automatisch.';
-    const ok = await confirm({
-      title: 'Durchführung beenden?',
-      text: `Teilnehmende können danach nicht mehr antworten. Die Ergebnisse bleiben gespeichert.${handoutNote}`,
-      confirmLabel: 'Beenden',
-    });
-    if (!ok) return;
+  const end = () => (view.rehearsal ? setEndingRehearsal(true) : setEndOpen(true));
+  /** Beenden – auf Wunsch vorher Folien und Ergebnisse freigeben (dann erreicht der Link die Handys noch) */
+  const finish = async (handout: boolean) => {
     setEnding(true);
     try {
+      if (handout && !view.handoutUrl) await api(`/api/runs/${runId}/handout`, { body: { enabled: true } });
       await api(`/api/runs/${runId}/end`, { body: {} });
       navigate(`/admin/runs/${runId}`);
     } catch (err) {
@@ -197,6 +186,7 @@ export default function ControlPage() {
     <div className="control">
       <ConnectionBadge status={status} />
       {endingRehearsal && <EndRehearsalDialog onClose={() => setEndingRehearsal(false)} onEnd={endRehearsal} />}
+      {endOpen && <EndRunDialog released={!!view.handoutUrl} ending={ending} onClose={() => !ending && setEndOpen(false)} onEnd={finish} />}
       <header className="control-head">
         <Link to={`/admin/p/${view.presentationId}`} className="icon-btn" aria-label="Zur Präsentation">
           <ArrowLeft />
@@ -236,11 +226,16 @@ export default function ControlPage() {
             <Monitor /> Beamer &amp; Link <ChevronDown size={14} />
           </button>
           {!ended && (
-            <button className="btn btn-small btn-danger" onClick={end} disabled={ending} title="Durchführung beenden">
+            <button
+              className="icon-btn control-end"
+              onClick={end}
+              disabled={ending}
+              title={view.rehearsal ? 'Probelauf beenden' : 'Durchführung beenden'}
+              aria-label={view.rehearsal ? 'Probelauf beenden' : 'Durchführung beenden'}
+            >
               <BusyIcon busy={ending}>
-                <Square />
-              </BusyIcon>{' '}
-              {ending ? 'Beende …' : 'Beenden'}
+                <Square fill="currentColor" />
+              </BusyIcon>
             </button>
           )}
         </div>
@@ -269,6 +264,31 @@ export default function ControlPage() {
                         }
                       },
                     },
+                  ]
+                : []),
+              ...(!view.rehearsal
+                ? [
+                    {
+                      label: view.handoutUrl ? 'Freigabe der Folien zurückziehen' : 'Folien & Ergebnisse freigeben',
+                      icon: <Share2 />,
+                      run: async () => {
+                        try {
+                          await api(`/api/runs/${runId}/handout`, { body: { enabled: !view.handoutUrl } });
+                          toast(view.handoutUrl ? 'Freigabe zurückgezogen' : 'Folien und Ergebnisse freigegeben');
+                        } catch (err) {
+                          toast(errorMessage(err), 'error');
+                        }
+                      },
+                    },
+                    ...(view.handoutUrl
+                      ? [
+                          {
+                            label: 'Freigabe ansehen',
+                            icon: <ExternalLink />,
+                            run: () => window.open(view.handoutUrl!, '_blank', 'noopener'),
+                          },
+                        ]
+                      : []),
                   ]
                 : []),
               {
@@ -503,14 +523,6 @@ export default function ControlPage() {
                 {!hasTeams(view) && (
                   <p className="small faint">Der Sammelruf „Alle zurück ins Plenum“ erscheint, sobald Gruppen gebildet sind.</p>
                 )}
-              </>
-            )}
-            {tab === 'people' && <ParticipantList view={view} offset={offset} />}
-            {tab === 'share' && (
-              <>
-                <ControlGroup label="Teilen">
-                  <HandoutToggle runId={runId} url={view.handoutUrl} />
-                </ControlGroup>
                 {view.rehearsal && !ended && (
                   <ControlGroup label="Probelauf">
                     <RehearsalControls runId={runId} view={view} />
@@ -753,12 +765,12 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
             <p className="small muted">Diese Folie hat noch keine Dateien oder Links – im Editor hinzufügen.</p>
           ) : released ? (
             <>
-              <p className="small muted">Auf allen Handys oben unter „Unterlagen“ – auch auf den folgenden Folien.</p>
+              <p className="small muted">Auf allen Handys oben unter „Dateien“ – auch auf den folgenden Folien.</p>
               <div className="row">
                 <button
                   className="btn btn-small btn-ghost"
                   disabled={busy}
-                  title="Blendet „Unterlagen“ auf den Handys aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
+                  title="Blendet „Dateien“ auf den Handys aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
                   onClick={() => toggle(false)}
                 >
                   <Undo2 /> Freigabe zurücknehmen
@@ -768,7 +780,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
           ) : (
             <>
               <p className="small muted">
-                {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe auf allen Handys oben unter „Unterlagen“.
+                {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe auf allen Handys oben unter „Dateien“.
               </p>
               <button className="btn btn-primary" disabled={busy} onClick={() => toggle(true)}>
                 <Download /> Freigeben
@@ -1024,8 +1036,6 @@ const CONTROL_TABS = [
   { id: 'beamer', label: 'Beamer' },
   { id: 'time', label: 'Zeit' },
   { id: 'moderation', label: 'Moderation' },
-  { id: 'people', label: 'Teilnehmende' },
-  { id: 'share', label: 'Teilen' },
 ] as const;
 type ControlTab = (typeof CONTROL_TABS)[number]['id'];
 
@@ -1121,37 +1131,57 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
   );
 }
 
-/** Folien und Ergebnisse für Teilnehmende freigeben. */
-function HandoutToggle({ runId, url }: { runId: number; url: string | null }) {
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const toggle = async () => {
-    setBusy(true);
-    try {
-      await api(`/api/runs/${runId}/handout`, { body: { enabled: !url } });
-      toast(url ? 'Freigabe zurückgezogen' : 'Folien und Ergebnisse freigegeben');
-    } catch (err) {
-      toast(errorMessage(err), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+/** Durchführung beenden – mit der Möglichkeit, Folien und Ergebnisse gleich freizugeben */
+function EndRunDialog({
+  released,
+  ending,
+  onClose,
+  onEnd,
+}: {
+  released: boolean;
+  ending: boolean;
+  onClose: () => void;
+  onEnd: (handout: boolean) => void;
+}) {
+  const [handout, setHandout] = useState(true);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [onClose]);
   return (
-    <span className="row" style={{ gap: 4 }}>
-      <button
-        className={`btn btn-small ${url ? 'btn-on' : ''}`}
-        onClick={toggle}
-        disabled={busy}
-        title="Folien und zusammengefasste Ergebnisse für Teilnehmende"
-      >
-        <Share2 /> {url ? 'Freigabe zurückziehen' : 'Folien & Ergebnisse freigeben'}
-      </button>
-      {url && (
-        <a className="icon-btn" href={url} target="_blank" rel="noopener" title="Freigabe ansehen" aria-label="Freigabe ansehen">
-          <ExternalLink />
-        </a>
-      )}
-    </span>
+    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="end-run-title" onClick={onClose}>
+      <div className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
+        <h2 id="end-run-title">Durchführung beenden?</h2>
+        <p className="muted">Teilnehmende können danach nicht mehr antworten. Die Ergebnisse bleiben gespeichert.</p>
+        {released ? (
+          <p className="small muted">
+            <Check size={14} aria-hidden /> Folien und Ergebnisse sind freigegeben – die Handys zeigen den Link nach dem Ende.
+          </p>
+        ) : (
+          <label className="switch small">
+            <input type="checkbox" checked={handout} disabled={ending} onChange={(e) => setHandout(e.target.checked)} />
+            <span>
+              Folien und Ergebnisse freigeben
+              <span className="faint" style={{ display: 'block' }}>
+                Die Handys zeigen nach dem Ende einen Link dazu – ohne Namen, Freitexte und Fragen.
+              </span>
+            </span>
+          </label>
+        )}
+        <div className="actions">
+          <button className="btn btn-ghost" onClick={onClose} disabled={ending}>
+            Abbrechen
+          </button>
+          <button className="btn btn-danger-solid" autoFocus onClick={() => onEnd(!released && handout)} disabled={ending}>
+            <BusyIcon busy={ending}>
+              <Square fill="currentColor" />
+            </BusyIcon>{' '}
+            {ending ? 'Beende …' : 'Beenden'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

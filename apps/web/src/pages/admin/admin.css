@@ -2405,3 +2405,37 @@ input.download-edit-name:focus {
 .control-groups > .participant-list {
   flex: 1 1 100%;
 }
+/* Zustand in der Kopfzeile des Steuerpults als farbiges Symbol (Beamer, Probelauf) – Text im Tooltip */
+.status-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--ink-3);
+}
+.status-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.status-icon.is-good {
+  color: var(--good);
+  background: var(--good-soft);
+}
+.status-icon.is-warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+/* Beenden in der Kopfzeile: nur das Stopp-Symbol */
+.icon-btn.control-end {
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+.icon-btn.control-end:hover:not(:disabled) {
+  background: var(--danger-soft, color-mix(in srgb, var(--danger) 12%, transparent));
+}
+.icon-btn.control-end svg {
+  width: 15px;
+  height: 15px;
+}
