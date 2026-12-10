@@ -253,7 +253,7 @@ export default function ControlPage() {
               ...(!ended
                 ? [
                     {
-                      label: 'Einladung kopieren (Teams, Zoom …)',
+                      label: 'Einladung kopieren',
                       icon: <MessageSquareShare />,
                       run: async () => {
                         try {
@@ -292,7 +292,7 @@ export default function ControlPage() {
                   ]
                 : []),
               {
-                label: 'Anzeige-Link erneuern …',
+                label: 'Anzeige-Link erneuern',
                 icon: <RefreshCw />,
                 run: async () => {
                   const ok = await confirm({
