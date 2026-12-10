@@ -31,7 +31,7 @@ export function PowerPointSourceDialog({
   live: boolean;
   onClose: () => void;
   onDone: (result: SyncResult) => void;
-  /** Assistent „Mit PowerPoint verbinden“ (Add-in) öffnen */
+  /** Assistent „PowerPoint-Add-in verbinden“ (Add-in) öffnen */
   onConnectAddin: () => void;
 }) {
   const confirm = useConfirm();
@@ -127,7 +127,7 @@ export function PowerPointSourceDialog({
         onDrop={onDrop}
       >
         <div className="row-between">
-          <h2 id="powerpoint-title">Mit PowerPoint abgleichen</h2>
+          <h2 id="powerpoint-title">PowerPoint-Datei abgleichen</h2>
           <button className="icon-btn" onClick={onClose} disabled={busy} aria-label="Schließen" autoFocus>
             <X />
           </button>

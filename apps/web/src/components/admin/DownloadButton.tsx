@@ -16,6 +16,25 @@ function fileNameOf(header: string | null, fallback: string): string {
   return /filename="?([^";]+)"?/i.exec(header)?.[1] ?? fallback;
 }
 
+/** Datei per fetch laden und unter dem Namen des Servers speichern (wirft bei Fehlern) */
+export async function downloadFile(href: string, fallbackName: string): Promise<void> {
+  const res = await fetch(href, { credentials: 'same-origin' });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(data?.error ?? `Fehler ${res.status}`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileNameOf(res.headers.get('Content-Disposition'), fallbackName);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Erst nach dem Start des Downloads freigeben
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /**
  * Download, der zeigt, dass gerade gearbeitet wird: Der Server baut Exporte erst beim Abruf
  * (bei großen Präsentationen einige Sekunden) – ein reiner Link gäbe so lange keine Rückmeldung.
@@ -49,21 +68,7 @@ export function DownloadButton({
     if (busy) return;
     setBusy(true);
     try {
-      const res = await fetch(href, { credentials: 'same-origin' });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? `Fehler ${res.status}`);
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileNameOf(res.headers.get('Content-Disposition'), fallbackName);
-      document.body.append(link);
-      link.click();
-      link.remove();
-      // Erst nach dem Start des Downloads freigeben
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await downloadFile(href, fallbackName);
     } catch (err) {
       toast(`Export fehlgeschlagen: ${errorMessage(err)}`, 'error');
     } finally {

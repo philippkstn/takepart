@@ -1,10 +1,12 @@
 import type { BoardConfig, BoardSummary, PublicSlide, SlideResults, SlideType } from '@slides/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ChevronUp, FileText, Radio, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, ChevronUp, FileText, MoreHorizontal, Radio, Trash2, Upload } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { DownloadButton } from '../../components/admin/DownloadButton.tsx';
+import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
+import { downloadFile } from '../../components/admin/DownloadButton.tsx';
 import { BoardProtocol } from '../../components/board/BoardProtocol.tsx';
-import { FollowupButton, ProtocolShare, type ProtocolShareState } from '../../components/protocol/ProtocolShare.tsx';
+import { ProtocolShare, useFollowup, type ProtocolShareState } from '../../components/protocol/ProtocolShare.tsx';
 import { RunNoteEditor } from '../../components/protocol/RunNoteEditor.tsx';
 import { RunTimes } from '../../components/protocol/RunTimes.tsx';
 import { SlideResultsView } from '../../components/Results.tsx';
@@ -52,6 +54,19 @@ export default function ArchivePage() {
     onError: (err) => toast(errorMessage(err), 'error'),
   });
 
+  const followup = useFollowup(runId);
+  const [moreMenu, setMoreMenu] = useState<{ x: number; y: number; above: number } | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
+  const exportCsv = async () => {
+    setExportingCsv(true);
+    try {
+      await downloadFile(`/api/runs/${runId}/export.csv`, `ergebnisse-${runId}.csv`);
+    } catch (err) {
+      toast(`Export fehlgeschlagen: ${errorMessage(err)}`, 'error');
+    } finally {
+      setExportingCsv(false);
+    }
+  };
   if (data.isLoading) return <FullScreenSpinner />;
   if (!data.data) return <main className="page">Nicht gefunden.</main>;
   const run = data.data;
@@ -95,15 +110,28 @@ export default function ArchivePage() {
             </BusyIcon>{' '}
             {remove.isPending ? 'Lösche …' : 'Löschen'}
           </button>
-          <DownloadButton
-            href={`/api/runs/${run.id}/export.csv`}
-            icon={<Upload />}
-            busyLabel="Erstelle CSV …"
-            fallbackName={`ergebnisse-${run.id}.csv`}
+          <button
+            className="btn"
+            aria-haspopup="menu"
+            aria-expanded={!!moreMenu}
+            disabled={followup.busy || exportingCsv}
+            onClick={(e) => setMoreMenu(menuBelowRight(e.currentTarget))}
           >
-            CSV-Export
-          </DownloadButton>
-          <FollowupButton runId={run.id} />
+            <BusyIcon busy={followup.busy || exportingCsv}>
+              <MoreHorizontal />
+            </BusyIcon>{' '}
+            {followup.busy ? 'Lege Folgetermin an …' : exportingCsv ? 'Erstelle CSV …' : 'Mehr'}
+          </button>
+          {moreMenu && (
+            <ActionMenu
+              {...moreMenu}
+              onClose={() => setMoreMenu(null)}
+              items={[
+                { label: 'Folgetermin anlegen', icon: <CalendarPlus />, run: () => void followup.create() },
+                { label: 'CSV-Export', icon: <Upload />, run: () => void exportCsv() },
+              ]}
+            />
+          )}
           {/* Hauptaktion rechts: nach dem Ende das Fotoprotokoll, sonst zurück ins Steuerpult */}
           <Link className={run.endedAt ? 'btn btn-primary' : 'btn'} to={`/admin/runs/${run.id}/protokoll`}>
             <FileText /> Fotoprotokoll (PDF)

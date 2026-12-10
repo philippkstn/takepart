@@ -113,7 +113,7 @@ function Outside() {
     <div className="stack">
       <h1 className="taskpane-title">Nur in PowerPoint</h1>
       <p className="muted small">
-        Diese Seite läuft nur im TakePart-Add-in in PowerPoint. Einrichten: im Editor unter „Importieren → Mit PowerPoint verbinden“.
+        Diese Seite läuft nur im TakePart-Add-in in PowerPoint. Einrichten: im Editor unter „Importieren → PowerPoint-Add-in verbinden“.
       </p>
       <a className="btn btn-ghost" href="/admin" target="_blank" rel="noreferrer">
         <ExternalLink /> TakePart öffnen
@@ -175,7 +175,7 @@ function Pair({
       <h1 className="taskpane-title">Mit TakePart verbinden</h1>
       {notice && <div className="error-box">{notice}</div>}
       <p className="small muted">
-        Code aus dem TakePart-Editor einfügen (<strong>Importieren → Mit PowerPoint verbinden</strong>).
+        Code aus dem TakePart-Editor einfügen (<strong>Importieren → PowerPoint-Add-in verbinden</strong>).
       </p>
       <label className="field">
         <span className="visually-hidden">Code</span>
@@ -413,7 +413,7 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
             <>
               {' '}
               Exportiere die Präsentation stattdessen selbst als PDF (Datei → Exportieren) und gleiche im TakePart-Editor unter „Importieren
-              → Mit PowerPoint abgleichen …“ mit PPTX und PDF ab.
+              → PowerPoint-Datei abgleichen …“ mit PPTX und PDF ab.
             </>
           )}
         </div>

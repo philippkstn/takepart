@@ -1,10 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { importTakepartFile, TAKEPART_ACCEPT } from '../../lib/takepartFile.ts';
 import { ROLE_LABELS, can, type PresentationRole } from '@slides/shared';
-import { Copy, Download, Eye, FlaskConical, Pencil, Play, Plus, Radio, Sparkles, Trash2, Upload, UserMinus, Users } from 'lucide-react';
+import {
+  Copy,
+  Download,
+  Eye,
+  FlaskConical,
+  MoreHorizontal,
+  Pencil,
+  Play,
+  Plus,
+  Radio,
+  Sparkles,
+  Trash2,
+  Upload,
+  UserMinus,
+  Users,
+} from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { DownloadButton } from '../../components/admin/DownloadButton.tsx';
+import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
+import { downloadFile } from '../../components/admin/DownloadButton.tsx';
 import { NewPresentationDialog } from '../../components/admin/NewPresentationDialog.tsx';
 import { BusyIcon, formatCode, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
@@ -49,6 +65,21 @@ export default function PresentationsPage() {
   const [creating, setCreating] = useState(false);
   const start = useStartRun();
   const fileInput = useRef<HTMLInputElement>(null);
+  /** „…“-Menü einer Präsentation */
+  const [menu, setMenu] = useState<{ id: number; x: number; y: number; above: number } | null>(null);
+  const menuItem = menu ? list.data?.find((p) => p.id === menu.id) : undefined;
+  /** Export läuft (Server baut die Datei erst beim Abruf) */
+  const [exporting, setExporting] = useState<number | null>(null);
+  const exportFile = async (id: number) => {
+    setExporting(id);
+    try {
+      await downloadFile(`/api/presentations/${id}/export`, 'praesentation.takepart');
+    } catch (err) {
+      toast(`Export fehlgeschlagen: ${errorMessage(err)}`, 'error');
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const loadDemo = useMutation({
     mutationFn: () => api<{ id: number }>('/api/presentations/demo', { body: {} }),
@@ -87,6 +118,13 @@ export default function PresentationsPage() {
     e.target.value = '';
     if (file) importFile.mutate(file);
   };
+
+  /** Läuft für diese Zeile etwas (Duplizieren, Löschen, Abgeben, Export)? Spinner am „…“-Knopf */
+  const rowBusy = (id: number) =>
+    exporting === id ||
+    (duplicate.isPending && duplicate.variables === id) ||
+    (remove.isPending && remove.variables === id) ||
+    (leave.isPending && leave.variables === id);
 
   return (
     <main className="page stack">
@@ -165,77 +203,68 @@ export default function PresentationsPage() {
                     {start.isPending && start.variables === p.id ? 'Starte …' : 'Live starten'}
                   </button>
                 )}
-                {/* Probelauf nur im Editor – die Liste bleibt schlank */}
-                <Link
+                {/* Alles Weitere im „…“-Menü – die Liste bleibt schlank (Probelauf nur im Editor) */}
+                <button
                   className="icon-btn"
-                  to={`/admin/p/${p.id}`}
-                  aria-label={can(p.role, 'edit') ? 'Bearbeiten' : 'Ansehen'}
-                  title={can(p.role, 'edit') ? 'Bearbeiten' : 'Ansehen'}
+                  aria-haspopup="menu"
+                  aria-expanded={menu?.id === p.id}
+                  aria-label={`Weitere Aktionen für „${p.title}“`}
+                  title="Weitere Aktionen"
+                  disabled={rowBusy(p.id)}
+                  onClick={(e) => setMenu({ id: p.id, ...menuBelowRight(e.currentTarget) })}
                 >
-                  {can(p.role, 'edit') ? <Pencil /> : <Eye />}
-                </Link>
-                {can(p.role, 'duplicate') && (
-                  <button
-                    className="icon-btn"
-                    onClick={() => duplicate.mutate(p.id)}
-                    disabled={duplicate.isPending}
-                    aria-label="Duplizieren"
-                    title="Duplizieren"
-                  >
-                    <BusyIcon busy={duplicate.isPending && duplicate.variables === p.id}>
-                      <Copy />
-                    </BusyIcon>
-                  </button>
-                )}
-                {can(p.role, 'edit') && (
-                  <DownloadButton
-                    className="icon-btn"
-                    href={`/api/presentations/${p.id}/export`}
-                    icon={<Upload />}
-                    fallbackName="praesentation.takepart"
-                    ariaLabel="Exportieren"
-                    title="Exportieren – mit allen Durchführungen, Namen und Antworten"
-                  />
-                )}
-                {p.role === 'owner' ? (
-                  <button
-                    className="icon-btn"
-                    onClick={async () => {
-                      const ok = await confirm({
-                        title: `„${p.title}“ löschen?`,
-                        text: 'Alle Durchführungen und Ergebnisse werden ebenfalls gelöscht.',
-                        confirmLabel: 'Löschen',
-                        danger: true,
-                      });
-                      if (ok) remove.mutate(p.id);
-                    }}
-                    disabled={remove.isPending && remove.variables === p.id}
-                    aria-label="Löschen"
-                    title="Löschen"
-                  >
-                    <BusyIcon busy={remove.isPending && remove.variables === p.id}>
-                      <Trash2 />
-                    </BusyIcon>
-                  </button>
-                ) : (
-                  <button
-                    className="icon-btn"
-                    onClick={async () => {
-                      if (await confirm({ title: `„${p.title}“ nicht mehr mit dir teilen?`, confirmLabel: 'Abgeben' })) leave.mutate(p.id);
-                    }}
-                    disabled={leave.isPending && leave.variables === p.id}
-                    aria-label="Nicht mehr mit mir teilen"
-                    title="Nicht mehr mit mir teilen"
-                  >
-                    <BusyIcon busy={leave.isPending && leave.variables === p.id}>
-                      <UserMinus />
-                    </BusyIcon>
-                  </button>
-                )}
+                  <BusyIcon busy={rowBusy(p.id)}>
+                    <MoreHorizontal />
+                  </BusyIcon>
+                </button>
               </div>
             </li>
           ))}
         </ul>
+      )}
+      {menu && menuItem && (
+        <ActionMenu
+          x={menu.x}
+          y={menu.y}
+          above={menu.above}
+          onClose={() => setMenu(null)}
+          items={[
+            {
+              label: can(menuItem.role, 'edit') ? 'Bearbeiten' : 'Ansehen',
+              icon: can(menuItem.role, 'edit') ? <Pencil /> : <Eye />,
+              run: () => navigate(`/admin/p/${menuItem.id}`),
+            },
+            ...(can(menuItem.role, 'duplicate')
+              ? [{ label: 'Duplizieren', icon: <Copy />, run: () => duplicate.mutate(menuItem.id) }]
+              : []),
+            ...(can(menuItem.role, 'edit')
+              ? [{ label: 'Exportieren (.takepart)', icon: <Upload />, run: () => void exportFile(menuItem.id) }]
+              : []),
+            menuItem.role === 'owner'
+              ? {
+                  label: 'Löschen …',
+                  icon: <Trash2 />,
+                  danger: true,
+                  run: async () => {
+                    const ok = await confirm({
+                      title: `„${menuItem.title}“ löschen?`,
+                      text: 'Alle Durchführungen und Ergebnisse werden ebenfalls gelöscht.',
+                      confirmLabel: 'Löschen',
+                      danger: true,
+                    });
+                    if (ok) remove.mutate(menuItem.id);
+                  },
+                }
+              : {
+                  label: 'Nicht mehr mit mir teilen …',
+                  icon: <UserMinus />,
+                  run: async () => {
+                    if (await confirm({ title: `„${menuItem.title}“ nicht mehr mit dir teilen?`, confirmLabel: 'Nicht mehr teilen' }))
+                      leave.mutate(menuItem.id);
+                  },
+                },
+          ]}
+        />
       )}
       <p className="small faint row">
         <Radio size={14} /> Eine Präsentation kann beliebig oft live gestartet werden; jede Durchführung wird mit ihren Ergebnissen

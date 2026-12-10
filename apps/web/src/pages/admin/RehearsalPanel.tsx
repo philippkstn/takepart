@@ -1,5 +1,5 @@
 import type { HostView } from '@slides/shared';
-import { FlaskConical, MessageSquareShare, Monitor, MonitorOff, Shuffle, Trash2, UserPlus, X } from 'lucide-react';
+import { FlaskConical, Monitor, MonitorOff, Shuffle, Trash2, UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { BusyIcon, formatCode, joinHost, joinUrl, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
@@ -14,8 +14,8 @@ import { useConfirm } from '../../components/ConfirmDialog.tsx';
 /** Deutlicher Hinweis in der Kopfzeile: Dieser Lauf landet nicht im Archiv. */
 export function RehearsalBadge() {
   return (
-    <span className="pill pill-warn" title="Probelauf – erscheint nicht als Durchführung im Archiv und blockiert keinen echten Live-Start">
-      <FlaskConical /> Probelauf – wird nicht archiviert
+    <span className="pill pill-warn" title="Probelauf – wird nicht archiviert und blockiert keinen echten Live-Start">
+      <FlaskConical /> Probelauf
     </span>
   );
 }
@@ -68,28 +68,6 @@ export async function copyInvitation(code: string | null, title?: string): Promi
     }
   }
   await navigator.clipboard.writeText(text);
-}
-
-export function InviteButton({ code, title }: { code: string | null; title?: string }) {
-  const toast = useToast();
-  return (
-    <button
-      className="icon-btn"
-      disabled={!code}
-      title="Einladung für den Chat (Teams, Zoom …) kopieren"
-      aria-label="Einladung kopieren"
-      onClick={async () => {
-        try {
-          await copyInvitation(code, title);
-          toast('Einladung kopiert – im Chat (Teams, Zoom …) einfügen');
-        } catch {
-          toast('Kopieren nicht möglich', 'error');
-        }
-      }}
-    >
-      <MessageSquareShare />
-    </button>
-  );
 }
 
 /** Ist das Beamer-Fenster geöffnet und sichtbar? Verdeckte Fenster zeichnen Browser nicht neu. */

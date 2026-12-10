@@ -8,7 +8,7 @@ import { useConfirm } from '../ConfirmDialog.tsx';
 import { Spinner, useToast } from '../ui.tsx';
 
 /**
- * Assistent „Mit PowerPoint verbinden“ in zwei Schritten: Add-in installieren (einmal
+ * Assistent „PowerPoint-Add-in verbinden“ in zwei Schritten: Add-in installieren (einmal
  * je Gerät), dann in PowerPoint öffnen und den Code einfügen. Der Code gilt zehn Minuten und einmal (Server: `addin.ts`);
  * ob er eingelöst ist, fragt der Assistent alle zwei Sekunden ab.
  */
@@ -184,7 +184,7 @@ export function AddinWizard({
     <div className="dialog-backdrop is-top" role="dialog" aria-modal="true" aria-labelledby="addin-title" onClick={close}>
       <div className="dialog card card-pad stack addin-wizard" onClick={(e) => e.stopPropagation()}>
         <div className="row-between">
-          <h2 id="addin-title">Mit PowerPoint verbinden</h2>
+          <h2 id="addin-title">PowerPoint-Add-in verbinden</h2>
           <button className="icon-btn" onClick={close} aria-label="Schließen" autoFocus>
             <X />
           </button>

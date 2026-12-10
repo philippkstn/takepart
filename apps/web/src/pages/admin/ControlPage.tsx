@@ -4,6 +4,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -16,6 +17,8 @@ import {
   LockOpen,
   Maximize2,
   MessageSquareOff,
+  MessageSquareShare,
+  Monitor,
   MousePointer2,
   PenLine,
   Play,
@@ -55,7 +58,8 @@ import { PANEL_MAX, PANEL_MIN, PanelResizer, PresenterSidebar } from './Presente
 import { LiveRunNote } from '../../components/protocol/RunNoteEditor.tsx';
 import { CountdownBadge } from '../../components/Countdown.tsx';
 import { PauseControl } from './PauseControl.tsx';
-import { DisplayStatus, EndRehearsalDialog, InviteButton, RehearsalBadge, RehearsalControls } from './RehearsalPanel.tsx';
+import { copyInvitation, DisplayStatus, EndRehearsalDialog, RehearsalBadge, RehearsalControls } from './RehearsalPanel.tsx';
+import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
 import { PlanStatus, SlideCountdownButton } from './SchedulePanel.tsx';
 import './admin.css';
 import { askMinutes, useConfirm, usePrompt } from '../../components/ConfirmDialog.tsx';
@@ -72,6 +76,8 @@ export default function ControlPage() {
   const [endingRehearsal, setEndingRehearsal] = useState(false);
   /** Durchführung wird gerade beendet bzw. gelöscht (Spinner am Beenden-Knopf) */
   const [ending, setEnding] = useState(false);
+  /** Menü „Beamer & Link“ */
+  const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; above: number } | null>(null);
   // Folienübersicht: am Desktop ein-/ausklappbar (gemerkt), auf iPad/Handy eine Schublade
   const [slidesOpen, setSlidesOpen] = usePref('control-slides', true, isBoolean);
   const [drawer, setDrawer] = useState(false);
@@ -189,10 +195,11 @@ export default function ControlPage() {
         >
           {(narrow ? drawer : slidesOpen) ? <PanelLeftClose /> : <PanelLeftOpen />}
         </button>
-        <div className="grow control-title">
+        <div className="grow control-title" title={`${view.run.title} – ${joinHost()} · Code ${formatCode(view.run.code)}`}>
           <strong>{view.run.title}</strong>
+          {/* Adresse steht auf dem Beamer und im Tooltip – hier nur der Code, der nie abgeschnitten wird */}
           <span className="small muted">
-            {joinHost()} · Code <strong className="tabular">{formatCode(view.run.code)}</strong>
+            Code <strong className="tabular">{formatCode(view.run.code)}</strong>
           </span>
         </div>
         {view.rehearsal && <RehearsalBadge />}
@@ -204,43 +211,66 @@ export default function ControlPage() {
         <PresenceButton view={view} />
         <DisplayStatus displays={view.displays} />
         <div className="row control-head-actions">
-          {!ended && <InviteButton code={view.run.code} title={view.run.title} />}
-          <a className="icon-btn" href={displayUrl} target="slides-display" rel="noopener" title="Beamer öffnen" aria-label="Beamer öffnen">
-            <Maximize2 />
-          </a>
+          {/* Beamer öffnen, Links und Einladung in einem Menü – die Kopfzeile bleibt einzeilig */}
           <button
-            className="icon-btn"
-            onClick={() => copy(displayUrl, 'Anzeige-Link')}
-            title="Anzeige-Link kopieren"
-            aria-label="Anzeige-Link kopieren"
+            className="btn btn-small"
+            aria-haspopup="menu"
+            aria-expanded={!!linkMenu}
+            onClick={(e) => setLinkMenu(menuBelowRight(e.currentTarget))}
           >
-            <Copy />
-          </button>
-          <button
-            className="icon-btn control-renew-link"
-            title="Anzeige-Link erneuern (alter Link funktioniert dann nicht mehr)"
-            aria-label="Anzeige-Link erneuern"
-            onClick={async () => {
-              const ok = await confirm({
-                title: 'Neuen Anzeige-Link erzeugen?',
-                text: 'Geöffnete Beamer-Fenster werden getrennt.',
-                confirmLabel: 'Erneuern',
-              });
-              if (ok) {
-                await api(`/api/runs/${runId}/display-token`, { body: {} }).catch((err) => toast(errorMessage(err), 'error'));
-              }
-            }}
-          >
-            <RefreshCw />
+            <Monitor /> Beamer &amp; Link <ChevronDown size={14} />
           </button>
           {!ended && (
-            <button className="icon-btn icon-btn-danger" onClick={end} disabled={ending} title="Beenden" aria-label="Beenden">
+            <button className="btn btn-small btn-danger" onClick={end} disabled={ending} title="Durchführung beenden">
               <BusyIcon busy={ending}>
                 <Square />
-              </BusyIcon>
+              </BusyIcon>{' '}
+              {ending ? 'Beende …' : 'Beenden'}
             </button>
           )}
         </div>
+        {linkMenu && (
+          <ActionMenu
+            {...linkMenu}
+            onClose={() => setLinkMenu(null)}
+            items={[
+              {
+                label: 'Beamer öffnen',
+                icon: <Maximize2 />,
+                run: () => window.open(displayUrl, 'slides-display', 'noopener'),
+              },
+              { label: 'Anzeige-Link kopieren', icon: <Copy />, run: () => void copy(displayUrl, 'Anzeige-Link') },
+              ...(!ended
+                ? [
+                    {
+                      label: 'Einladung kopieren (Teams, Zoom …)',
+                      icon: <MessageSquareShare />,
+                      run: async () => {
+                        try {
+                          await copyInvitation(view.run.code, view.run.title);
+                          toast('Einladung kopiert – im Chat (Teams, Zoom …) einfügen');
+                        } catch {
+                          toast('Kopieren nicht möglich', 'error');
+                        }
+                      },
+                    },
+                  ]
+                : []),
+              {
+                label: 'Anzeige-Link erneuern …',
+                icon: <RefreshCw />,
+                run: async () => {
+                  const ok = await confirm({
+                    title: 'Neuen Anzeige-Link erzeugen?',
+                    text: 'Geöffnete Beamer-Fenster werden getrennt, der alte Link funktioniert nicht mehr.',
+                    confirmLabel: 'Erneuern',
+                  });
+                  if (ok) await api(`/api/runs/${runId}/display-token`, { body: {} }).catch((err) => toast(errorMessage(err), 'error'));
+                },
+              },
+            ]}
+          />
+        )}
       </header>
 
       <div
@@ -478,7 +508,7 @@ export default function ControlPage() {
           {slide && <LiveRunNote runId={runId} slideId={slide.id} />}
           {/* Bietet die Folie einen Hauptschritt an (btn-primary), tritt „Weiter“ zurück – siehe .control-next */}
           {slide ? (
-            <div className="control-panel">
+            <div className="control-slide-actions">
               <Panel view={view} command={command} busy={busy} />
             </div>
           ) : (

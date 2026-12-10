@@ -179,12 +179,13 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
   );
 }
 
-/** Neue Präsentation als Vorlage für den Folgetermin anlegen und im Editor öffnen */
-export function FollowupButton({ runId, className = 'btn' }: { runId: number; className?: string }) {
+/** Neue Präsentation als Vorlage für den Folgetermin anlegen und im Editor öffnen (für Knopf und Menü) */
+export function useFollowup(runId: number) {
   const toast = useToast();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const create = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       const { id } = await api<{ id: number }>(`/api/runs/${runId}/followup`, {
@@ -197,8 +198,18 @@ export function FollowupButton({ runId, className = 'btn' }: { runId: number; cl
       setBusy(false);
     }
   };
+  return { busy, create };
+}
+
+export function FollowupButton({ runId, className = 'btn' }: { runId: number; className?: string }) {
+  const { busy, create } = useFollowup(runId);
   return (
-    <button className={className} onClick={create} disabled={busy} title="Neue Präsentation mit Rückblick und den vereinbarten Themen">
+    <button
+      className={className}
+      onClick={() => void create()}
+      disabled={busy}
+      title="Neue Präsentation mit Rückblick und den vereinbarten Themen"
+    >
       <BusyIcon busy={busy}>
         <CalendarPlus />
       </BusyIcon>{' '}

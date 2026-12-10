@@ -44,7 +44,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { InsertPicker, SaveBlockDialog } from '../../components/admin/BlockPicker.tsx';
 import { TypePicker } from '../../components/admin/TypePicker.tsx';
@@ -71,6 +71,7 @@ import { VersionsDialog } from '../../components/admin/VersionsDialog.tsx';
 import { PresentationSettingsDialog } from '../../components/admin/PresentationSettingsDialog.tsx';
 import { scheduleSummary } from '../../components/admin/MoreOptions.tsx';
 import { GoogleSourceDialog, SyncProgressBar, syncSummary, useGoogleSync, type SourceInfo } from '../../components/admin/GoogleSource.tsx';
+import { ActionMenu as SlideMenu, menuBelow } from '../../components/admin/ActionMenu.tsx';
 import { importTakepartFile, TAKEPART_ACCEPT } from '../../lib/takepartFile.ts';
 import { useEditSession } from '../../lib/editSession.ts';
 import { onParkedConflict, useSyncedField } from '../../lib/syncedField.ts';
@@ -246,6 +247,8 @@ export default function EditorPage() {
    * sie, statt als leere „Neue Präsentation“ liegen zu bleiben.
    */
   const takepartInput = useRef<HTMLInputElement>(null);
+  /** Startansicht: Menü der Quellen (Google, PowerPoint, TakePart-Datei) */
+  const [sourceMenu, setSourceMenu] = useState<{ x: number; y: number; above: number } | null>(null);
   const importTakepart = useMutation({
     mutationFn: async (file: File) => {
       const newId = await importTakepartFile(file);
@@ -381,11 +384,7 @@ export default function EditorPage() {
     setDroppedFiles(files);
     setImporting(true);
   };
-  /** Menü unter einem Knopf öffnen */
-  const below = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    return { x: r.left, y: r.bottom + 4, above: r.top - 4 };
-  };
+  const below = menuBelow;
 
   /** PDF/PPTX aus dem Dateimanager in den Editor ziehen → Import hinter der ausgewählten Folie */
   const hasFiles = (e: ReactDragEvent) => canEdit && e.dataTransfer.types.includes('Files');
@@ -625,22 +624,18 @@ export default function EditorPage() {
                     <strong>PDF importieren</strong>
                     <span className="small muted">Vorhandene Folien übernehmen – oder die PDF einfach hierher ziehen</span>
                   </button>
-                  <button className="start-option" onClick={() => setShowGoogle(true)}>
-                    <Link2 />
-                    <strong>Google Slides verknüpfen</strong>
-                    <span className="small muted">Folien übernehmen und bei Änderungen aktuell halten</span>
-                  </button>
-                  <button className="start-option" onClick={() => setShowPowerPoint(true)}>
-                    <PptIcon />
-                    <strong>Mit PowerPoint abgleichen</strong>
-                    <span className="small muted">PPTX und exportiertes PDF übernehmen – später erneut abgleichen</span>
-                  </button>
-                  <button className="start-option" onClick={() => takepartInput.current?.click()} disabled={importTakepart.isPending}>
+                  <button
+                    className="start-option"
+                    aria-haspopup="menu"
+                    aria-expanded={!!sourceMenu}
+                    onClick={(e) => setSourceMenu(menuBelow(e.currentTarget))}
+                    disabled={importTakepart.isPending}
+                  >
                     <BusyIcon busy={importTakepart.isPending}>
-                      <FileArchive />
+                      <Link2 />
                     </BusyIcon>
-                    <strong>{importTakepart.isPending ? 'Importiere …' : 'TakePart-Datei importieren'}</strong>
-                    <span className="small muted">Exportierte .takepart-Datei übernehmen – mit Folien, Notizen und Durchführungen</span>
+                    <strong>{importTakepart.isPending ? 'Importiere …' : 'Google Slides, PowerPoint …'}</strong>
+                    <span className="small muted">Verknüpfen und bei Änderungen aktuell halten – oder eine TakePart-Datei übernehmen</span>
                   </button>
                   <button className="start-option" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
                     <BusyIcon busy={loadDemo.isPending}>
@@ -650,6 +645,18 @@ export default function EditorPage() {
                     <span className="small muted">Beispielfolien mit allen Funktionen zum Ausprobieren</span>
                   </button>
                 </div>
+                {sourceMenu && (
+                  <SlideMenu
+                    {...sourceMenu}
+                    onClose={() => setSourceMenu(null)}
+                    items={[
+                      { label: 'Google Slides verknüpfen …', icon: <Link2 />, run: () => setShowGoogle(true) },
+                      { label: 'PowerPoint-Datei abgleichen …', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
+                      { label: 'PowerPoint-Add-in verbinden …', icon: <Plug />, run: () => setShowAddin(true) },
+                      { label: 'TakePart-Datei importieren …', icon: <FileArchive />, run: () => takepartInput.current?.click() },
+                    ]}
+                  />
+                )}
                 <input
                   ref={takepartInput}
                   type="file"
@@ -765,8 +772,8 @@ export default function EditorPage() {
               icon: <Link2 />,
               run: () => setShowGoogle(true),
             },
-            { label: 'Mit PowerPoint abgleichen …', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
-            { label: 'Mit PowerPoint verbinden …', icon: <Plug />, run: () => setShowAddin(true) },
+            { label: 'PowerPoint-Datei abgleichen …', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
+            { label: 'PowerPoint-Add-in verbinden …', icon: <Plug />, run: () => setShowAddin(true) },
             ...(slides.some((s) => s.type === 'image')
               ? [{ label: 'Folienbilder aktualisieren …', icon: <RefreshCw />, run: () => setReplacing(true) }]
               : []),
@@ -909,75 +916,6 @@ function EditorsBar({ editors }: { editors: string[] }) {
 }
 
 /** Name der Kartenwand, mit der ein neuer Schritt weiterarbeitet: die letzte vor der Auswahl. */
-/** Aufklappmenü: Aktionen einer Folie (Rechtsklick, „…“) und Import */
-function SlideMenu({
-  x,
-  y,
-  above,
-  items,
-  onClose,
-}: {
-  x: number;
-  y: number;
-  /** Unterkante, falls das Menü unten keinen Platz hat und über dem Knopf aufgehen soll */
-  above?: number;
-  items: { label: string; icon: ReactNode; run: () => void; danger?: boolean; hint?: string }[];
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent && e.key !== 'Escape') return;
-      if (e instanceof PointerEvent && ref.current?.contains(e.target as Node)) return;
-      onClose();
-    };
-    window.addEventListener('pointerdown', close);
-    window.addEventListener('keydown', close);
-    // Nur echtes Scrollen schließt – nicht das Nachrutschen der Seite, wenn eine andere Folie geöffnet wird
-    window.addEventListener('wheel', onClose, { passive: true });
-    window.addEventListener('touchmove', onClose, { passive: true });
-    window.addEventListener('resize', onClose);
-    window.addEventListener('blur', onClose);
-    ref.current?.querySelector('button')?.focus();
-    return () => {
-      window.removeEventListener('pointerdown', close);
-      window.removeEventListener('keydown', close);
-      window.removeEventListener('wheel', onClose);
-      window.removeEventListener('touchmove', onClose);
-      window.removeEventListener('resize', onClose);
-      window.removeEventListener('blur', onClose);
-    };
-  }, [onClose]);
-  // Am Fensterrand nach innen klappen
-  const height = 40 * items.length + 8;
-  const top =
-    y + height <= window.innerHeight - 8
-      ? y
-      : above !== undefined && above - height >= 8
-        ? above - height
-        : window.innerHeight - height - 8;
-  const style = { left: Math.min(x, window.innerWidth - 240), top: Math.max(8, top) };
-  return (
-    <div ref={ref} className="context-menu" role="menu" style={style}>
-      {items.map((it) => (
-        <button
-          key={it.label}
-          role="menuitem"
-          className={it.danger ? 'is-danger' : ''}
-          onClick={() => {
-            onClose();
-            it.run();
-          }}
-        >
-          {it.icon}
-          <span className="grow">{it.label}</span>
-          {it.hint && <kbd className="menu-hint">{it.hint}</kbd>}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function lastBoard(slides: Slide[], selected: Slide | null): string {
   const upTo = selected ? slides.slice(0, slides.indexOf(selected) + 1) : slides;
   const found = [...upTo].reverse().find((s) => s.type === 'board') ?? slides.find((s) => s.type === 'board');
