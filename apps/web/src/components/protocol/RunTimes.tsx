@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock, Pencil } from 'lucide-react';
+import { Check, Clock, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
-import { useToast } from '../ui.tsx';
+import { BusyIcon, useToast } from '../ui.tsx';
 
 /** `datetime-local`-Wert (Ortszeit des Browsers) aus einem Zeitpunkt */
 function localInput(iso: string) {
@@ -59,7 +59,9 @@ export function RunTimes({ runId, startedAt, endedAt }: { runId: number; started
         <Clock size={14} aria-hidden />
         <span className="tabular">
           {s.toLocaleTimeString('de-DE', { timeStyle: 'short' })} –{' '}
-          {sameDay ? e.toLocaleTimeString('de-DE', { timeStyle: 'short' }) : e.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}{' '}
+          {sameDay
+            ? e.toLocaleTimeString('de-DE', { timeStyle: 'short' })
+            : e.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}{' '}
           · {durationLabel(startedAt, endedAt)}
         </span>
         <button
@@ -70,7 +72,7 @@ export function RunTimes({ runId, startedAt, endedAt }: { runId: number; started
             setEditing(true);
           }}
         >
-          <Pencil /> Dauer anpassen
+          <Pencil /> Zeitraum anpassen
         </button>
       </span>
     );
@@ -93,11 +95,15 @@ export function RunTimes({ runId, startedAt, endedAt }: { runId: number; started
         <input className="input" type="datetime-local" value={end} min={start} onChange={(e) => setEnd(e.target.value)} required />
       </label>
       <span className="small muted tabular">{valid ? durationLabel(start, end) : 'Ende muss nach dem Beginn liegen'}</span>
-      <button className="btn btn-primary btn-small" type="submit" disabled={!valid || busy}>
-        Speichern
-      </button>
       <button className="btn btn-ghost btn-small" type="button" disabled={busy} onClick={() => setEditing(false)}>
         Abbrechen
+      </button>
+      {/* Kein Primärknopf: auf der Protokollseite steht schon „Als PDF speichern“ */}
+      <button className="btn btn-small" type="submit" disabled={!valid || busy}>
+        <BusyIcon busy={busy}>
+          <Check />
+        </BusyIcon>{' '}
+        Speichern
       </button>
     </form>
   );

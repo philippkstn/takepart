@@ -1,6 +1,7 @@
 import { plannedTotal, slideHeadline, SLIDE_TYPE_LABELS, type Slide } from '@slides/shared';
 import { Blocks, Copy, Heading, Trash2, X } from 'lucide-react';
 import { SlideIcon } from '../slideIcons.tsx';
+import { BusyIcon } from '../ui.tsx';
 
 /** Statt des Formulars bei Mehrfachauswahl: Übersicht und gemeinsame Aktionen */
 export function SelectionPanel({
@@ -10,6 +11,7 @@ export function SelectionPanel({
   canEdit,
   modKey,
   onDuplicate,
+  duplicating = false,
   onRemove,
   onSaveBlock,
   onStartSection,
@@ -23,6 +25,8 @@ export function SelectionPanel({
   /** Anzeige der Befehlstaste (⌘ oder Strg) */
   modKey: string;
   onDuplicate: () => void;
+  /** Kopien werden gerade angelegt (Bilder werden mitkopiert) */
+  duplicating?: boolean;
   onRemove: () => void;
   onSaveBlock: () => void;
   /** Abschnitt an der ersten ausgewählten Folie beginnen – `null`, wenn dort schon einer beginnt */
@@ -51,8 +55,11 @@ export function SelectionPanel({
       {canEdit && (
         <>
           <div className="selection-actions">
-            <button className="btn" onClick={onDuplicate}>
-              <Copy /> Duplizieren <kbd className="menu-hint">{modKey}+D</kbd>
+            <button className="btn" onClick={onDuplicate} disabled={duplicating}>
+              <BusyIcon busy={duplicating}>
+                <Copy />
+              </BusyIcon>{' '}
+              {duplicating ? 'Dupliziere …' : 'Duplizieren'} <kbd className="menu-hint">{modKey}+D</kbd>
             </button>
             <button className="btn" onClick={onSaveBlock}>
               <Blocks /> Als Baustein speichern …

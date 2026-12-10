@@ -129,7 +129,7 @@ export function CardComposer({
         <span className="char-count tabular">
           noch {remaining} {remaining === 1 ? 'Karte' : 'Karten'}
         </span>
-        <button className="btn btn-primary" disabled={busy || !text.trim()}>
+        <button className="btn btn-primary" aria-busy={busy} disabled={busy || !text.trim()}>
           Karte anheften <Send />
         </button>
       </div>
@@ -164,12 +164,12 @@ export function OwnCard({ post, tags, token, editable }: { post: PostView; tags:
             </div>
           )}
           <textarea className="textarea" value={text} maxLength={300} rows={3} onChange={(e) => setText(e.target.value)} autoFocus />
-          <div className="row">
-            <button className="btn btn-primary btn-small" disabled={busy || !text.trim()}>
-              <Check /> Speichern
-            </button>
-            <button type="button" className="btn btn-small" onClick={() => setEditing(false)}>
+          <div className="actions">
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditing(false)}>
               Abbrechen
+            </button>
+            <button className="btn btn-primary btn-small" aria-busy={busy} disabled={busy || !text.trim()}>
+              <Check /> Speichern
             </button>
           </div>
         </form>
@@ -798,7 +798,7 @@ function Dots({ view, slide, token }: { view: ParticipantView; slide: BoardSlide
           </ul>
         </div>
       ))}
-      <button className="btn btn-primary btn-large board-submit" onClick={submit} disabled={busy || used === 0}>
+      <button className="btn btn-primary btn-large board-submit" onClick={submit} aria-busy={busy} disabled={busy || used === 0}>
         Punkte abgeben <Send />
       </button>
     </>
@@ -901,7 +901,7 @@ function Rate({ view, slide, token }: { view: ParticipantView; slide: BoardSlide
           </li>
         ))}
       </ul>
-      <button className="btn btn-primary btn-large board-submit" onClick={submit} disabled={busy || rated === 0}>
+      <button className="btn btn-primary btn-large board-submit" onClick={submit} aria-busy={busy} disabled={busy || rated === 0}>
         Einschätzung abgeben ({rated}/{board.targets.length}) <Send />
       </button>
     </>

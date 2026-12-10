@@ -1,8 +1,8 @@
 import { LOGO_MAX_BYTES, LOGO_TYPES, type BrandView } from '@slides/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ImagePlus, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, ImagePlus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Spinner, useToast } from '../../components/ui.tsx';
+import { BusyIcon, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { brandStyle, contrast } from '../../lib/brand.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
@@ -85,12 +85,15 @@ function BrandForm({ initial, onDone }: { initial?: Brand; onDone: () => void })
           {h}
         </p>
       ))}
-      <div className="row">
-        <button className="btn btn-primary" disabled={busy || !form.name.trim()}>
-          Speichern
-        </button>
+      <div className="actions">
         <button type="button" className="btn btn-ghost" onClick={onDone}>
           Abbrechen
+        </button>
+        <button className="btn btn-primary" disabled={busy || !form.name.trim()}>
+          <BusyIcon busy={busy}>
+            <Check />
+          </BusyIcon>{' '}
+          {busy ? 'Speichere …' : 'Speichern'}
         </button>
       </div>
     </form>
@@ -147,8 +150,10 @@ function BrandCard({ brand }: { brand: Brand }) {
         </div>
       </div>
       <div className="row">
-        <label className="icon-btn" title="Logo hochladen" aria-label="Logo hochladen">
-          <ImagePlus />
+        <label className="icon-btn" title="Logo hochladen" aria-label="Logo hochladen" aria-busy={upload.isPending}>
+          <BusyIcon busy={upload.isPending}>
+            <ImagePlus />
+          </BusyIcon>
           <input
             type="file"
             accept={LOGO_TYPES.join(',')}

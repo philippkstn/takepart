@@ -221,6 +221,18 @@ select {
   background: transparent;
   border-color: transparent;
 }
+/*
+ * Ein besonderer Zustand ist an (Ergebnisse verborgen, Beitritt sichtbar, Antworten geschlossen …) –
+ * ein Klick hebt ihn auf. Bewusst nicht gefüllt: gefüllt ist nur der eine Primärknopf je Ansicht.
+ */
+.btn-on {
+  background: var(--surface-3);
+  border-color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--ink-2);
+}
+.btn-on:hover {
+  background: var(--surface-2);
+}
 .btn-ghost:hover {
   background: var(--surface-2);
 }
@@ -790,4 +802,44 @@ body.is-dragging {
   -webkit-line-clamp: var(--clamp, 4);
   line-clamp: var(--clamp, 4);
   overflow: hidden;
+}
+
+/*
+ * Aktionszeile (Karten, Dialoge, Seitenköpfe): rechtsbündig, der Primärknopf steht immer rechts
+ * außen, höchstens einer je Ansicht. Zerstörerisches oder Nebensächliches mit `.actions-start` links.
+ */
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actions > .actions-start {
+  margin-right: auto;
+}
+
+/*
+ * Knopf mit `aria-busy`: nach einer kurzen Wartezeit (schnelle Antworten flackern nicht) ersetzt ein
+ * Spinner das Symbol bzw. steht hinter dem Text – z. B. „Abschicken“ auf langsamen Handynetzen.
+ */
+.btn[aria-busy='true'] > svg {
+  display: none;
+}
+.btn[aria-busy='true']::after {
+  content: '';
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  opacity: 0;
+  animation:
+    spin 800ms linear infinite,
+    busy-appear 1ms linear 250ms forwards;
+}
+@keyframes busy-appear {
+  to {
+    opacity: 0.8;
+  }
 }

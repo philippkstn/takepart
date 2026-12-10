@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { errorMessage } from '../../lib/api.ts';
-import { Spinner, useToast } from '../ui.tsx';
+import { BusyIcon, useToast } from '../ui.tsx';
 
 /** Dateiname aus `Content-Disposition` (`filename*` mit UTF-8 vor `filename`) */
 function fileNameOf(header: string | null, fallback: string): string {
@@ -72,16 +72,8 @@ export function DownloadButton({
   };
 
   return (
-    <button
-      type="button"
-      className={className}
-      onClick={() => void download()}
-      disabled={busy}
-      aria-busy={busy}
-      title={title}
-      aria-label={ariaLabel}
-    >
-      {busy ? <Spinner /> : icon}
+    <button type="button" className={className} onClick={() => void download()} disabled={busy} title={title} aria-label={ariaLabel}>
+      <BusyIcon busy={busy}>{icon}</BusyIcon>
       {children !== undefined && (busy && busyLabel ? busyLabel : children)}
     </button>
   );

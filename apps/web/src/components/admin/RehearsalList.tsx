@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, FlaskConical, Radio, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
+import { BusyIcon } from '../ui.tsx';
 
 interface RehearsalItem {
   id: number;
@@ -14,11 +15,13 @@ export function RehearsalList({
   open,
   onToggle,
   onRemoveAll,
+  removing = false,
 }: {
   runs: RehearsalItem[];
   open: boolean;
   onToggle: () => void;
   onRemoveAll: () => void;
+  removing?: boolean;
 }) {
   if (runs.length === 0) return null;
   return (
@@ -28,8 +31,11 @@ export function RehearsalList({
           {open ? <ChevronDown /> : <ChevronRight />}
           <FlaskConical /> Probeläufe ({runs.length})
         </button>
-        <button className="btn btn-ghost btn-small" onClick={onRemoveAll}>
-          <Trash2 /> Alle löschen
+        <button className="btn btn-ghost btn-small" onClick={onRemoveAll} disabled={removing}>
+          <BusyIcon busy={removing}>
+            <Trash2 />
+          </BusyIcon>{' '}
+          {removing ? 'Lösche …' : 'Alle löschen'}
         </button>
       </div>
       {open && (
@@ -46,7 +52,7 @@ export function RehearsalList({
                 </Link>
               ) : (
                 <Link className="btn btn-small" to={`/admin/live/${r.id}`}>
-                  <Radio /> Läuft
+                  <Radio /> Zum Steuerpult
                 </Link>
               )}
             </li>

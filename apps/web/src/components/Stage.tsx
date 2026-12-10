@@ -1,5 +1,7 @@
 import {
   headlineSize,
+  slideRatio,
+  STAGE_RATIO,
   slideTask,
   SLIDE_TYPE_LABELS,
   type BoardOp,
@@ -198,7 +200,10 @@ function ImageStage({ slide, step, animate }: { slide: Extract<PublicSlide, { ty
       <BuildLayer builds={shown.config.builds} step={shownStep} image={src} animate={animate && shown.id === slide.id} slideId={shown.id} />
     </>
   );
-  const ratio = { '--ar': `${shown.config.width} / ${shown.config.height}` } as CSSProperties;
+  const ar = slideRatio(shown.config.width, shown.config.height);
+  const ratio = { '--ar': String(ar) } as CSSProperties;
+  // 16:9 füllt die Bühne exakt – ohne Rechnen über die Höhe, das um Bruchteile eines Pixels zu schmal gerät
+  const frameClass = ar === STAGE_RATIO ? 'slide-frame is-full' : 'slide-frame';
   return (
     <div className="stage-image">
       {animate ? (
@@ -207,7 +212,7 @@ function ImageStage({ slide, step, animate }: { slide: Extract<PublicSlide, { ty
               bleibt bis zum Ende deckend darunter – sonst schiene der schwarze Grund durch. */}
           <motion.div
             key={shown.id}
-            className="slide-frame"
+            className={frameClass}
             style={ratio}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -218,7 +223,7 @@ function ImageStage({ slide, step, animate }: { slide: Extract<PublicSlide, { ty
           </motion.div>
         </AnimatePresence>
       ) : (
-        <div key={shown.id} className="slide-frame" style={ratio}>
+        <div key={shown.id} className={frameClass} style={ratio}>
           {frame}
         </div>
       )}

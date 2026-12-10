@@ -120,7 +120,7 @@ export function NameForm({ token, title = 'Wie heißt du?', reason }: { token: s
         placeholder="Dein Name"
         aria-label="Dein Name"
       />
-      <button className="btn btn-primary btn-large" disabled={busy || name.trim().length < 2}>
+      <button className="btn btn-primary btn-large" aria-busy={busy} disabled={busy || name.trim().length < 2}>
         Weiter
       </button>
     </form>
@@ -212,7 +212,7 @@ function Choice({ view, slide, token }: Props<'choice'>) {
               </button>
             ))}
           </div>
-          <button className="btn btn-primary btn-large" onClick={submit} disabled={busy || selected.length === 0}>
+          <button className="btn btn-primary btn-large" onClick={submit} aria-busy={busy} disabled={busy || selected.length === 0}>
             Abschicken <Send />
           </button>
         </>
@@ -309,7 +309,7 @@ function Scale({ view, slide, token }: Props<'scale'>) {
               {max} = {maxLabel}
             </span>
           </div>
-          <button className="btn btn-primary btn-large" onClick={submit} disabled={busy || value === null}>
+          <button className="btn btn-primary btn-large" onClick={submit} aria-busy={busy} disabled={busy || value === null}>
             Abschicken <Send />
           </button>
         </>
@@ -350,7 +350,7 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
               autoFocus={i === 0}
             />
           ))}
-          <button className="btn btn-primary btn-large" disabled={busy || words.every((w) => !w.trim())}>
+          <button className="btn btn-primary btn-large" aria-busy={busy} disabled={busy || words.every((w) => !w.trim())}>
             Abschicken <Send />
           </button>
         </form>
@@ -397,11 +397,16 @@ function Ranking({ view, slide, token }: Props<'ranking'>) {
             })}
           </div>
           <div className="row">
-            <button className="btn btn-primary btn-large grow" onClick={submit} disabled={busy || order.length !== options.length}>
-              Abschicken <Send />
-            </button>
             <button className="btn btn-large" onClick={() => setOrder([])} disabled={order.length === 0} aria-label="Zurücksetzen">
               <RotateCcw />
+            </button>
+            <button
+              className="btn btn-primary btn-large grow"
+              onClick={submit}
+              aria-busy={busy}
+              disabled={busy || order.length !== options.length}
+            >
+              Abschicken <Send />
             </button>
           </div>
         </>
@@ -531,7 +536,7 @@ function Feedback({ view, slide, token }: Props<'feedback'>) {
                 onChange={(e) => setComment(e.target.value)}
               />
             ))}
-          <button className="btn btn-primary btn-large" onClick={submit} disabled={busy || rating === 0}>
+          <button className="btn btn-primary btn-large" onClick={submit} aria-busy={busy} disabled={busy || rating === 0}>
             Abschicken <Send />
           </button>
         </>
@@ -579,7 +584,7 @@ function Sentence({ view, slide, token }: Props<'sentence'>) {
             autoCapitalize="off"
             enterKeyHint="send"
           />
-          <button className="btn btn-primary btn-large" disabled={busy || !word.trim()}>
+          <button className="btn btn-primary btn-large" aria-busy={busy} disabled={busy || !word.trim()}>
             Wort abschicken <Send />
           </button>
         </form>
@@ -678,7 +683,7 @@ export function Compose({
         <span className="char-count tabular">
           {missingColumn && text.trim() ? 'Bitte zuerst einen Bereich wählen' : `${text.length}/${maxLength}`}
         </span>
-        <button className="btn btn-primary" disabled={busy || !text.trim() || missingColumn}>
+        <button className="btn btn-primary" aria-busy={busy} disabled={busy || !text.trim() || missingColumn}>
           {cta} <Send />
         </button>
       </div>

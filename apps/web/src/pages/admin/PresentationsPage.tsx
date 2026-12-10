@@ -6,7 +6,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { DownloadButton } from '../../components/admin/DownloadButton.tsx';
 import { NewPresentationDialog } from '../../components/admin/NewPresentationDialog.tsx';
-import { formatCode, Spinner, useToast } from '../../components/ui.tsx';
+import { BusyIcon, formatCode, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
@@ -57,11 +57,14 @@ export default function PresentationsPage() {
   });
   const duplicate = useMutation({
     mutationFn: (id: number) => api(`/api/presentations/${id}/duplicate`, { body: {} }),
+    // Spinner bleibt, bis die Kopie in der Liste steht
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['presentations'] }),
+    onError: (err) => toast(errorMessage(err), 'error'),
   });
   const remove = useMutation({
     mutationFn: (id: number) => api(`/api/presentations/${id}`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['presentations'] }),
+    onError: (err) => toast(errorMessage(err), 'error'),
   });
   /** Geteilte Präsentation abgeben */
   const leave = useMutation({
@@ -89,17 +92,20 @@ export default function PresentationsPage() {
     <main className="page stack">
       <div className="row-between">
         <h1>Präsentationen</h1>
-        <div className="row">
-          <button className="btn btn-primary" onClick={() => setCreating(true)}>
-            <Plus /> Neue Präsentation
-          </button>
+        <div className="actions">
           <button
             className="btn btn-ghost"
             onClick={() => fileInput.current?.click()}
             disabled={importFile.isPending}
             title="Eine exportierte .takepart-Datei samt Durchführungen übernehmen"
           >
-            <Download /> {importFile.isPending ? 'Importiere …' : 'Importieren'}
+            <BusyIcon busy={importFile.isPending}>
+              <Download />
+            </BusyIcon>{' '}
+            {importFile.isPending ? 'Importiere …' : 'TakePart-Datei importieren'}
+          </button>
+          <button className="btn btn-primary" onClick={() => setCreating(true)}>
+            <Plus /> Neue Präsentation
           </button>
         </div>
         <input ref={fileInput} type="file" accept={TAKEPART_ACCEPT} hidden onChange={pickFile} />
@@ -111,8 +117,11 @@ export default function PresentationsPage() {
       ) : list.data?.length === 0 ? (
         <div className="empty stack" style={{ justifyItems: 'center' }}>
           <p>Noch keine Präsentation. Leg die erste an – aus einer Vorlage oder leer –, oder schau dir zuerst alle Funktionen an.</p>
-          <button className="btn btn-primary" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
-            <Sparkles /> Demo-Präsentation laden
+          <button className="btn" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
+            <BusyIcon busy={loadDemo.isPending}>
+              <Sparkles />
+            </BusyIcon>{' '}
+            {loadDemo.isPending ? 'Lade Demo …' : 'Demo-Präsentation laden'}
           </button>
         </div>
       ) : (
@@ -144,13 +153,16 @@ export default function PresentationsPage() {
               </Link>
               <div className="row">
                 {!can(p.role, 'host') ? null : p.liveRun ? (
-                  <Link className="btn btn-primary" to={`/admin/live/${p.liveRun.id}`}>
+                  <Link className="btn" to={`/admin/live/${p.liveRun.id}`}>
                     <span className="dot dot-live dot-ink" />
                     Live · {formatCode(p.liveRun.code)}
                   </Link>
                 ) : (
-                  <button className="btn btn-primary" onClick={() => start.mutate(p.id)} disabled={start.isPending || p.slides === 0}>
-                    <Play /> Live starten
+                  <button className="btn" onClick={() => start.mutate(p.id)} disabled={start.isPending || p.slides === 0}>
+                    <BusyIcon busy={start.isPending && start.variables === p.id}>
+                      <Play />
+                    </BusyIcon>{' '}
+                    {start.isPending && start.variables === p.id ? 'Starte …' : 'Live starten'}
                   </button>
                 )}
                 {/* Probelauf nur im Editor – die Liste bleibt schlank */}
@@ -163,8 +175,16 @@ export default function PresentationsPage() {
                   {can(p.role, 'edit') ? <Pencil /> : <Eye />}
                 </Link>
                 {can(p.role, 'duplicate') && (
-                  <button className="icon-btn" onClick={() => duplicate.mutate(p.id)} aria-label="Duplizieren" title="Duplizieren">
-                    <Copy />
+                  <button
+                    className="icon-btn"
+                    onClick={() => duplicate.mutate(p.id)}
+                    disabled={duplicate.isPending}
+                    aria-label="Duplizieren"
+                    title="Duplizieren"
+                  >
+                    <BusyIcon busy={duplicate.isPending && duplicate.variables === p.id}>
+                      <Copy />
+                    </BusyIcon>
                   </button>
                 )}
                 {can(p.role, 'edit') && (
@@ -189,10 +209,13 @@ export default function PresentationsPage() {
                       });
                       if (ok) remove.mutate(p.id);
                     }}
+                    disabled={remove.isPending && remove.variables === p.id}
                     aria-label="Löschen"
                     title="Löschen"
                   >
-                    <Trash2 />
+                    <BusyIcon busy={remove.isPending && remove.variables === p.id}>
+                      <Trash2 />
+                    </BusyIcon>
                   </button>
                 ) : (
                   <button
@@ -200,10 +223,13 @@ export default function PresentationsPage() {
                     onClick={async () => {
                       if (await confirm({ title: `„${p.title}“ nicht mehr mit dir teilen?`, confirmLabel: 'Abgeben' })) leave.mutate(p.id);
                     }}
+                    disabled={leave.isPending && leave.variables === p.id}
                     aria-label="Nicht mehr mit mir teilen"
                     title="Nicht mehr mit mir teilen"
                   >
-                    <UserMinus />
+                    <BusyIcon busy={leave.isPending && leave.variables === p.id}>
+                      <UserMinus />
+                    </BusyIcon>
                   </button>
                 )}
               </div>
@@ -224,12 +250,15 @@ export function RehearsalButton({
   presentationId,
   running,
   disabled,
+  busy = false,
   onStart,
   label = false,
 }: {
   presentationId: number;
   running: { id: number } | null;
   disabled: boolean;
+  /** Dieser Probelauf wird gerade gestartet (legt Testteilnehmende an – dauert spürbar) */
+  busy?: boolean;
   onStart: (arg: { presentationId: number; rehearsal: boolean }) => void;
   label?: boolean;
 }) {
@@ -252,7 +281,10 @@ export function RehearsalButton({
       aria-label="Probelauf starten"
       title="Probelauf starten – mit Testteilnehmenden, wird nicht archiviert"
     >
-      <FlaskConical /> {label && 'Probelauf'}
+      <BusyIcon busy={busy}>
+        <FlaskConical />
+      </BusyIcon>{' '}
+      {label && (busy ? 'Starte Probelauf …' : 'Probelauf')}
     </button>
   );
 }

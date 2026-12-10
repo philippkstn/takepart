@@ -86,13 +86,13 @@ export default function ParticipantPage({ code }: { code: string }) {
           <div className="card card-pad stack anim-rise">
             <h1>Das hat nicht geklappt</h1>
             <p className="muted">{joinError}</p>
-            <div className="row">
-              <button className="btn btn-primary" onClick={join}>
-                Nochmal versuchen
-              </button>
+            <div className="actions">
               <Link className="btn" to="/">
                 Anderen Code eingeben
               </Link>
+              <button className="btn btn-primary" onClick={join}>
+                Nochmal versuchen
+              </button>
             </div>
           </div>
         </main>

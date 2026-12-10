@@ -1,4 +1,5 @@
 import type { Slide } from '@slides/shared';
+import { BusyIcon } from '../ui.tsx';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link2, RefreshCw, Unlink, X } from 'lucide-react';
 import { useState } from 'react';
@@ -210,9 +211,12 @@ export function GoogleSourceDialog({
             Beim Öffnen des Editors automatisch abgleichen (nie während einer Durchführung)
           </label>
           {(!source || url.trim() !== source.url) && (
-            <div className="row">
+            <div className="actions">
               <button className="btn btn-primary" disabled={!url.trim() || link.isPending || busy}>
-                <Link2 /> {link.isPending ? 'Prüfe Link …' : source ? 'Link ändern' : 'Verknüpfen'}
+                <BusyIcon busy={link.isPending}>
+                  <Link2 />
+                </BusyIcon>{' '}
+                {link.isPending ? 'Prüfe Link …' : source ? 'Link ändern' : 'Verknüpfen'}
               </button>
             </div>
           )}
@@ -229,18 +233,9 @@ export function GoogleSourceDialog({
             {source.error && <div className="error-box">{source.error}</div>}
             {sync.progress && <SyncProgressBar progress={sync.progress} />}
             {sync.error && <div className="error-box">{sync.error}</div>}
-            <div className="row">
-              {/* Per Klick immer vollständig: liest auch Unverändertes neu ein (z. B. nach Verbesserungen am Import) */}
+            <div className="actions">
               <button
-                className="btn btn-primary"
-                onClick={() => void sync.run(true, true)}
-                disabled={busy || live}
-                title="Alle Folien von Google Slides neu einlesen – Bilder, Notizen und Animationen"
-              >
-                <RefreshCw /> Jetzt abgleichen
-              </button>
-              <button
-                className="btn btn-ghost"
+                className="btn btn-ghost actions-start"
                 disabled={busy}
                 onClick={async () => {
                   const ok = await confirm({
@@ -251,7 +246,20 @@ export function GoogleSourceDialog({
                   if (ok) unlink.mutate();
                 }}
               >
-                <Unlink /> Lösen
+                <Unlink /> Verknüpfung lösen
+              </button>
+              {/* Per Klick immer vollständig: liest auch Unverändertes neu ein (z. B. nach Verbesserungen am Import) */}
+              {/* Primär nur, solange oben kein geänderter Link auf „Link ändern“ wartet */}
+              <button
+                className={url.trim() !== source.url ? 'btn' : 'btn btn-primary'}
+                onClick={() => void sync.run(true, true)}
+                disabled={busy || live}
+                title="Alle Folien von Google Slides neu einlesen – Bilder, Notizen und Animationen"
+              >
+                <BusyIcon busy={!!sync.progress}>
+                  <RefreshCw />
+                </BusyIcon>{' '}
+                {sync.progress ? 'Gleiche ab …' : 'Jetzt abgleichen'}
               </button>
             </div>
             {live && <span className="small faint">Während einer Durchführung wird nicht abgeglichen.</span>}

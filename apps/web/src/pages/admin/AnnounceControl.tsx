@@ -63,7 +63,7 @@ export function AnnounceControl({ view, command, offset, disabled }: { view: Hos
           <span className="small faint tabular">
             {text.length}/{ANNOUNCEMENT_MAX}
           </span>
-          <button className="btn btn-small btn-ink" disabled={disabled || busy || !text.trim()}>
+          <button className="btn btn-small" disabled={disabled || busy || !text.trim()}>
             <Megaphone /> {active ? 'Neuen Rundruf senden' : 'Rundruf senden'}
           </button>
         </div>

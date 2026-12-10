@@ -97,16 +97,17 @@ export function TurnsPanel({ view, command, busy }: { view: HostView; command: C
             >
               <ChevronLeft /> Zurück
             </button>
-            <button className="btn btn-small btn-ink" onClick={() => command({ action: 'turns-step', delta: 1 })} disabled={busy}>
+            <button className="btn btn-small" onClick={() => command({ action: 'turns-step', delta: 1 })} disabled={busy}>
               {current === null ? 'Runde starten' : current === turns.order.length - 1 ? 'Runde beenden' : 'Weiter'} <ChevronRight />
             </button>
-            {current !== null && (
+            {/* Bei der letzten Person heißt „Weiter“ schon „Runde beenden“ – nicht doppelt anbieten */}
+            {current !== null && current !== turns.order.length - 1 && (
               <button className="btn btn-small" onClick={() => command({ action: 'turns-go', index: null })} disabled={busy}>
                 Runde beenden
               </button>
             )}
             <button
-              className={`btn btn-small ${turns.shown ? 'btn-ink' : ''}`}
+              className={`btn btn-small ${turns.shown ? 'btn-on' : ''}`}
               onClick={() => command({ action: 'turns-show', visible: !turns.shown })}
               disabled={busy}
               aria-pressed={turns.shown}

@@ -321,7 +321,7 @@ export function PickerControl({ view, command, busy }: { view: HostView; command
               {picker.current}
             </strong>
             <button
-              className={`btn btn-small ${picker.shown ? 'btn-ink' : ''}`}
+              className={`btn btn-small ${picker.shown ? 'btn-on' : ''}`}
               onClick={() => command({ action: picker.shown ? 'pick-hide' : 'pick-show' })}
               disabled={busy}
             >

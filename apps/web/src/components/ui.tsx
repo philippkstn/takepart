@@ -64,6 +64,14 @@ export function Spinner() {
   return <div className="spinner" aria-label="Lädt" />;
 }
 
+/**
+ * Symbol eines Knopfs, das während einer laufenden Aktion zum Spinner wird (gleiche Größe über
+ * `.btn .spinner`/`.icon-btn .spinner`). Für alles, was spürbar dauert – nie fürs Blättern im Steuerpult.
+ */
+export function BusyIcon({ busy, children }: { busy: boolean; children: ReactNode }) {
+  return busy ? <Spinner /> : <>{children}</>;
+}
+
 export function FullScreenSpinner() {
   return (
     <div className="center-screen">

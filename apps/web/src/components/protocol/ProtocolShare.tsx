@@ -3,7 +3,7 @@ import { CalendarPlus, Copy, ExternalLink, Link2, Link2Off } from 'lucide-react'
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api, errorMessage } from '../../lib/api.ts';
-import { useToast } from '../ui.tsx';
+import { BusyIcon, useToast } from '../ui.tsx';
 import './protocol-extra.css';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
@@ -100,7 +100,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
             if (protocol) void send(true, !withoutNames, e.target.checked);
           }}
         />
-        Folien mitteilen (alle Folien in ihrer Reihenfolge, importierte Folien als Bild)
+        Folien einschließen (alle Folien in ihrer Reihenfolge, importierte Folien als Bild)
       </label>
       <div className="protocol-share-expiry small">
         <label className="row">
@@ -168,7 +168,10 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
       ) : (
         <div className="row">
           <button className="btn" disabled={busy} onClick={() => void send(true)}>
-            <Link2 /> Link erzeugen
+            <BusyIcon busy={busy}>
+              <Link2 />
+            </BusyIcon>{' '}
+            {busy ? 'Erzeuge …' : 'Link erzeugen'}
           </button>
         </div>
       )}
@@ -196,7 +199,10 @@ export function FollowupButton({ runId, className = 'btn' }: { runId: number; cl
   };
   return (
     <button className={className} onClick={create} disabled={busy} title="Neue Präsentation mit Rückblick und den vereinbarten Themen">
-      <CalendarPlus /> Folgetermin anlegen
+      <BusyIcon busy={busy}>
+        <CalendarPlus />
+      </BusyIcon>{' '}
+      {busy ? 'Lege an …' : 'Folgetermin anlegen'}
     </button>
   );
 }

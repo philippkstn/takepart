@@ -39,19 +39,17 @@ export function ModItem({
       </div>
       <div className="mod-actions">
         {post.status === 'pending' && (
-          <button
-            className="btn btn-small btn-primary"
-            onClick={() => command({ action: 'post-status', postId: post.id, status: 'visible' })}
-          >
+          <button className="btn btn-small" onClick={() => command({ action: 'post-status', postId: post.id, status: 'visible' })}>
             <Check /> Freigeben
           </button>
         )}
         {canSpotlight && post.status === 'visible' && (
           <button
-            className={`btn btn-small ${isSpot ? 'btn-ink' : ''}`}
+            className={`btn btn-small ${isSpot ? 'btn-on' : ''}`}
+            aria-pressed={isSpot}
             onClick={() => command({ action: 'spotlight', postId: isSpot ? null : post.id })}
           >
-            <Maximize2 /> {isSpot ? 'Groß aus' : 'Groß zeigen'}
+            <Maximize2 /> {isSpot ? 'Großansicht beenden' : 'Groß zeigen'}
           </button>
         )}
         {qa && post.status === 'visible' && (

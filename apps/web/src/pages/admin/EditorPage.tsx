@@ -62,7 +62,7 @@ import { SlideIcon } from '../../components/slideIcons.tsx';
 import { Stage } from '../../components/Stage.tsx';
 import { staticPreview } from '../../components/staticPreview.ts';
 import { InlineEditProvider } from '../../components/admin/InlineEdit.tsx';
-import { formatCode, FullScreenSpinner, useToast } from '../../components/ui.tsx';
+import { BusyIcon, formatCode, FullScreenSpinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { needsRefit, refitBuilds } from '../../lib/refitBuilds.ts';
 import { RehearsalButton, useStartRun } from './PresentationsPage.tsx';
@@ -267,12 +267,17 @@ export default function EditorPage() {
     onError,
   });
   /** Abdeckungen schon importierter Animationen an die Folienbilder anpassen (ohne Neuimport) */
+  const [refitDone, setRefitDone] = useState(0);
+  const [refitTotal, setRefitTotal] = useState(0);
   const refit = useMutation({
     mutationFn: async () => {
       const todo = slides.filter(needsRefit);
+      setRefitTotal(todo.length);
+      setRefitDone(0);
       for (const s of todo) {
         const builds = await refitBuilds(s);
         await api(`/api/slides/${s.id}`, { method: 'PATCH', body: { config: { ...s.config, builds } } });
+        setRefitDone((n) => n + 1);
       }
       return todo.length;
     },
@@ -452,6 +457,7 @@ export default function EditorPage() {
             presentationId={id}
             running={pres.data.rehearsalRun}
             disabled={slides.length === 0 || start.isPending}
+            busy={start.isPending && typeof start.variables === 'object'}
             onStart={start.mutate}
             label
           />
@@ -462,7 +468,10 @@ export default function EditorPage() {
           </Link>
         ) : (
           <button className="btn btn-primary" onClick={() => start.mutate(id)} disabled={slides.length === 0 || start.isPending}>
-            <Play /> Live starten
+            <BusyIcon busy={start.isPending && start.variables === id}>
+              <Play />
+            </BusyIcon>{' '}
+            {start.isPending && start.variables === id ? 'Starte …' : 'Live starten'}
           </button>
         )}
       </div>
@@ -491,8 +500,13 @@ export default function EditorPage() {
         canEdit && (
           <div className="card card-pad google-banner row-between">
             <span className="small">Bei Google Slides gibt es eine neue Fassung dieser Präsentation.</span>
-            <button className="btn btn-small btn-primary" onClick={() => void googleSync.run()} disabled={live}>
-              <RefreshCw /> {live ? 'Nach der Durchführung abgleichen' : 'Jetzt abgleichen'}
+            <button
+              className="btn btn-small"
+              onClick={() => void googleSync.run()}
+              disabled={live}
+              title={live ? 'Geht erst nach der laufenden Durchführung' : undefined}
+            >
+              <RefreshCw /> Jetzt abgleichen
             </button>
           </div>
         )}
@@ -540,7 +554,7 @@ export default function EditorPage() {
           >
             {canEdit && (
               <div className="slide-list-actions">
-                <button className="btn btn-block btn-primary" onClick={() => openInsert(selected?.id ?? null)}>
+                <button className="btn btn-block" onClick={() => openInsert(selected?.id ?? null)}>
                   <Plus /> Folie hinzufügen
                 </button>
                 <button
@@ -558,7 +572,10 @@ export default function EditorPage() {
                     disabled={refit.isPending}
                     title="Abdeckungen älterer Importe an die Folienbilder anpassen, damit vor dem Aufdecken nichts durchscheint"
                   >
-                    <Layers /> {refit.isPending ? 'Bessere nach …' : 'Animationen nachbessern'}
+                    <BusyIcon busy={refit.isPending}>
+                      <Layers />
+                    </BusyIcon>{' '}
+                    {refit.isPending ? `Bessere nach … ${refitDone} von ${refitTotal}` : 'Animationen nachbessern'}
                   </button>
                 )}
               </div>
@@ -575,6 +592,7 @@ export default function EditorPage() {
             canEdit={canEdit}
             modKey={modKey}
             onDuplicate={() => duplicateMany(selection.ids)}
+            duplicating={duplicateSlides.isPending}
             onRemove={() => askRemoveMany(selection.ids)}
             onSaveBlock={() => setSavingBlock(selection.ids)}
             onStartSection={sections[selection.ids[0]!] ? null : () => setEditingSection(selection.ids[0]!)}
@@ -599,7 +617,7 @@ export default function EditorPage() {
                 <div className="start-options">
                   <button className="start-option" onClick={() => openInsert(null)}>
                     <Plus />
-                    <strong>Folie anlegen</strong>
+                    <strong>Folie hinzufügen</strong>
                     <span className="small muted">Abstimmung, Quiz, Q&amp;A, Kartenwand … oder ein fertiger Übungsbaustein</span>
                   </button>
                   <button className="start-option" onClick={() => openImport(null)}>
@@ -618,13 +636,17 @@ export default function EditorPage() {
                     <span className="small muted">PPTX und exportiertes PDF übernehmen – später erneut abgleichen</span>
                   </button>
                   <button className="start-option" onClick={() => takepartInput.current?.click()} disabled={importTakepart.isPending}>
-                    <FileArchive />
+                    <BusyIcon busy={importTakepart.isPending}>
+                      <FileArchive />
+                    </BusyIcon>
                     <strong>{importTakepart.isPending ? 'Importiere …' : 'TakePart-Datei importieren'}</strong>
                     <span className="small muted">Exportierte .takepart-Datei übernehmen – mit Folien, Notizen und Durchführungen</span>
                   </button>
                   <button className="start-option" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
-                    <Sparkles />
-                    <strong>Demo ansehen</strong>
+                    <BusyIcon busy={loadDemo.isPending}>
+                      <Sparkles />
+                    </BusyIcon>
+                    <strong>{loadDemo.isPending ? 'Lade Demo …' : 'Demo ansehen'}</strong>
                     <span className="small muted">Beispielfolien mit allen Funktionen zum Ausprobieren</span>
                   </button>
                 </div>
@@ -673,8 +695,8 @@ export default function EditorPage() {
                       Ergebnisse
                     </Link>
                   ) : (
-                    <Link className="btn btn-small btn-primary" to={`/admin/live/${r.id}`}>
-                      <Radio /> Live
+                    <Link className="btn btn-small" to={`/admin/live/${r.id}`}>
+                      <Radio /> Zum Steuerpult
                     </Link>
                   )}
                 </li>
@@ -693,6 +715,7 @@ export default function EditorPage() {
               });
               if (ok) removeRehearsals.mutate();
             }}
+            removing={removeRehearsals.isPending}
           />
         </section>
       )}
@@ -1126,7 +1149,12 @@ function SlideEditor({
         />
       </section>
       <section className="preview-col">
-        <div className="row-between">
+        <div className="preview-frame">
+          <InlineEditProvider slide={previewSlide} onChange={readOnly ? null : field.set}>
+            <Stage view={preview} />
+          </InlineEditProvider>
+        </div>
+        <div className="row-between preview-caption">
           <span className="label">Vorschau Beamer</span>
           {steps > 0 && (
             <span className="build-stepper small">
@@ -1151,11 +1179,6 @@ function SlideEditor({
               </button>
             </span>
           )}
-        </div>
-        <div className="preview-frame">
-          <InlineEditProvider slide={previewSlide} onChange={readOnly ? null : field.set}>
-            <Stage view={preview} />
-          </InlineEditProvider>
         </div>
       </section>
     </>

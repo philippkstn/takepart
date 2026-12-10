@@ -9,7 +9,7 @@ import { RunNoteEditor } from '../../components/protocol/RunNoteEditor.tsx';
 import { RunTimes } from '../../components/protocol/RunTimes.tsx';
 import { SlideResultsView } from '../../components/Results.tsx';
 import { SlideIcon } from '../../components/slideIcons.tsx';
-import { FullScreenSpinner, useToast } from '../../components/ui.tsx';
+import { BusyIcon, FullScreenSpinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
@@ -77,26 +77,10 @@ export default function ArchivePage() {
             )}
           </div>
         </div>
-        <div className="row">
-          {!run.endedAt && (
-            <Link className="btn btn-primary" to={`/admin/live/${run.id}`}>
-              <Radio /> Läuft noch – zum Steuerpult
-            </Link>
-          )}
-          <Link className="btn" to={`/admin/runs/${run.id}/protokoll`}>
-            <FileText /> Fotoprotokoll (PDF)
-          </Link>
-          <FollowupButton runId={run.id} />
-          <DownloadButton
-            href={`/api/runs/${run.id}/export.csv`}
-            icon={<Upload />}
-            busyLabel="Erstelle CSV …"
-            fallbackName={`ergebnisse-${run.id}.csv`}
-          >
-            CSV-Export
-          </DownloadButton>
+        <div className="actions">
           <button
             className="btn btn-danger"
+            disabled={remove.isPending}
             onClick={async () =>
               (await confirm({
                 title: 'Durchführung endgültig löschen?',
@@ -106,8 +90,29 @@ export default function ArchivePage() {
               })) && remove.mutate()
             }
           >
-            <Trash2 /> Löschen
+            <BusyIcon busy={remove.isPending}>
+              <Trash2 />
+            </BusyIcon>{' '}
+            {remove.isPending ? 'Lösche …' : 'Löschen'}
           </button>
+          <DownloadButton
+            href={`/api/runs/${run.id}/export.csv`}
+            icon={<Upload />}
+            busyLabel="Erstelle CSV …"
+            fallbackName={`ergebnisse-${run.id}.csv`}
+          >
+            CSV-Export
+          </DownloadButton>
+          <FollowupButton runId={run.id} />
+          {/* Hauptaktion rechts: nach dem Ende das Fotoprotokoll, sonst zurück ins Steuerpult */}
+          <Link className={run.endedAt ? 'btn btn-primary' : 'btn'} to={`/admin/runs/${run.id}/protokoll`}>
+            <FileText /> Fotoprotokoll (PDF)
+          </Link>
+          {!run.endedAt && (
+            <Link className="btn btn-primary" to={`/admin/live/${run.id}`}>
+              <Radio /> Läuft noch – zum Steuerpult
+            </Link>
+          )}
         </div>
       </div>
 

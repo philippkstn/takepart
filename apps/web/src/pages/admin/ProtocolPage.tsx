@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Link, useParams } from 'react-router';
-import { ProtocolView, printProtocol, type ProtocolData } from '../../components/protocol/ProtocolView.tsx';
+import { PrintButton, ProtocolView, type ProtocolData } from '../../components/protocol/ProtocolView.tsx';
 import { FollowupButton, ProtocolShare, type ProtocolShareState } from '../../components/protocol/ProtocolShare.tsx';
 import { RunNoteEditor } from '../../components/protocol/RunNoteEditor.tsx';
 import { RunTimes } from '../../components/protocol/RunTimes.tsx';
@@ -53,11 +53,9 @@ export default function ProtocolPage() {
                 in hoher Auflösung
               </label>
             )}
-            <span className="small faint">Im Druckdialog „Als PDF sichern“ wählen – Querformat ist voreingestellt.</span>
+            <span className="small faint">Im Druckdialog „Als PDF speichern“ wählen – Querformat ist voreingestellt.</span>
             <FollowupButton runId={run.id} />
-            <button className="btn btn-primary" onClick={() => void printProtocol()}>
-              <Printer /> Als PDF speichern
-            </button>
+            <PrintButton />
           </div>
           {run.endedAt && (
             <section className="card card-pad no-print row small">

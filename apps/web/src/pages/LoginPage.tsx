@@ -164,7 +164,7 @@ export default function LoginPage() {
                   required
                 />
               </label>
-              <button className="btn btn-ghost btn-large btn-block" disabled={busy || !username.trim() || !password}>
+              <button className="btn btn-large btn-block" disabled={busy || !username.trim() || !password}>
                 <LogIn /> Mit Passwort anmelden
               </button>
             </form>

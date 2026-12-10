@@ -141,14 +141,14 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
           </div>
         )}
         <div className="row">
-          <button className="btn btn-primary btn-small" disabled={busy || named === 0} onClick={make}>
-            <Shuffle /> {made ? 'Neu mischen' : 'Gruppen bilden'}
-          </button>
           {made && teams.unassigned.length > 0 && (
             <button className="btn btn-small" disabled={busy} onClick={() => command({ action: 'teams-fill', slideId: slide.id })}>
               <UserPlus /> {teams.unassigned.length} Nachzügler verteilen
             </button>
           )}
+          <button className={`btn btn-small ${made ? '' : 'btn-primary'}`} disabled={busy || named === 0} onClick={make}>
+            <Shuffle /> {made ? 'Neu mischen' : 'Gruppen bilden'}
+          </button>
         </div>
         {mode === 'size' && <p className="small faint">Bleibt jemand übrig, wird eine Gruppe größer – niemand bleibt allein.</p>}
         {teams.unnamed > 0 && (

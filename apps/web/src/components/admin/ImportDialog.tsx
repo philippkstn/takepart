@@ -1,4 +1,5 @@
 import { Download, FileText, Presentation as PptIcon, X } from 'lucide-react';
+import { BusyIcon } from '../ui.tsx';
 import { useState } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
 import { planNotes, type BuildsConfig, type NotesPlan, type PptxSlideInfo, type RawBuildRegion } from '@slides/shared';
@@ -192,12 +193,15 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
         )}
         {error && <div className="error-box">{error}</div>}
 
-        <div className="row">
-          <button className="btn btn-primary" onClick={start} disabled={!pdf || busy}>
-            <Download /> Importieren
-          </button>
+        <div className="actions">
           <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
             Abbrechen
+          </button>
+          <button className="btn btn-primary" onClick={start} disabled={!pdf || busy}>
+            <BusyIcon busy={busy}>
+              <Download />
+            </BusyIcon>{' '}
+            {busy ? 'Importiere …' : 'Importieren'}
           </button>
         </div>
       </div>

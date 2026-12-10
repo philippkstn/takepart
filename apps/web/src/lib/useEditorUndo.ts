@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { track } from './working.ts';
 import { useCallback, useEffect, useRef } from 'react';
 import { useToast } from '../components/ui.tsx';
 import { api, ApiError, errorMessage } from './api.ts';
@@ -78,7 +79,7 @@ export function useEditorUndo({
   const deleteSlide = async (slideId: number, snapshot: boolean): Promise<{ versionId: number | null } | null> => {
     const url = (drop: boolean) => `/api/slides/${slideId}?undo=1${drop ? '&dropResults=1' : ''}${snapshot ? '' : '&version=0'}`;
     try {
-      return await api<{ versionId: number | null }>(url(false), { method: 'DELETE' });
+      return await track(api<{ versionId: number | null }>(url(false), { method: 'DELETE' }));
     } catch (err) {
       if (!(err instanceof ApiError) || err.status !== 409) throw err;
       const live = !!(err.data as { live?: boolean } | null)?.live;
@@ -92,11 +93,13 @@ export function useEditorUndo({
         danger: true,
       });
       if (!ok) return null;
-      return api<{ versionId: number | null }>(url(true), { method: 'DELETE' });
+      return track(api<{ versionId: number | null }>(url(true), { method: 'DELETE' }));
     }
   };
 
-  const undoEntry = async (entry: Entry) => {
+  /** Rückgängig machen – sichtbar über die Arbeitsleiste (Wiederherstellen dauert je Folie) */
+  const undoEntry = (entry: Entry) => track(undoEntryNow(entry));
+  const undoEntryNow = async (entry: Entry) => {
     if (entry.kind === 'delete') {
       // In der alten Reihenfolge – jede Folie kommt an ihre Stelle aus der Version
       for (const slideId of entry.slideIds)

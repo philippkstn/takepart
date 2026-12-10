@@ -1,7 +1,7 @@
 import type { HostView } from '@slides/shared';
 import { FlaskConical, MessageSquareShare, Monitor, MonitorOff, Shuffle, Trash2, UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
-import { formatCode, joinHost, joinUrl, useToast } from '../../components/ui.tsx';
+import { BusyIcon, formatCode, joinHost, joinUrl, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
@@ -126,10 +126,13 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
   const toast = useToast();
   const [count, setCount] = useState(10);
   const [withAnswers, setWithAnswers] = useState(true);
-  const [busy, setBusy] = useState(false);
+  /** Welche Aktion gerade läuft (Spinner nur an diesem Knopf, gesperrt sind alle) */
+  const [working, setWorking] = useState<'add' | 'answer' | 'remove' | 'simulate' | null>(null);
+  const busy = working !== null;
+  const setBusy = (on: boolean) => !on && setWorking(null);
 
   const run = async (body: { add: number; answer: boolean; simulate?: boolean }) => {
-    setBusy(true);
+    setWorking(body.simulate !== undefined ? 'simulate' : body.add > 0 ? 'add' : 'answer');
     try {
       const res = await api<{ added: number; total: number; answered: number; note: string | null }>(`/api/runs/${runId}/rehearsal/fake`, {
         body,
@@ -157,7 +160,7 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
       danger: true,
     });
     if (!ok) return;
-    setBusy(true);
+    setWorking('remove');
     try {
       await api(`/api/runs/${runId}/rehearsal/fake`, { method: 'DELETE' });
     } catch (err) {
@@ -180,6 +183,7 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
           onChange={(e) => run({ add: 0, answer: false, simulate: e.target.checked })}
         />
         Publikum simulieren
+        {working === 'simulate' && <Spinner />}
       </label>
       <span className="row" style={{ gap: 6 }}>
         <input
@@ -192,7 +196,10 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
           onChange={(e) => setCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
         />
         <button className="btn btn-small" disabled={busy} onClick={() => run({ add: count, answer: withAnswers })}>
-          <UserPlus /> Testteilnehmende hinzufügen
+          <BusyIcon busy={working === 'add'}>
+            <UserPlus />
+          </BusyIcon>{' '}
+          Testteilnehmende hinzufügen
         </button>
       </span>
       <label className="switch small">
@@ -207,7 +214,10 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
             onClick={() => run({ add: 0, answer: true })}
             title="Alle Testteilnehmenden, die noch nicht geantwortet haben, antworten sofort auf die aktuelle Folie"
           >
-            <Shuffle /> Alle antworten jetzt ({view.fakeParticipants})
+            <BusyIcon busy={working === 'answer'}>
+              <Shuffle />
+            </BusyIcon>{' '}
+            Jetzt alle antworten lassen ({view.fakeParticipants})
           </button>
           <button
             className="icon-btn"
@@ -216,7 +226,9 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
             title="Testteilnehmende entfernen"
             aria-label="Testteilnehmende entfernen"
           >
-            <Trash2 />
+            <BusyIcon busy={working === 'remove'}>
+              <Trash2 />
+            </BusyIcon>
           </button>
         </>
       )}
@@ -238,11 +250,14 @@ export function EndRehearsalDialog({ onClose, onEnd }: { onClose: () => void; on
         <p className="muted">
           Probeläufe erscheinen nicht als Durchführung im Archiv. Behältst du ihn, findest du ihn im Editor unter „Probeläufe“.
         </p>
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <div className="actions">
+          <button className="btn btn-ghost actions-start" onClick={onClose}>
+            Abbrechen
+          </button>
           <button className="btn" onClick={() => onEnd(false)}>
             Beenden und behalten
           </button>
-          <button className="btn btn-primary" autoFocus onClick={() => onEnd(true)}>
+          <button className="btn btn-danger-solid" autoFocus onClick={() => onEnd(true)}>
             <Trash2 /> Beenden und löschen
           </button>
         </div>

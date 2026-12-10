@@ -93,7 +93,7 @@ function InboxSection({ box, view, command }: { box: InboxView; view: HostView; 
             disabled={view.run.ended}
             onClick={() => void command({ action: 'goto', slideId: box.slideId })}
           >
-            Zeigen <ArrowRight />
+            Zur Folie <ArrowRight />
           </button>
         )}
       </div>

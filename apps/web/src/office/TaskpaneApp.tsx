@@ -268,7 +268,7 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
         err instanceof OfficeFileError && err.format === 'pdf'
           ? { text: err.message, pdf: true }
           : err instanceof ApiError && err.status === 409 && err.message.includes('schon abgeglichen')
-            ? { text: 'Jemand anderes hat gerade abgeglichen. Bitte das Ergebnis in TakePart prüfen und bei Bedarf erneut abgleichen.' }
+            ? { text: 'Jemand anderes hat gerade geschickt. Bitte das Ergebnis in TakePart prüfen und bei Bedarf erneut schicken.' }
             : { text: errorMessage(err) };
       setError(shown);
       if (automatic) setPaused(true);
@@ -357,7 +357,7 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
   const disconnect = async () => {
     const ok = await confirm({
       title: 'Verbindung trennen?',
-      text: 'Die Folien in TakePart bleiben. Zum erneuten Abgleichen brauchst du einen neuen Code aus dem Editor.',
+      text: 'Die Folien in TakePart bleiben. Zum erneuten Schicken brauchst du einen neuen Code aus dem Editor.',
       confirmLabel: 'Trennen',
     });
     if (!ok) return;
@@ -385,7 +385,7 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
 
       {live && (
         <div className="taskpane-note small row-between">
-          <span>Gerade läuft eine Durchführung. Abgleichen geht erst danach wieder.</span>
+          <span>Gerade läuft eine Durchführung. Schicken geht erst danach wieder.</span>
           <button className="btn btn-ghost btn-small" onClick={() => void recheck()}>
             Erneut prüfen
           </button>

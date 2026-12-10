@@ -101,7 +101,7 @@ export function ChooseActivity({ view, slide, token }: { view: ParticipantView; 
           );
         })}
       </ul>
-      <button className="btn btn-primary btn-large board-submit" onClick={submit} disabled={busy || done === 0}>
+      <button className="btn btn-primary btn-large board-submit" onClick={submit} aria-busy={busy} disabled={busy || done === 0}>
         Einordnung abgeben ({done}/{board.targets.length}) <Send />
       </button>
     </>

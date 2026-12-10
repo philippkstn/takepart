@@ -18,9 +18,10 @@ import {
   teamLabel,
 } from '@slides/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Printer } from 'lucide-react';
 import { BarList, SlideResultsView } from '../Results.tsx';
-import { BrandMark } from '../ui.tsx';
+import { BrandMark, BusyIcon } from '../ui.tsx';
 import { cardsByGroup, finalRatingScore, finalRatingText, itemsByCell, labelOf, voteCounts } from '../../lib/board.ts';
 import { cardsByTeam } from '../board/Breakout.tsx';
 import { ChooseProtocol } from '../board/BoardProtocol.tsx';
@@ -89,7 +90,7 @@ export function hasContent(s: ProtocolSlide): boolean {
   return s.responses > 0;
 }
 
-/** Folienbild einer importierten Folie – fehlt im geteilten Link ohne „Folien mitteilen“ */
+/** Folienbild einer importierten Folie – fehlt im geteilten Link ohne „Folien einschließen“ */
 function slideImage(s: ProtocolSlide): SlideConfigs['image'] | null {
   if (s.type !== 'image') return null;
   const c = s.config as Partial<SlideConfigs['image']>;
@@ -102,6 +103,29 @@ export async function printProtocol() {
   const ready = Promise.all(images.map((img) => img.decode().catch(() => undefined)));
   await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 5000))]);
   window.print();
+}
+
+/**
+ * „Als PDF speichern“: wartet sichtbar (Spinner, „Bereite Druck vor …“), bis die Bilder dekodiert
+ * sind – mit „Folien mitdrucken“ in hoher Auflösung dauert das einige Sekunden.
+ */
+export function PrintButton() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      className="btn btn-primary"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        void printProtocol().finally(() => setBusy(false));
+      }}
+    >
+      <BusyIcon busy={busy}>
+        <Printer />
+      </BusyIcon>{' '}
+      {busy ? 'Bereite Druck vor …' : 'Als PDF speichern'}
+    </button>
+  );
 }
 
 /**
@@ -243,15 +267,7 @@ function SlideImage({ image, hires }: { image: SlideConfigs['image']; hires: boo
       {!!text.data?.length && (
         <svg className="protocol-slide-text" viewBox={`0 0 ${W} ${H}`} aria-hidden>
           {text.data.map(([t, x, y, w, size], i) => (
-            <text
-              key={i}
-              x={x * W}
-              y={y * H}
-              fontSize={size * H}
-              textLength={w * W}
-              lengthAdjust="spacingAndGlyphs"
-              xmlSpace="preserve"
-            >
+            <text key={i} x={x * W} y={y * H} fontSize={size * H} textLength={w * W} lengthAdjust="spacingAndGlyphs" xmlSpace="preserve">
               {t}
             </text>
           ))}
@@ -300,7 +316,11 @@ function SlideBody({ slide: s, index }: { slide: ProtocolSlide; index: number })
         {columns.map((c, i) => (
           <div key={i} className="protocol-column">
             <h3>{c}</h3>
-            <Notes items={visible.filter((p) => (p.column ?? 0) === i).map((p) => ({ id: p.id, text: p.text, meta: p.authorName ?? undefined, votes: p.votes }))} />
+            <Notes
+              items={visible
+                .filter((p) => (p.column ?? 0) === i)
+                .map((p) => ({ id: p.id, text: p.text, meta: p.authorName ?? undefined, votes: p.votes }))}
+            />
           </div>
         ))}
       </div>

@@ -1,4 +1,5 @@
 import { alignPages, planNotes, type BuildsConfig, type PptxSlideInfo, type RawBuildRegion } from '@slides/shared';
+import { BusyIcon } from '../ui.tsx';
 import { FileText, Presentation as PptIcon, RefreshCw, X } from 'lucide-react';
 import { useState } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
@@ -134,12 +135,15 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
         )}
         {error && <div className="error-box">{error}</div>}
 
-        <div className="row">
-          <button className="btn btn-primary" onClick={start} disabled={!pdf || busy}>
-            <RefreshCw /> Bilder aktualisieren
-          </button>
+        <div className="actions">
           <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
             Abbrechen
+          </button>
+          <button className="btn btn-primary" onClick={start} disabled={!pdf || busy}>
+            <BusyIcon busy={busy}>
+              <RefreshCw />
+            </BusyIcon>{' '}
+            {busy ? 'Aktualisiere …' : 'Bilder aktualisieren'}
           </button>
         </div>
       </div>

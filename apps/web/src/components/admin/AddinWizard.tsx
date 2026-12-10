@@ -229,7 +229,7 @@ export function AddinWizard({
                 </li>
               ))}
             </ul>
-            <div className="row">
+            <div className="actions">
               <button className="btn btn-primary" onClick={() => setStep('install')}>
                 <Plus /> Weiteres Gerät
               </button>
@@ -299,7 +299,8 @@ export function AddinWizard({
                 </li>
               </ul>
             </details>
-            <div className="row">
+            <div className="actions">
+              <span className="small faint">Schon installiert? Einfach weiter.</span>
               <button
                 className="btn btn-primary"
                 onClick={() => {
@@ -309,7 +310,6 @@ export function AddinWizard({
               >
                 Weiter
               </button>
-              <span className="small faint">Schon installiert? Einfach weiter.</span>
             </div>
           </>
         )}

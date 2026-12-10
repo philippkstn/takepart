@@ -853,6 +853,15 @@
   aspect-ratio: var(--ar);
   overflow: hidden;
 }
+.slide-frame.is-full {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+/* Randlos: kein schwarzer Grund, der an abgerundeten Ecken als feiner Saum durchschiene */
+.stage-image:has(> .slide-frame.is-full) {
+  background: transparent;
+}
 .slide-frame > img {
   position: absolute;
   inset: 0;

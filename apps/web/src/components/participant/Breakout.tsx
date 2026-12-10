@@ -76,7 +76,13 @@ export function TeamBar({ team, slideId, token }: { team: MyTeamView; slideId: n
           </span>
         )}
       </div>
-      <button className={`btn btn-small ${team.done ? '' : 'btn-primary'}`} disabled={busy} onClick={toggle} aria-pressed={team.done}>
+      <button
+        className={`btn btn-small ${team.done ? 'btn-on' : ''}`}
+        aria-busy={busy}
+        disabled={busy}
+        onClick={toggle}
+        aria-pressed={team.done}
+      >
         {team.done ? 'Doch noch nicht fertig' : 'Unsere Gruppe ist fertig'}
       </button>
     </div>

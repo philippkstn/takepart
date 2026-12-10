@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { BusyIcon } from '../ui.tsx';
 import { FileText, Plug, Presentation as PptIcon, RefreshCw, Unlink, X } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { api, ApiError, errorMessage } from '../../lib/api.ts';
@@ -186,15 +187,18 @@ export function PowerPointSourceDialog({
         {error && <div className="error-box">{error}</div>}
         {live && <span className="small faint">Während einer Durchführung wird nicht abgeglichen.</span>}
 
-        <div className="row">
-          <button className="btn btn-primary" onClick={() => void start()} disabled={!pdf || !pptx || busy || live}>
-            <RefreshCw /> Abgleichen
-          </button>
+        <div className="actions">
           {linked && (
-            <button className="btn btn-ghost" onClick={() => void unlink()} disabled={busy}>
+            <button className="btn btn-ghost actions-start" onClick={() => void unlink()} disabled={busy}>
               <Unlink /> Verknüpfung lösen
             </button>
           )}
+          <button className="btn btn-primary" onClick={() => void start()} disabled={!pdf || !pptx || busy || live}>
+            <BusyIcon busy={busy}>
+              <RefreshCw />
+            </BusyIcon>{' '}
+            {busy ? 'Gleiche ab …' : 'Abgleichen'}
+          </button>
         </div>
       </div>
     </div>

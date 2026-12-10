@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { Printer } from 'lucide-react';
 import { useParams } from 'react-router';
 import { LegalLinks } from '../components/LegalLinks.tsx';
-import { ProtocolView, printProtocol, type ProtocolData } from '../components/protocol/ProtocolView.tsx';
+import { PrintButton, ProtocolView, type ProtocolData } from '../components/protocol/ProtocolView.tsx';
 import { FullScreenSpinner } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 
@@ -39,10 +38,8 @@ export default function ProtocolSharePage() {
         toolbar={
           <div className="protocol-toolbar no-print">
             <span className="grow" />
-            <span className="small faint">Im Druckdialog „Als PDF sichern“ wählen.</span>
-            <button className="btn btn-primary" onClick={() => void printProtocol()}>
-              <Printer /> Als PDF speichern
-            </button>
+            <span className="small faint">Im Druckdialog „Als PDF speichern“ wählen.</span>
+            <PrintButton />
           </div>
         }
       />

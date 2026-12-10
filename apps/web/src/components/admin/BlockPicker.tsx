@@ -12,10 +12,10 @@ import {
   type SlideSchedule,
 } from '@slides/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Blocks, Trash2, X } from 'lucide-react';
+import { Blocks, Plus, Trash2, X } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
-import { useToast } from '../ui.tsx';
+import { BusyIcon, useToast } from '../ui.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 /**
@@ -174,12 +174,15 @@ export function BuiltinBlockList({
         {taken.some((b) => b.trim().toLowerCase() === asking.board.trim().toLowerCase()) && (
           <span className="small faint">Diese Wand gibt es schon – die neuen Folien arbeiten dann mit denselben Karten.</span>
         )}
-        <div className="row">
-          <button className="btn btn-primary btn-small" type="submit" disabled={disabled || !asking.board.trim()}>
-            Einfügen
-          </button>
-          <button className="btn btn-small" type="button" onClick={() => setAsking(null)}>
+        <div className="actions">
+          <button className="btn btn-ghost btn-small" type="button" onClick={() => setAsking(null)}>
             Abbrechen
+          </button>
+          <button className="btn btn-primary btn-small" type="submit" disabled={disabled || !asking.board.trim()}>
+            <BusyIcon busy={disabled}>
+              <Plus />
+            </BusyIcon>{' '}
+            Einfügen
           </button>
         </div>
       </form>
@@ -331,8 +334,8 @@ export function SaveBlockDialog({
           {usable.length > MAX_BATCH_SLIDES && ` – höchstens ${MAX_BATCH_SLIDES} Folien`}. Antworten und Ergebnisse werden nicht
           gespeichert.
         </p>
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button className="btn" type="button" onClick={onClose}>
+        <div className="actions">
+          <button className="btn btn-ghost" type="button" onClick={onClose}>
             Abbrechen
           </button>
           <button
@@ -340,7 +343,10 @@ export function SaveBlockDialog({
             type="submit"
             disabled={save.isPending || !name.trim() || usable.length === 0 || usable.length > MAX_BATCH_SLIDES}
           >
-            Speichern
+            <BusyIcon busy={save.isPending}>
+              <Blocks />
+            </BusyIcon>{' '}
+            {save.isPending ? 'Speichere …' : 'Speichern'}
           </button>
         </div>
       </form>

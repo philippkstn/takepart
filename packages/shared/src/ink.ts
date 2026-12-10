@@ -75,8 +75,19 @@ export function takeInk(pending: PendingInk): InkEvent[] {
  * seinem eigenen Seitenverhältnis mittig hinein (Letterbox). Ergebnis in
  * Bühnen-Koordinaten (0…1) – das Handy zeigt genau diesen Ausschnitt.
  */
+/**
+ * Seitenverhältnis eines Folienbilds für die Bühne. Fast 16:9 (Rundung beim Rendern, z. B.
+ * 1920 × 1081) gilt als genau 16:9 – sonst zeigte die Bühne links und rechts haarfeine schwarze
+ * Ränder. Die Verzerrung bleibt unter 1,5 % und ist nicht sichtbar.
+ */
+export function slideRatio(width: number, height: number): number {
+  if (!(width > 0 && height > 0)) return STAGE_RATIO;
+  const ratio = width / height;
+  return Math.abs(ratio / STAGE_RATIO - 1) < 0.015 ? STAGE_RATIO : ratio;
+}
+
 export function slideFrame(width: number, height: number): { x: number; y: number; w: number; h: number } {
-  const ratio = width > 0 && height > 0 ? width / height : STAGE_RATIO;
+  const ratio = slideRatio(width, height);
   if (ratio >= STAGE_RATIO) {
     const h = STAGE_RATIO / ratio;
     return { x: 0, y: (1 - h) / 2, w: 1, h };

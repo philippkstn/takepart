@@ -60,7 +60,7 @@ export function PauseControl({ view, offset, command }: { view: HostView; offset
         <button className="btn btn-small" onClick={() => void command({ action: 'pause-extend', seconds: 300 })} title="Fünf Minuten mehr">
           +5 Min.
         </button>
-        <button className="btn btn-small btn-ink" onClick={() => void command({ action: 'pause-end' })} title="Pause beenden (Taste Z)">
+        <button className="btn btn-small btn-on" onClick={() => void command({ action: 'pause-end' })} title="Pause beenden (Taste Z)">
           <Square /> Pause beenden
         </button>
       </span>

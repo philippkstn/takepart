@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Check, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Spinner, useToast } from '../../components/ui.tsx';
+import { BusyIcon, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { authStatus, MIN_PASSWORD_LENGTH, passkeyError, registerPasskey, type Account } from '../../lib/passkey.ts';
 import { BrandSettings } from './BrandSettings.tsx';
@@ -102,6 +102,9 @@ function AccountSettings({ account, hasPasskey }: { account: Account; hasPasskey
           style={{ alignSelf: 'end' }}
           disabled={rename.isPending || username.trim().length < 2 || username.trim() === account.username}
         >
+          <BusyIcon busy={rename.isPending}>
+            <Check />
+          </BusyIcon>{' '}
           Speichern
         </button>
       </form>
@@ -121,14 +124,11 @@ function AccountSettings({ account, hasPasskey }: { account: Account; hasPasskey
             required
           />
         </label>
-        <div className="row">
-          <button className="btn btn-primary" disabled={savePassword.isPending || password.length < MIN_PASSWORD_LENGTH}>
-            {account.hasPassword ? 'Passwort ändern' : 'Passwort anlegen'}
-          </button>
+        <div className="actions">
           {account.hasPassword && (
             <button
               type="button"
-              className="btn btn-ghost"
+              className="btn btn-ghost actions-start"
               disabled={!hasPasskey || removePassword.isPending}
               onClick={async () =>
                 (await confirm({
@@ -142,6 +142,12 @@ function AccountSettings({ account, hasPasskey }: { account: Account; hasPasskey
               <Trash2 /> Passwort entfernen
             </button>
           )}
+          <button className="btn btn-primary" disabled={savePassword.isPending || password.length < MIN_PASSWORD_LENGTH}>
+            <BusyIcon busy={savePassword.isPending}>
+              <KeyRound />
+            </BusyIcon>{' '}
+            {account.hasPassword ? 'Passwort ändern' : 'Passwort anlegen'}
+          </button>
         </div>
         {account.hasPassword && !hasPasskey && (
           <p className="small faint">Entfernen geht erst, wenn ein Passkey hinterlegt ist – sonst könntest du dich nicht mehr anmelden.</p>
@@ -224,8 +230,11 @@ function PasskeySettings({ list, loading, hasPassword }: { list: Passkey[] | und
           onChange={(e) => setLabel(e.target.value)}
           maxLength={100}
         />
-        <button className="btn btn-primary" onClick={add} disabled={busy}>
-          <Plus /> Passkey hinzufügen
+        <button className="btn" onClick={add} disabled={busy}>
+          <BusyIcon busy={busy}>
+            <Plus />
+          </BusyIcon>{' '}
+          Passkey hinzufügen
         </button>
       </div>
     </section>

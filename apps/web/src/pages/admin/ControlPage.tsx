@@ -36,7 +36,7 @@ import { SlideResultsView } from '../../components/Results.tsx';
 import { SlideIcon } from '../../components/slideIcons.tsx';
 import { InkInput, InkOverlay, type InkTool } from '../../components/Ink.tsx';
 import { Stage } from '../../components/Stage.tsx';
-import { ConnectionBadge, formatCode, FullScreenSpinner, joinHost, useToast } from '../../components/ui.tsx';
+import { BusyIcon, ConnectionBadge, formatCode, FullScreenSpinner, joinHost, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { useLive } from '../../lib/live.ts';
 import { isBoolean, isNumber, usePref } from '../../lib/prefs.ts';
@@ -70,6 +70,8 @@ export default function ControlPage() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [endingRehearsal, setEndingRehearsal] = useState(false);
+  /** Durchführung wird gerade beendet bzw. gelöscht (Spinner am Beenden-Knopf) */
+  const [ending, setEnding] = useState(false);
   // Folienübersicht: am Desktop ein-/ausklappbar (gemerkt), auf iPad/Handy eine Schublade
   const [slidesOpen, setSlidesOpen] = usePref('control-slides', true, isBoolean);
   const [drawer, setDrawer] = useState(false);
@@ -122,6 +124,7 @@ export default function ControlPage() {
   /** Probelauf: beenden und standardmäßig gleich löschen (Rückfrage im Dialog) */
   const endRehearsal = async (remove: boolean) => {
     setEndingRehearsal(false);
+    setEnding(true);
     try {
       if (remove) {
         await api(`/api/runs/${runId}`, { method: 'DELETE' });
@@ -132,6 +135,7 @@ export default function ControlPage() {
       }
     } catch (err) {
       toast(errorMessage(err), 'error');
+      setEnding(false);
     }
   };
 
@@ -149,11 +153,13 @@ export default function ControlPage() {
       confirmLabel: 'Beenden',
     });
     if (!ok) return;
+    setEnding(true);
     try {
       await api(`/api/runs/${runId}/end`, { body: {} });
       navigate(`/admin/runs/${runId}`);
     } catch (err) {
       toast(errorMessage(err), 'error');
+      setEnding(false);
     }
   };
 
@@ -228,8 +234,10 @@ export default function ControlPage() {
             <RefreshCw />
           </button>
           {!ended && (
-            <button className="icon-btn icon-btn-danger" onClick={end} title="Beenden" aria-label="Beenden">
-              <Square />
+            <button className="icon-btn icon-btn-danger" onClick={end} disabled={ending} title="Beenden" aria-label="Beenden">
+              <BusyIcon busy={ending}>
+                <Square />
+              </BusyIcon>
             </button>
           )}
         </div>
@@ -329,7 +337,7 @@ export default function ControlPage() {
               )}
             </span>
             <button
-              className="btn btn-large btn-ink"
+              className="btn btn-large btn-ink control-next"
               onClick={() => step(1)}
               disabled={ended || (view.slideIndex >= view.slideCount - 1 && build >= builds)}
               aria-label={build < builds ? 'Nächste Animation' : 'Nächste Folie'}
@@ -352,13 +360,15 @@ export default function ControlPage() {
               <>
                 <ControlGroup label="Beamer">
                   <button
-                    className={`btn btn-small ${view.resultsVisible ? '' : 'btn-ink'}`}
+                    className={`btn btn-small ${view.resultsVisible ? '' : 'btn-on'}`}
+                    aria-pressed={!view.resultsVisible}
                     onClick={() => command({ action: 'results', visible: !view.resultsVisible })}
                   >
                     {view.resultsVisible ? <EyeOff /> : <Eye />} {view.resultsVisible ? 'Ergebnisse verbergen' : 'Ergebnisse zeigen'}
                   </button>
                   <button
-                    className={`btn btn-small ${view.showJoin ? 'btn-ink' : ''}`}
+                    className={`btn btn-small ${view.showJoin ? 'btn-on' : ''}`}
+                    aria-pressed={view.showJoin}
                     onClick={() => command({ action: 'join', visible: !view.showJoin })}
                   >
                     <QrIcon /> {view.showJoin ? 'Beitritt ausblenden' : 'Beitritt zeigen'}
@@ -380,15 +390,16 @@ export default function ControlPage() {
                     </button>
                   </span>
                   {view.spotlight && (
-                    <button className="btn btn-small btn-ink" onClick={() => command({ action: 'spotlight', postId: null })}>
-                      <X /> Einblendung beenden
+                    <button className="btn btn-small btn-on" onClick={() => command({ action: 'spotlight', postId: null })}>
+                      <X /> Großansicht beenden
                     </button>
                   )}
                 </ControlGroup>
                 {slide && slide.type !== 'content' && slide.type !== 'image' && (
                   <ControlGroup label="Folie">
                     <button
-                      className={`btn btn-small ${view.locked ? 'btn-ink' : ''}`}
+                      className={`btn btn-small ${view.locked ? 'btn-on' : ''}`}
+                      aria-pressed={view.locked}
                       onClick={() => command({ action: 'lock', slideId: slide.id, locked: !view.locked })}
                     >
                       {view.locked ? <LockOpen /> : <Lock />} {view.locked ? 'Antworten wieder öffnen' : 'Antworten schließen'}
@@ -465,7 +476,14 @@ export default function ControlPage() {
         {!narrow && <PanelResizer width={panelWidth} onWidth={setPanelWidth} />}
         <PresenterSidebar view={view} build={build} builds={builds}>
           {slide && <LiveRunNote runId={runId} slideId={slide.id} />}
-          {slide ? <Panel view={view} command={command} busy={busy} /> : <p className="muted">Keine Folie ausgewählt.</p>}
+          {/* Bietet die Folie einen Hauptschritt an (btn-primary), tritt „Weiter“ zurück – siehe .control-next */}
+          {slide ? (
+            <div className="control-panel">
+              <Panel view={view} command={command} busy={busy} />
+            </div>
+          ) : (
+            <p className="muted">Keine Folie ausgewählt.</p>
+          )}
         </PresenterSidebar>
       </div>
     </div>
@@ -525,7 +543,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
           ) : (
             <>
               <button
-                className={`btn ${s.revealed ? '' : 'btn-primary'}`}
+                className="btn"
                 onClick={() => command({ action: 'sentence-reveal', slideId: slide.id, revealed: !s.revealed })}
                 disabled={busy}
               >
@@ -538,7 +556,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
                     {top.map((w) => (
                       <button
                         key={w.key}
-                        className="btn btn-primary"
+                        className="btn"
                         disabled={busy}
                         onClick={() => command({ action: 'sentence-append', slideId: slide.id, word: w.word })}
                       >
@@ -621,7 +639,8 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
             )}
             {q.revealed && (
               <button
-                className={`btn ${view.state.leaderboard ? 'btn-ink' : 'btn-primary'}`}
+                className={`btn ${view.state.leaderboard ? 'btn-on' : ''}`}
+                aria-pressed={view.state.leaderboard}
                 onClick={() => command({ action: 'leaderboard', visible: !view.state.leaderboard })}
               >
                 <Trophy /> {view.state.leaderboard ? 'Rangliste ausblenden' : 'Rangliste zeigen'}
@@ -962,7 +981,7 @@ function HandoutToggle({ runId, url }: { runId: number; url: string | null }) {
   return (
     <span className="row" style={{ gap: 4 }}>
       <button
-        className={`btn btn-small ${url ? 'btn-ink' : ''}`}
+        className={`btn btn-small ${url ? 'btn-on' : ''}`}
         onClick={toggle}
         disabled={busy}
         title="Folien und zusammengefasste Ergebnisse für Teilnehmende"

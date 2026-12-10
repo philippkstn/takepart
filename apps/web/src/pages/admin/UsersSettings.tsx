@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, Plus, Trash2, UserRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Spinner, useToast } from '../../components/ui.tsx';
+import { BusyIcon, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { MIN_PASSWORD_LENGTH } from '../../lib/passkey.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
@@ -154,6 +154,9 @@ export function UsersSettings({ ownId }: { ownId: number }) {
                     autoFocus
                   />
                   <button className="btn btn-primary" disabled={update.isPending || newPassword.length < MIN_PASSWORD_LENGTH}>
+                    <BusyIcon busy={update.isPending}>
+                      <KeyRound />
+                    </BusyIcon>{' '}
                     Setzen
                   </button>
                 </form>
@@ -175,7 +178,7 @@ export function UsersSettings({ ownId }: { ownId: number }) {
           <input
             className="input grow"
             type="password"
-            placeholder={`Startpasswort (mind. ${MIN_PASSWORD_LENGTH} Zeichen)`}
+            placeholder={`Startpasswort (mindestens ${MIN_PASSWORD_LENGTH} Zeichen)`}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"
@@ -188,11 +191,11 @@ export function UsersSettings({ ownId }: { ownId: number }) {
             Admin
           </label>
           <span className="grow" />
-          <button
-            className="btn btn-primary"
-            disabled={create.isPending || username.trim().length < 2 || password.length < MIN_PASSWORD_LENGTH}
-          >
-            <Plus /> Konto anlegen
+          <button className="btn" disabled={create.isPending || username.trim().length < 2 || password.length < MIN_PASSWORD_LENGTH}>
+            <BusyIcon busy={create.isPending}>
+              <Plus />
+            </BusyIcon>{' '}
+            Konto anlegen
           </button>
         </div>
       </form>

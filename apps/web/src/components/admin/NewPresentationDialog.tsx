@@ -1,6 +1,7 @@
 import { BLANK_TEMPLATE_ID, DEFAULT_TEMPLATE_ID, templateMinutes, TEMPLATES } from '@slides/shared';
 import { useMutation } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
+import { BusyIcon } from '../ui.tsx';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api, errorMessage } from '../../lib/api.ts';
@@ -73,12 +74,15 @@ export function NewPresentationDialog({ onClose }: { onClose: () => void }) {
         </fieldset>
         <p className="small faint">Jede Vorlage bringt Notizen und Zeitplan mit – alles lässt sich danach ändern.</p>
         {error && <div className="error-box">{error}</div>}
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <div className="actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Abbrechen
           </button>
           <button className="btn btn-primary" disabled={create.isPending}>
-            <Plus /> {create.isPending ? 'Lege an …' : 'Anlegen'}
+            <BusyIcon busy={create.isPending}>
+              <Plus />
+            </BusyIcon>{' '}
+            {create.isPending ? 'Lege an …' : 'Anlegen'}
           </button>
         </div>
       </form>
