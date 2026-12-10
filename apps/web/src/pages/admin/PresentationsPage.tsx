@@ -4,6 +4,7 @@ import { ROLE_LABELS, can, type PresentationRole } from '@slides/shared';
 import { Copy, Download, Eye, FlaskConical, Pencil, Play, Plus, Radio, Sparkles, Trash2, Upload, UserMinus, Users } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { DownloadButton } from '../../components/admin/DownloadButton.tsx';
 import { NewPresentationDialog } from '../../components/admin/NewPresentationDialog.tsx';
 import { formatCode, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
@@ -167,15 +168,14 @@ export default function PresentationsPage() {
                   </button>
                 )}
                 {can(p.role, 'edit') && (
-                  <a
+                  <DownloadButton
                     className="icon-btn"
                     href={`/api/presentations/${p.id}/export`}
-                    download
-                    aria-label="Exportieren"
+                    icon={<Upload />}
+                    fallbackName="praesentation.takepart"
+                    ariaLabel="Exportieren"
                     title="Exportieren – mit allen Durchführungen, Namen und Antworten"
-                  >
-                    <Upload />
-                  </a>
+                  />
                 )}
                 {p.role === 'owner' ? (
                   <button

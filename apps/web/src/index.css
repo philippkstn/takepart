@@ -683,6 +683,18 @@ a.pill:hover {
     transform: rotate(360deg);
   }
 }
+/* In Knöpfen so groß wie das Symbol, an dessen Stelle er steht */
+.btn .spinner {
+  width: 1.15em;
+  height: 1.15em;
+  border-width: 2px;
+  flex-shrink: 0;
+}
+.icon-btn .spinner {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+}
 .center-screen {
   min-height: 100dvh;
   display: grid;

@@ -2,6 +2,7 @@ import type { BoardConfig, BoardSummary, PublicSlide, SlideResults, SlideType } 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronUp, FileText, Radio, Trash2, Upload } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { DownloadButton } from '../../components/admin/DownloadButton.tsx';
 import { BoardProtocol } from '../../components/board/BoardProtocol.tsx';
 import { FollowupButton, ProtocolShare, type ProtocolShareState } from '../../components/protocol/ProtocolShare.tsx';
 import { RunNoteEditor } from '../../components/protocol/RunNoteEditor.tsx';
@@ -86,9 +87,14 @@ export default function ArchivePage() {
             <FileText /> Fotoprotokoll (PDF)
           </Link>
           <FollowupButton runId={run.id} />
-          <a className="btn" href={`/api/runs/${run.id}/export.csv`} download>
-            <Upload /> CSV-Export
-          </a>
+          <DownloadButton
+            href={`/api/runs/${run.id}/export.csv`}
+            icon={<Upload />}
+            busyLabel="Erstelle CSV …"
+            fallbackName={`ergebnisse-${run.id}.csv`}
+          >
+            CSV-Export
+          </DownloadButton>
           <button
             className="btn btn-danger"
             onClick={async () =>
