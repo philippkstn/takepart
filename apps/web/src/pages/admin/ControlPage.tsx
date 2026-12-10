@@ -765,12 +765,12 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
             <p className="small muted">Diese Folie hat noch keine Dateien oder Links – im Editor hinzufügen.</p>
           ) : released ? (
             <>
-              <p className="small muted">Auf allen Handys oben unter „Dateien“ – auch auf den folgenden Folien.</p>
+              <p className="small muted">Bei allen Teilnehmenden oben unter „Dateien“ – auch auf den folgenden Folien.</p>
               <div className="row">
                 <button
                   className="btn btn-small btn-ghost"
                   disabled={busy}
-                  title="Blendet „Dateien“ auf den Handys aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
+                  title="Blendet „Dateien“ bei den Teilnehmenden aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
                   onClick={() => toggle(false)}
                 >
                   <Undo2 /> Freigabe zurücknehmen
@@ -780,7 +780,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
           ) : (
             <>
               <p className="small muted">
-                {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe auf allen Handys oben unter „Dateien“.
+                {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe bei allen Teilnehmenden oben unter „Dateien“.
               </p>
               <button className="btn btn-primary" disabled={busy} onClick={() => toggle(true)}>
                 <Download /> Freigeben

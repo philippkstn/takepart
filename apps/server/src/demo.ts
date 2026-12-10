@@ -246,7 +246,7 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
       task: 'Im Editor lassen sich hier Dateien hochladen (PDF, Word …) oder Links zu SharePoint/OneDrive eintragen.',
     },
     notes:
-      'Im Steuerpult „Freigeben“ – danach finden alle die Unterlagen auf dem Handy oben unter „Dateien“, auch auf den folgenden Folien.',
+      'Im Steuerpult „Freigeben“ – danach finden alle die Unterlagen oben unter „Dateien“, auch auf den folgenden Folien.',
   },
   { type: 'qa', config: { title: 'Eure Fragen', moderated: true } },
   { type: 'feedback', config: { question: 'Wie hat dir der Vortrag gefallen?', withComment: true } },

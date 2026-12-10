@@ -731,7 +731,7 @@ function DownloadForm({ value, onChange, more, presentationId }: FormProps<'down
       </div>
 
       <p className="small faint">
-        Erst nach der Freigabe im Steuerpult erscheinen Dateien und Links auf den Handys – oben unter „Dateien“, auf jeder Folie. Der
+        Erst nach der Freigabe im Steuerpult erscheinen Dateien und Links bei den Teilnehmenden – oben unter „Dateien“, auf jeder Folie. Der
         Beamer zeigt nur die Namen.
       </p>
       {more(
