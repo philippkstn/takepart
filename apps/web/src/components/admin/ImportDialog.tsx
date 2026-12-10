@@ -32,7 +32,8 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
   const [pptx, setPptx] = useState<File | null>(() => initialFiles?.find(isPptx) ?? null);
   const [phase, setPhase] = useState<Phase>({ step: 'idle' });
   const [error, setError] = useState<string | null>(null);
-  const [includeHidden, setIncludeHidden] = useState(false);
+  // Ausgeblendete Folien kommen standardmäßig mit – ausgeblendet wie in der Quelle
+  const [includeHidden, setIncludeHidden] = useState(true);
   const [withBuilds, setWithBuilds] = useState(true);
   const busy = phase.step !== 'idle';
 
@@ -47,7 +48,15 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
         slides = await extractPptxNotes(pptx);
       }
       let plan: NotesPlan | null = null;
-      const items: { asset: string; width: number; height: number; title: string; notes: string; builds?: BuildsConfig }[] = [];
+      const items: {
+        asset: string;
+        width: number;
+        height: number;
+        title: string;
+        notes: string;
+        builds?: BuildsConfig;
+        skipped?: boolean;
+      }[] = [];
       let animated = 0;
       let skippedRegions = 0;
       // Aufbau-Bereiche einer Seite – nur bei sicherer Zuordnung zur PPTX-Folie
@@ -76,6 +85,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
           title: page.title,
           notes: plan!.pages[page.index]?.notes ?? '',
           builds,
+          ...(plan!.pages[page.index]?.slide?.hidden && { skipped: true }),
         });
         setPhase({ step: 'pages', done: items.length, total: wanted });
       }
@@ -87,6 +97,8 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
           note = `Die PowerPoint hat ${slides.length} Folien (${visible} sichtbar), das PDF ${done.pages.length} Seiten. Die Notizen wurden der Reihe nach zugeordnet – bitte kurz prüfen.`;
         } else if (done.skippedHidden > 0) {
           note = `${done.skippedHidden} ausgeblendete Folien wurden übersprungen.`;
+        } else if (items.some((it) => it.skipped)) {
+          note = `${items.filter((it) => it.skipped).length} Folien sind ausgeblendet wie in der Präsentation – „Weiter“ überspringt sie.`;
         }
       }
       if (animated > 0) note = [note, `${animated} Folien mit Animationen übernommen.`].filter(Boolean).join(' ');
@@ -159,9 +171,9 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
           <label className="switch small">
             <input type="checkbox" checked={includeHidden} disabled={busy} onChange={(e) => setIncludeHidden(e.target.checked)} />
             <span>
-              Ausgeblendete Folien mit importieren
+              Ausgeblendete Folien übernehmen
               <span className="faint" style={{ display: 'block' }}>
-                Nur relevant, wenn das PDF sie enthält (z. B. Export aus Google Slides)
+                Bleiben ausgeblendet – nur möglich, wenn das PDF sie enthält (z. B. Export aus Google Slides)
               </span>
             </span>
           </label>

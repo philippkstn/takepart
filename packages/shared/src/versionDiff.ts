@@ -17,6 +17,8 @@ export interface VersionSlide {
   sourceKey: string | null;
   /** Abschnitt, der an dieser Folie beginnt (fehlt in älteren Versionen und ohne Abschnitt) */
   section?: string | null;
+  /** Ausgeblendet (beim Blättern übersprungen; fehlt in älteren Versionen und bei sichtbaren Folien) */
+  skipped?: boolean;
 }
 
 export interface VersionSnapshot {
@@ -59,6 +61,7 @@ function changedFields(a: VersionSlide, b: VersionSlide): string[] {
   if (a.notes !== b.notes) keys.push('notes');
   if (!sameValue(a.schedule, b.schedule)) keys.push('schedule');
   if ((a.section ?? null) !== (b.section ?? null)) keys.push('section');
+  if (!!a.skipped !== !!b.skipped) keys.push('skipped');
   return keys;
 }
 
@@ -118,6 +121,7 @@ export const CHANGE_FIELD_LABELS: Record<string, string> = {
   notes: 'Notizen',
   schedule: 'Ablaufplan',
   section: 'Abschnitt',
+  skipped: 'Ausgeblendet',
   position: 'Reihenfolge',
   startHidden: 'Aufdecken',
   showJoin: 'Beitritt',

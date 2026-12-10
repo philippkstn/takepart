@@ -8,6 +8,7 @@ import { touchOf, touchPresentation, type EditHub } from './editing.ts';
 import type { LiveHub } from './live.ts';
 import { insertSlide, renumber } from './presentations.ts';
 import { keepSections } from './sections.ts';
+import { loadSkipped } from './skipped.ts';
 import { snapshotVersion } from './versions.ts';
 
 /**
@@ -368,6 +369,8 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
             applyItem.extend({
               before: z.number().int().optional(),
               after: z.number().int().optional(),
+              // In der Quelle ausgeblendet
+              skipped: z.boolean().optional(),
             }),
           )
           .max(300),
@@ -376,6 +379,15 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         order: z.array(z.number().int()).max(1000).nullable().default(null),
         /** PowerPoint: Name der abgeglichenen Datei – erst nach Erfolg gespeichert */
         name: z.string().trim().min(1).max(500).optional(),
+        /**
+         * Sichtbarkeit wie in der Quelle je zugeordneter Folie. Fehlt das Feld (älterer Client),
+         * bleibt sie, wie sie ist – und ausgeblendete Folien werden nicht entfernt: ältere Clients
+         * ließen ausgeblendete Seiten weg und hielten sie deshalb für gelöscht.
+         */
+        skipped: z
+          .array(z.object({ slideId: z.number().int(), skipped: z.boolean() }))
+          .max(1000)
+          .optional(),
       })
       .parse(request.body);
 
@@ -405,12 +417,14 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
     if (current.synced_hash !== body.baseHash) {
       return reply.code(409).send({ error: 'Die Präsentation wurde gerade schon abgeglichen' });
     }
+    const skippedNow = await loadSkipped(db, id);
+    const skipChanges = (body.skipped ?? []).filter((c) => skippedNow.has(c.slideId) !== c.skipped);
     // Version nur, wenn sich an den Folien etwas ändert
-    if (body.replace.length + body.insert.length + body.remove.length + body.keys.length > 0 || body.order) {
+    if (body.replace.length + body.insert.length + body.remove.length + body.keys.length + skipChanges.length > 0 || body.order) {
       await snapshotVersion(db, id, current.kind === 'file' ? 'powerpoint' : 'google', touchOf(request));
     }
 
-    type Result = { kept: number[]; replaced: number } | { error: string; status: number };
+    type Result = { kept: number[]; replaced: number; hidden: number; shown: number } | { error: string; status: number };
     const result = await transaction(db, async (conn: Conn): Promise<Result> => {
       // Erneut unter Sperre prüfen: zwei Editoren könnten gleichzeitig abgleichen
       const locked = await one<{ synced_hash: string | null }>(
@@ -426,7 +440,14 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       );
       const pageHashes = new Map(rows.map((r) => [r.id, r.source_hash]));
       const images = new Map(rows.filter((r) => r.type === 'image').map((r) => [r.id, json<Record<string, unknown>>(r.config)]));
-      if ([...body.replace.map((r) => r.slideId), ...body.keys.map((k) => k.slideId), ...body.remove].some((sid) => !images.has(sid))) {
+      if (
+        [
+          ...body.replace.map((r) => r.slideId),
+          ...body.keys.map((k) => k.slideId),
+          ...(body.skipped ?? []).map((c) => c.slideId),
+          ...body.remove,
+        ].some((sid) => !images.has(sid))
+      ) {
         return { error: 'Die Folien haben sich inzwischen geändert – bitte erneut abgleichen', status: 409 };
       }
       // Vor jedem Schreiben: ein zurückgegebener Fehler bricht die Transaktion nicht ab
@@ -456,6 +477,9 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       }
 
       for (const k of body.keys) await exec(conn, 'UPDATE slides SET source_key = ? WHERE id = ?', [k.sourceKey, k.slideId]);
+      for (const c of skipChanges) {
+        await exec(conn, 'UPDATE slides SET skipped = ?, rev = rev + 1 WHERE id = ?', [c.skipped ? 1 : 0, c.slideId]);
+      }
 
       // Löschen nur ohne Ergebnisse
       const withResults = new Set(
@@ -471,7 +495,8 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
               )
             ).map((r) => r.slide_id),
       );
-      const drop = body.remove.filter((sid) => !withResults.has(sid));
+      // Älterer Client ohne Sichtbarkeit: ausgeblendete Folien nie entfernen (siehe `skipped`)
+      const drop = body.remove.filter((sid) => !withResults.has(sid) && (body.skipped !== undefined || !skippedNow.has(sid)));
       if (drop.length > 0) {
         // Abschnitte gehen an die nächste verbleibende Folie, statt mit der Google-Seite zu verschwinden
         await keepSections(conn, id, drop);
@@ -488,6 +513,9 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
           'image',
           { asset: it.asset, width: it.width, height: it.height, title: it.title.trim().slice(0, 200), builds: it.builds },
           it.notes,
+          undefined,
+          null,
+          it.skipped ?? false,
         );
         const newId = created.insertId;
         await exec(conn, 'UPDATE slides SET source_key = ?, source_hash = ? WHERE id = ?', [it.sourceKey, it.pageHash, newId]);
@@ -508,10 +536,27 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
            file_id = IF(kind = 'file' AND ? IS NOT NULL, ?, file_id) WHERE presentation_id = ?`,
         [body.hash, fileName, fileName, id],
       );
-      return { kept: [...withResults], replaced };
+      return {
+        kept: [...withResults],
+        replaced,
+        hidden: skipChanges.filter((c) => c.skipped).length,
+        shown: skipChanges.filter((c) => !c.skipped).length,
+      };
     });
     if ('error' in result) return reply.code(result.status).send({ error: result.error });
-    await touchPresentation(db, live, edits, id, touchOf(request), { structure: true, source: true });
-    return { ok: true, kept: result.kept, replaced: result.replaced, source: await sourceInfo(db, id) };
+    // Nur Sichtbarkeit geprüft und nichts geändert (Google, PDF gleich): kein Hinweis an Editoren/Durchführungen
+    const nothing =
+      body.hash === body.baseHash &&
+      body.replace.length + body.insert.length + body.remove.length + body.keys.length + skipChanges.length === 0 &&
+      !body.order;
+    if (!nothing) await touchPresentation(db, live, edits, id, touchOf(request), { structure: true, source: true });
+    return {
+      ok: true,
+      kept: result.kept,
+      replaced: result.replaced,
+      hidden: result.hidden,
+      shown: result.shown,
+      source: await sourceInfo(db, id),
+    };
   });
 }

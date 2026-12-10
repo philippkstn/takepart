@@ -1,5 +1,6 @@
 import {
   planNotes,
+  syncEntries,
   planSync,
   type BuildsConfig,
   type NotesPlan,
@@ -39,6 +40,9 @@ export interface SyncResult {
   /** In Google gelöscht, aber wegen Ergebnissen behalten */
   kept: number;
   unchanged: number;
+  /** Wie in der Quelle aus- bzw. eingeblendet (vorhandene Folien) */
+  hidden?: number;
+  shown?: number;
   /** PDF bytegleich zum letzten Abgleich – nichts getan */
   noChange?: boolean;
 }
@@ -99,13 +103,37 @@ export async function syncFromGoogle(options: SyncOptions): Promise<SyncResult> 
   onProgress({ step: 'download' });
   const pdf = await download(presentationId, 'pdf');
   if (!pdf.hash) throw new Error('Google hat keine Prüfsumme geliefert');
-  // Unverändert seit dem letzten Abgleich: nichts rendern, keine Version
+  const pptx = await download(presentationId, 'pptx');
+  // PDF unverändert seit dem letzten Abgleich: nichts rendern. Das Google-PDF enthält auch
+  // ausgeblendete Folien – Aus-/Einblenden ändert es nicht, nur die PPTX sagt es.
   if (pdf.hash === baseHash && !force) {
     const images = slides.filter((s) => s.type === 'image').length;
-    return { replaced: 0, inserted: 0, removed: 0, kept: 0, unchanged: images, noChange: true };
+    const { hidden, shown } = await syncVisibility(options, pptx.file, pdf.hash);
+    return { replaced: 0, inserted: 0, removed: 0, kept: 0, unchanged: images, hidden, shown, noChange: hidden + shown === 0 };
   }
-  const pptx = await download(presentationId, 'pptx');
   return syncDeck(options, { pdf: pdf.file, pptx: pptx.file, hash: pdf.hash, kind: 'google' });
+}
+
+/** Nur die Sichtbarkeit verknüpfter Folien aus der PPTX übernehmen (Google, PDF unverändert) */
+async function syncVisibility(options: SyncOptions, pptx: File, hash: string): Promise<{ hidden: number; shown: number }> {
+  const info = await extractPptxNotes(pptx);
+  const hiddenOf = new Map(info.flatMap((s) => (s.sourceKey ? [[s.sourceKey, s.hidden] as const] : [])));
+  const skipped = options.slides.flatMap((s) => {
+    const key = options.sources[s.id]?.key;
+    const hidden = key ? hiddenOf.get(key) : undefined;
+    return hidden === undefined ? [] : [{ slideId: s.id, skipped: hidden }];
+  });
+  if (skipped.length === 0) return { hidden: 0, shown: 0 };
+  try {
+    const res = await api<{ hidden?: number; shown?: number }>(`/api/presentations/${options.presentationId}/source/apply`, {
+      body: { baseHash: options.baseHash, hash, replace: [], keys: [], insert: [], remove: [], order: null, skipped },
+    });
+    return { hidden: res.hidden ?? 0, shown: res.shown ?? 0 };
+  } catch (err) {
+    // Während einer Durchführung oder gleichzeitig abgeglichen: Sichtbarkeit beim nächsten Mal
+    if (err instanceof ApiError && err.status === 409) return { hidden: 0, shown: 0 };
+    throw err;
+  }
 }
 
 /**
@@ -188,7 +216,7 @@ async function syncDeck(
   const info = await extractPptxNotes(pptx);
   const titles = await pdfPageTitles(pdf);
   // Google-PDFs enthalten ausgeblendete Folien, PowerPoint-PDFs meist nicht – die PPTX sagt, welche
-  const plan: NotesPlan = planNotes(info, titles.length, false);
+  const plan: NotesPlan = planNotes(info, titles.length, true);
   // PDF ohne Text (Folienbilder aus dem Add-in): Überschrift aus dem Titelplatzhalter der PPTX
   titles.forEach((t, i) => {
     if (!t) titles[i] = plan.pages[i]?.slide?.title ?? '';
@@ -197,13 +225,19 @@ async function syncDeck(
   // geladenen Dateien und wären nach dem Duplizieren einer Folie doppelt
   const keyOf = (slide: PptxSlideInfo | null | undefined) =>
     (kind === 'google' ? slide?.sourceKey : (slide?.pptKey ?? slide?.sourceKey)) ?? null;
-  const included = titles.map((_, i) => i).filter((i) => plan.pages[i]?.include ?? true);
-  const syncPages = included.map((i) => ({ key: keyOf(plan.pages[i]?.slide), title: titles[i] ?? '' }));
+  const keyedSlides = slides.some((s) => sources[s.id]?.key);
+  // Folien der Quelle in ihrer Reihenfolge; ausgeblendete ohne Seite im PDF (PowerPoint) nur,
+  // wenn schon verknüpft ist – sie halten dann ihre Folie fest und blenden sie aus
+  const entries = syncEntries(plan, info, keyedSlides);
+  const syncPages = entries.map((e) => ({
+    key: keyOf(e.slide),
+    // Ohne Seite nur über die Kennung zuordnen – über den Titel träfe es womöglich eine fremde Folie
+    title: e.pdfPage !== null ? (titles[e.pdfPage] ?? '') : '',
+  }));
 
   if (kind === 'file' && plan.mode === 'mismatch') throw mismatchError(titles.length, info);
   // Ohne verlässliche Zuordnung von Seiten zu Folien lieber abbrechen, als gekennzeichnete
   // Folien zu löschen und alles neu anzuhängen
-  const keyedSlides = slides.some((s) => sources[s.id]?.key);
   if (keyedSlides && (plan.mode === 'mismatch' || syncPages.every((p) => !p.key))) {
     throw new Error(
       `Die Seiten aus ${SOURCE_NAME[kind]} ließen sich den Folien nicht sicher zuordnen (PDF und PowerPoint-Datei passen nicht zusammen). ` +
@@ -238,15 +272,29 @@ async function syncDeck(
     );
   }
 
-  /** PDF-Seite → wofür sie gebraucht wird */
-  const slideOfPage = new Map(sync.replace.map((r) => [included[r.page]!, r.slideId]));
-  const insertOfPage = new Map(sync.insert.map((it) => [included[it.page]!, it]));
-  const keyOfPdfPage = new Map(included.map((pdfIndex, k) => [pdfIndex, syncPages[k]!.key]));
+  /** PDF-Seite → wofür sie gebraucht wird (bildlose Einträge brauchen keine Seite) */
+  const pdfPageOf = (entry: number) => entries[entry]?.pdfPage ?? null;
+  const slideOfPage = new Map(sync.replace.flatMap((r) => (pdfPageOf(r.page) === null ? [] : [[pdfPageOf(r.page)!, r.slideId] as const])));
+  // Neue Folien nur mit Bild – eine ausgeblendete Folie, die das PDF nicht enthält, lässt sich nicht anlegen
+  const insertOfPage = new Map(sync.insert.flatMap((it) => (pdfPageOf(it.page) === null ? [] : [[pdfPageOf(it.page)!, it] as const])));
+  const keyOfPdfPage = new Map(entries.flatMap((e, k) => (e.pdfPage === null ? [] : [[e.pdfPage, syncPages[k]!.key] as const])));
+  const hiddenOfPdfPage = new Map(entries.flatMap((e) => (e.pdfPage === null ? [] : [[e.pdfPage, e.hidden] as const])));
+  // Sichtbarkeit wie in der Quelle für jede zugeordnete Folie (auch unveränderte und solche ohne Seite)
+  const skipped = sync.replace.flatMap((r) => {
+    const hidden = entries[r.page]?.hidden ?? null;
+    return hidden === null ? [] : [{ slideId: r.slideId, skipped: hidden }];
+  });
+  // Bildlose Einträge: Kennung nachtragen wie bei unveränderten Seiten
+  const pagelessKeys = sync.replace.flatMap((r) =>
+    pdfPageOf(r.page) === null && (sources[r.slideId]?.key ?? null) !== syncPages[r.page]!.key
+      ? [{ slideId: r.slideId, sourceKey: syncPages[r.page]!.key }]
+      : [],
+  );
   const regions = (i: number): RawBuildRegion[] => plan.pages[i]?.slide?.regions ?? [];
 
   const replace: (Item & { slideId: number })[] = [];
-  const keys: { slideId: number; sourceKey: string | null }[] = [];
-  const insert: (Item & { before?: number; after?: number })[] = [];
+  const keys: { slideId: number; sourceKey: string | null }[] = [...pagelessKeys];
+  const insert: (Item & { before?: number; after?: number; skipped?: boolean })[] = [];
   let unchanged = 0;
   const total = slideOfPage.size + insertOfPage.size;
   onProgress({ step: 'pages', done: 0, total });
@@ -277,16 +325,23 @@ async function syncDeck(
       if (slideId !== undefined) replace.push({ ...item, slideId });
       else {
         const it = insertOfPage.get(page.index)!;
-        insert.push({ ...item, ...('before' in it ? { before: it.before } : 'after' in it ? { after: it.after } : {}) });
+        insert.push({
+          ...item,
+          ...('before' in it ? { before: it.before } : 'after' in it ? { after: it.after } : {}),
+          ...(hiddenOfPdfPage.get(page.index) && { skipped: true }),
+        });
       }
     }
     onProgress({ step: 'pages', done: ++done, total });
   }
   // `insert` muss in Seitenreihenfolge bleiben – renderPdfPages liefert aufsteigend
   onProgress({ step: 'saving' });
-  const res = await api<{ kept: number[]; replaced: number }>(`/api/presentations/${presentationId}/source/apply`, {
-    body: { baseHash, hash: files.hash, replace, keys, insert, remove: sync.remove, order: sync.order, name: files.name },
-  });
+  const res = await api<{ kept: number[]; replaced: number; hidden?: number; shown?: number }>(
+    `/api/presentations/${presentationId}/source/apply`,
+    {
+      body: { baseHash, hash: files.hash, replace, keys, insert, remove: sync.remove, order: sync.order, name: files.name, skipped },
+    },
+  );
   return {
     // Neu eingelesene, aber bytegleiche Seiten lässt der Server unangetastet – sie zählen als unverändert
     replaced: res.replaced,
@@ -294,6 +349,8 @@ async function syncDeck(
     removed: sync.remove.length - res.kept.length,
     moved: !!sync.order,
     kept: res.kept.length,
+    hidden: res.hidden ?? 0,
+    shown: res.shown ?? 0,
     unchanged: unchanged + replace.length - res.replaced,
   };
 }

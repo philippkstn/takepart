@@ -90,6 +90,8 @@ const fileSchema = z.object({
         autoCountdown: z.boolean().optional(),
         // Abschnitt, der an dieser Folie beginnt – optional wie der Ablaufplan
         section: sectionInput.optional(),
+        // Ausgeblendet (beim Blättern übersprungen) – optional, ältere Dateien kennen es nicht
+        skipped: z.boolean().optional(),
       }),
     )
     .max(1000),
@@ -265,9 +267,11 @@ export async function exportPresentation(db: Db, presentationId: number): Promis
       ORDER BY a.id`,
     [presentationId],
   );
-  const slides = await query<ScheduleRow & { id: number; type: SlideType; config: string; notes: string | null; section: string | null }>(
+  const slides = await query<
+    ScheduleRow & { id: number; type: SlideType; config: string; notes: string | null; section: string | null; skipped: number }
+  >(
     db,
-    `SELECT id, type, config, notes, section, ${SCHEDULE_COLUMNS} FROM slides WHERE presentation_id = ? ORDER BY position, id`,
+    `SELECT id, type, config, notes, section, skipped, ${SCHEDULE_COLUMNS} FROM slides WHERE presentation_id = ? ORDER BY position, id`,
     [presentationId],
   );
   const runs = await query<{ id: number; state: string; started_at: Date; ended_at: Date | null }>(
@@ -414,6 +418,7 @@ export async function exportPresentation(db: Db, presentationId: number): Promis
         ...(schedule.phases.length > 0 && { phases: schedule.phases }),
         ...(schedule.autoCountdown && { autoCountdown: true }),
         ...(s.section && { section: s.section }),
+        ...(s.skipped === 1 && { skipped: true }),
       };
     }),
     runs: runData,
@@ -490,8 +495,17 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
       const schedule = { plannedMinutes: s.plannedMinutes ?? null, phases: s.phases ?? [], autoCountdown: s.autoCountdown ?? false };
       const result = await exec(
         conn,
-        `INSERT INTO slides (presentation_id, position, type, config, notes, ${SCHEDULE_COLUMNS}, section) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [presentationId, position, s.type, JSON.stringify(config), s.notes || null, ...scheduleValues(schedule), s.section ?? null],
+        `INSERT INTO slides (presentation_id, position, type, config, notes, ${SCHEDULE_COLUMNS}, section, skipped) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          presentationId,
+          position,
+          s.type,
+          JSON.stringify(config),
+          s.notes || null,
+          ...scheduleValues(schedule),
+          s.section ?? null,
+          s.skipped ? 1 : 0,
+        ],
       );
       slides.set(s.id, result.insertId);
     }

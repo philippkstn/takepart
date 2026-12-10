@@ -1,4 +1,13 @@
-import { activeAnnouncement, buildSteps, currentPhase, plannedTotal, topWords, type HostCommand, type HostView } from '@slides/shared';
+import {
+  activeAnnouncement,
+  buildSteps,
+  currentPhase,
+  plannedTotal,
+  stepSlide,
+  topWords,
+  type HostCommand,
+  type HostView,
+} from '@slides/shared';
 import {
   ArrowLeft,
   PanelLeftClose,
@@ -290,7 +299,8 @@ export default function ControlPage() {
               ),
               <li key={s.id}>
                 <button
-                  className={`control-slide ${s.id === slide?.id ? 'is-current' : ''}`}
+                  className={`control-slide ${s.id === slide?.id ? 'is-current' : ''} ${s.skipped ? 'is-skipped' : ''}`}
+                  title={s.skipped ? 'Ausgeblendet – „Weiter“ überspringt sie, Klick zeigt sie trotzdem' : undefined}
                   onClick={() => {
                     void command({ action: 'goto', slideId: s.id });
                     if (narrow) setDrawer(false);
@@ -300,6 +310,7 @@ export default function ControlPage() {
                   <span className="slide-num tabular">{i + 1}</span>
                   {s.thumb ? <img className="slide-thumb" src={s.thumb} alt="" loading="lazy" /> : <SlideIcon type={s.type} />}
                   <span className="grow control-slide-title">{s.headline || <em className="faint">ohne Titel</em>}</span>
+                  {s.skipped && <EyeOff className="control-slide-skipped" aria-label="ausgeblendet" />}
                   {s.responses > 0 && <span className="pill tabular">{s.responses}</span>}
                 </button>
               </li>,
@@ -351,7 +362,7 @@ export default function ControlPage() {
             <button
               className="btn btn-large"
               onClick={() => step(-1)}
-              disabled={ended || (view.slideIndex <= 0 && build === 0)}
+              disabled={ended || (!canStep(view, -1) && build === 0)}
               aria-label="Zurück"
             >
               <ChevronLeft />
@@ -369,7 +380,7 @@ export default function ControlPage() {
             <button
               className="btn btn-large btn-ink control-next"
               onClick={() => step(1)}
-              disabled={ended || (view.slideIndex >= view.slideCount - 1 && build >= builds)}
+              disabled={ended || (!canStep(view, 1) && build >= builds)}
               aria-label={build < builds ? 'Nächste Animation' : 'Nächste Folie'}
             >
               Weiter <ChevronRight />
@@ -1030,5 +1041,13 @@ function HandoutToggle({ runId, url }: { runId: number; url: string | null }) {
 /** Geplante Minuten des Abschnitts, der bei Folie `start` beginnt (bis zum nächsten Abschnitt) */
 function sectionMinutes(slides: HostView['slides'], start: number): number {
   const end = slides.findIndex((s, i) => i > start && s.section);
-  return plannedTotal(slides.slice(start, end < 0 ? undefined : end).map((s) => s.plannedMinutes ?? null));
+  return plannedTotal(slides.slice(start, end < 0 ? undefined : end).map((s) => (s.skipped ? null : (s.plannedMinutes ?? null))));
+}
+
+/** Gibt es in der Richtung noch eine Folie, die „Weiter“/„Zurück“ zeigt (ausgeblendete übersprungen)? */
+function canStep(view: HostView, delta: 1 | -1): boolean {
+  const ids = view.slides.map((s) => s.id);
+  const current = view.slide?.id ?? null;
+  const skipped = new Set(view.slides.filter((s) => s.skipped).map((s) => s.id));
+  return stepSlide(ids, current, delta, skipped) !== current;
 }

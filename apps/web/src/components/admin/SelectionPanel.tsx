@@ -1,5 +1,5 @@
 import { plannedTotal, slideHeadline, SLIDE_TYPE_LABELS, type Slide } from '@slides/shared';
-import { Blocks, Copy, Heading, Trash2, X } from 'lucide-react';
+import { Blocks, Copy, Eye, EyeOff, Heading, Trash2, X } from 'lucide-react';
 import { SlideIcon } from '../slideIcons.tsx';
 import { BusyIcon } from '../ui.tsx';
 
@@ -15,6 +15,8 @@ export function SelectionPanel({
   onRemove,
   onSaveBlock,
   onStartSection,
+  allSkipped,
+  onToggleSkipped,
   onClear,
 }: {
   /** Ausgewählte Folien in Listenreihenfolge */
@@ -31,6 +33,9 @@ export function SelectionPanel({
   onSaveBlock: () => void;
   /** Abschnitt an der ersten ausgewählten Folie beginnen – `null`, wenn dort schon einer beginnt */
   onStartSection: (() => void) | null;
+  /** Alle ausgewählten Folien sind ausgeblendet (Knopf blendet dann ein) */
+  allSkipped: boolean;
+  onToggleSkipped: () => void;
   onClear: () => void;
 }) {
   const minutes = plannedTotal(slides.map((s) => plannedOf(s.id)));
@@ -69,6 +74,9 @@ export function SelectionPanel({
                 <Heading /> Abschnitt hier beginnen
               </button>
             )}
+            <button className="btn" onClick={onToggleSkipped}>
+              {allSkipped ? <Eye /> : <EyeOff />} {allSkipped ? 'Einblenden' : 'Ausblenden'} <kbd className="menu-hint">H</kbd>
+            </button>
             <button className="btn btn-danger" onClick={onRemove}>
               <Trash2 /> Löschen <kbd className="menu-hint">Entf</kbd>
             </button>

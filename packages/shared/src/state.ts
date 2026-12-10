@@ -245,7 +245,8 @@ export const hostCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('goto'), slideId: z.number().int() }),
   z.object({ action: z.literal('step'), delta: z.union([z.literal(1), z.literal(-1)]) }),
   /** Zu Folie Nummer `index` (0-basiert, -1 = letzte) – für Pos1/Ende und Nummer + Enter */
-  z.object({ action: z.literal('jump'), index: z.number().int().min(-1).max(10000) }),
+  // `edge`: Pos1/Ende – erste/letzte sichtbare Folie; ohne: genau diese Nummer (auch ausgeblendet)
+  z.object({ action: z.literal('jump'), index: z.number().int().min(-1).max(10000), edge: z.boolean().optional() }),
   z.object({ action: z.literal('results'), visible: z.boolean() }),
   z.object({ action: z.literal('lock'), slideId: z.number().int(), locked: z.boolean() }),
   z.object({ action: z.literal('spotlight'), postId: z.number().int().nullable() }),
@@ -698,6 +699,8 @@ export interface HostSlideSummary {
   autoCountdown?: boolean;
   /** Abschnitt, der an dieser Folie beginnt (Zwischenüberschrift in der Folienübersicht) */
   section?: string;
+  /** Ausgeblendet: beim Blättern übersprungen, lässt sich gezielt aufrufen */
+  skipped?: boolean;
 }
 
 export interface HostView extends Omit<DisplayView, 'kind' | 'slide' | 'leaderboard'> {

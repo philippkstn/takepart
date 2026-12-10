@@ -484,4 +484,10 @@ export const migrations: Migration[] = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    // Ausgeblendete Folien (wie „Folie ausblenden“ in PowerPoint/Google): beim Blättern übersprungen,
+    // bleiben aber in der Liste und lassen sich gezielt aufrufen. Übernimmt der Abgleich aus der Quelle.
+    name: '021_slide_skipped',
+    statements: ['ALTER TABLE slides ADD COLUMN skipped TINYINT(1) NOT NULL DEFAULT 0'],
+  },
 ];

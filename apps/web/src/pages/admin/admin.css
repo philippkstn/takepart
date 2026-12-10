@@ -2190,3 +2190,25 @@ ol.addin-howto {
 .control-head-actions {
   margin-left: auto;
 }
+
+/* Ausgeblendete Folien (beim Blättern übersprungen): blass, mit Symbol – Steuerpult und Editor */
+.control-slide.is-skipped:not(.is-current) .slide-thumb,
+.control-slide.is-skipped:not(.is-current) .control-slide-title,
+.control-slide.is-skipped:not(.is-current) .slide-num {
+  opacity: 0.45;
+}
+.control-slide-skipped {
+  flex: none;
+  color: var(--muted);
+}
+.slide-list li.is-skipped .slide-thumb,
+.slide-list li.is-skipped .slide-type-icon,
+.slide-list li.is-skipped .slide-item-text,
+.slide-list li.is-skipped .slide-num {
+  opacity: 0.45;
+}
+.slide-skipped {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}

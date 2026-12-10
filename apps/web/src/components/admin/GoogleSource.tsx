@@ -35,6 +35,8 @@ export function syncSummary(r: SyncResult, kind: SourceInfo['kind'] = 'google', 
     r.removed > 0 && `${r.removed} entfernt`,
     r.unchanged > 0 && `${r.unchanged} unverändert`,
     r.moved && 'Reihenfolge übernommen',
+    (r.hidden ?? 0) > 0 && `${r.hidden} ausgeblendet`,
+    (r.shown ?? 0) > 0 && `${r.shown} eingeblendet`,
   ].filter(Boolean);
   const text = `${send ? 'An TakePart geschickt' : `${label} abgeglichen`}: ${parts.join(', ') || 'keine Änderungen'}.`;
   return r.kept > 0 ? `${text} ${r.kept} in ${label} gelöschte Folien bleiben, weil sie Ergebnisse haben – bitte selbst prüfen.` : text;

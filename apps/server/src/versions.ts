@@ -53,10 +53,18 @@ async function currentData(conn: Conn, presentationId: number): Promise<VersionD
   );
   if (!pres) return null;
   const rows = await query<
-    ScheduleRow & { id: number; type: SlideType; config: string; notes: string | null; source_key: string | null; section: string | null }
+    ScheduleRow & {
+      id: number;
+      type: SlideType;
+      config: string;
+      notes: string | null;
+      source_key: string | null;
+      section: string | null;
+      skipped: number;
+    }
   >(
     conn,
-    `SELECT id, type, config, notes, source_key, section, ${SCHEDULE_COLUMNS} FROM slides WHERE presentation_id = ? ORDER BY position, id`,
+    `SELECT id, type, config, notes, source_key, section, skipped, ${SCHEDULE_COLUMNS} FROM slides WHERE presentation_id = ? ORDER BY position, id`,
     [presentationId],
   );
   return {
@@ -76,6 +84,7 @@ async function currentData(conn: Conn, presentationId: number): Promise<VersionD
       sourceKey: r.source_key,
       // Nur wenn gesetzt – sonst änderte sich die Prüfsumme aller älteren Stände
       ...(r.section && { section: r.section }),
+      ...(r.skipped === 1 && { skipped: true }),
     })),
   };
 }
@@ -405,7 +414,7 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
       return reply.code(409).send({ error: 'Diese Folie passt nicht mehr zum aktuellen Format' });
     }
     await snapshotVersion(db, id, 'restore', touchOf(request));
-    const values = [JSON.stringify(config), slide.notes || null, slide.sourceKey, ...scheduleValues(slide.schedule)];
+    const values = [JSON.stringify(config), slide.notes || null, slide.sourceKey, ...scheduleValues(slide.schedule), slide.skipped ? 1 : 0];
     const inserted = await transaction(db, async (conn) => {
       const order = (
         await query<{ id: number }>(conn, 'SELECT id FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE', [id])
@@ -414,7 +423,7 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
         await exec(
           conn,
           `UPDATE slides SET config = ?, notes = ?, source_key = ?, planned_minutes = ?, phases = ?, auto_countdown = ?,
-                  source_hash = NULL, rev = rev + 1 WHERE id = ? AND presentation_id = ?`,
+                  skipped = ?, source_hash = NULL, rev = rev + 1 WHERE id = ? AND presentation_id = ?`,
           [...values, sid, id],
         );
         return false;
@@ -429,8 +438,8 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
       const insert = (withId: boolean) =>
         exec(
           conn,
-          `INSERT INTO slides (${withId ? 'id, ' : ''}presentation_id, position, type, config, notes, source_key, ${SCHEDULE_COLUMNS})
-           VALUES (${withId ? '?, ' : ''}?, 0, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO slides (${withId ? 'id, ' : ''}presentation_id, position, type, config, notes, source_key, ${SCHEDULE_COLUMNS}, skipped)
+           VALUES (${withId ? '?, ' : ''}?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [...(withId ? [sid] : []), id, slide.type, ...values],
         );
       let newId = sid;
@@ -508,12 +517,19 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
           continue;
         }
         // Ältere Versionen kennen keine Abschnitte: dann gibt es keine
-        const values = [JSON.stringify(config), s.notes || null, s.sourceKey, ...scheduleValues(s.schedule), s.section ?? null];
+        const values = [
+          JSON.stringify(config),
+          s.notes || null,
+          s.sourceKey,
+          ...scheduleValues(s.schedule),
+          s.section ?? null,
+          s.skipped ? 1 : 0,
+        ];
         if (existing.has(s.id)) {
           await exec(
             conn,
             `UPDATE slides SET position = ?, config = ?, notes = ?, source_key = ?, planned_minutes = ?, phases = ?, auto_countdown = ?,
-                    section = ?, source_hash = NULL, rev = rev + 1 WHERE id = ? AND presentation_id = ?`,
+                    section = ?, skipped = ?, source_hash = NULL, rev = rev + 1 WHERE id = ? AND presentation_id = ?`,
             [position, ...values, s.id, id],
           );
           continue;
@@ -521,8 +537,8 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
         const insert = (withId: boolean) =>
           exec(
             conn,
-            `INSERT INTO slides (${withId ? 'id, ' : ''}presentation_id, position, type, config, notes, source_key, ${SCHEDULE_COLUMNS}, section)
-             VALUES (${withId ? '?, ' : ''}?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO slides (${withId ? 'id, ' : ''}presentation_id, position, type, config, notes, source_key, ${SCHEDULE_COLUMNS}, section, skipped)
+             VALUES (${withId ? '?, ' : ''}?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [...(withId ? [s.id] : []), id, position, s.type, ...values],
           );
         // Gelöschte Folien kommen mit ihrer alten ID zurück (die vergibt die Datenbank nie neu)

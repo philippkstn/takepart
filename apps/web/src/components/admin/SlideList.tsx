@@ -14,7 +14,7 @@ import {
   type SlideGap,
 } from '@slides/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, GripVertical, MoreHorizontal, Pencil, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, EyeOff, GripVertical, MoreHorizontal, Pencil, X } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -68,6 +68,8 @@ export function SlideList({
   presentationId,
   slides,
   sections,
+  skipped,
+  onToggleSkipped,
   plannedOf,
   selectedId,
   selection,
@@ -87,6 +89,9 @@ export function SlideList({
   slides: Slide[];
   /** Abschnittstitel je Folien-ID (Folie, an der er beginnt) */
   sections: Record<string, string>;
+  /** Ausgeblendete Folien (blass, mit Symbol) */
+  skipped: ReadonlySet<number>;
+  onToggleSkipped: (slideIds: number[]) => void;
   plannedOf: (slideId: number) => number | null;
   selectedId: number | null;
   selection: SlideSelection;
@@ -189,6 +194,10 @@ export function SlideList({
     } else if (e.key.toLowerCase() === 'd' && (e.metaKey || e.ctrlKey) && canEdit) {
       e.preventDefault();
       onDuplicate(selection.has(slideId) ? selection.ids : [slideId]);
+    } else if (e.key.toLowerCase() === 'h' && !e.metaKey && !e.ctrlKey && !e.altKey && canEdit) {
+      // H wie „hide“: aus- bzw. einblenden
+      e.preventDefault();
+      onToggleSkipped(selection.has(slideId) ? selection.ids : [slideId]);
     } else if (e.key === 'Escape' && selection.multi) {
       e.preventDefault();
       selection.clear();
@@ -339,6 +348,7 @@ export function SlideList({
                 isSelected ? 'is-selected' : '',
                 isSelected && selection.multi && s.id === selectedId ? 'is-focus' : '',
                 drag?.ids.includes(s.id) ? 'is-dragging' : '',
+                skipped.has(s.id) ? 'is-skipped' : '',
               ])}
               onPointerDown={(e) => startDrag(e, s.id, false)}
               onContextMenu={(e) => {
@@ -383,6 +393,11 @@ export function SlideList({
                   </span>
                   <span className="slide-item-title">{slideHeadline(s) || <em className="faint">ohne Titel</em>}</span>
                 </span>
+                {skipped.has(s.id) && (
+                  <span className="slide-skipped" title="Ausgeblendet – „Weiter“ überspringt diese Folie (H blendet ein)">
+                    <EyeOff size={14} aria-label="ausgeblendet" />
+                  </span>
+                )}
                 {others.length > 0 && (
                   <span className="slide-presence" title={`Gerade hier: ${others.join(', ')}`}>
                     {others.map((name) => (

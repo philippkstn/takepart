@@ -28,6 +28,7 @@ import {
   type ParkingView,
   type InboxView,
   type AnytimeSlide,
+  stepSlide,
 } from '@slides/shared';
 import { buildBoardView } from './board.ts';
 import { breakoutPosts, breakoutView, myTeamView } from './breakout.ts';
@@ -56,8 +57,16 @@ function participantSlide(snap: Snapshot, slide: Slide): PublicSlide {
 
 /** Bild der nächsten Folie vorab laden, damit der Wechsel auf dem Beamer nicht flackert. */
 function preloadFor(snap: Snapshot): string[] {
-  const next = snap.slides[snap.index + 1];
+  const next = nextSlideOf(snap);
   return next?.type === 'image' ? [assetUrl(next.config.asset)] : [];
+}
+
+/** Folie, die „Weiter“ als Nächstes zeigt (ausgeblendete übersprungen); null am Ende */
+function nextSlideOf(snap: Snapshot): Slide | null {
+  const ids = snap.slides.map((s) => s.id);
+  const current = snap.index >= 0 ? (snap.current?.id ?? null) : null;
+  const id = stepSlide(ids, current, 1, snap.skipped ?? new Set());
+  return id === null || id === current ? null : (snap.slides.find((s) => s.id === id) ?? null);
 }
 
 /**
@@ -394,7 +403,7 @@ export function hostView(
     presentationId: snap.run.presentationId,
     display: displayView(snap, participants),
     notes: snap.notes,
-    nextSlide: snap.index >= 0 ? (snap.slides[snap.index + 1] ?? null) : (snap.slides[0] ?? null),
+    nextSlide: nextSlideOf(snap),
     startedAt: snap.run.startedAt,
     targetMinutes: snap.run.targetMinutes,
     handoutUrl: handoutUrl(snap),
@@ -417,6 +426,7 @@ export function hostView(
       phases: snap.schedule.get(s.id)?.phases ?? [],
       autoCountdown: snap.schedule.get(s.id)?.autoCountdown ?? false,
       ...(snap.sections?.has(s.id) && { section: snap.sections.get(s.id) }),
+      ...(snap.skipped?.has(s.id) && { skipped: true }),
     })),
   };
 }

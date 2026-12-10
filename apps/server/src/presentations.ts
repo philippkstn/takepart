@@ -26,6 +26,7 @@ import { sourceInfo } from './google.ts';
 import { loadSlides } from './snapshot.ts';
 import { loadSchedule, SCHEDULE_COLUMNS, scheduleFromRow, scheduleValues, type ScheduleRow } from './schedule.ts';
 import { applySections, keepSections, loadSections, sectionChanges } from './sections.ts';
+import { loadSkipped } from './skipped.ts';
 
 const idParam = z.object({ id: z.coerce.number().int() });
 
@@ -40,12 +41,14 @@ export async function insertSlide(
   schedule?: SlideSchedule,
   /** Abschnitt, der an dieser Folie beginnt */
   section: string | null = null,
+  /** Ausgeblendet (beim Blättern übersprungen) */
+  skipped = false,
 ) {
   const parsed = parseConfig(type, config);
   return exec(
     conn,
-    `INSERT INTO slides (presentation_id, position, type, config, notes, ${SCHEDULE_COLUMNS}, section) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [presentationId, position, type, JSON.stringify(parsed), notes || null, ...scheduleValues(schedule), section],
+    `INSERT INTO slides (presentation_id, position, type, config, notes, ${SCHEDULE_COLUMNS}, section, skipped) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [presentationId, position, type, JSON.stringify(parsed), notes || null, ...scheduleValues(schedule), section, skipped ? 1 : 0],
   );
 }
 
@@ -210,6 +213,8 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       schedule: Object.fromEntries(await loadSchedule(db, id)),
       // Abschnitte der Folienliste (Titel an der ersten Folie) – nur Editor und Steuerpult
       sections: Object.fromEntries(await loadSections(db, id)),
+      // Ausgeblendete Folien (beim Blättern übersprungen) – nur Editor und Steuerpult
+      skipped: [...(await loadSkipped(db, id))],
       // Änderungszähler je Folie – zeigt dem Editor, welche Folien sich beim Neuladen geändert haben
       revs: Object.fromEntries(
         (await query<{ id: number; rev: number }>(db, 'SELECT id, rev FROM slides WHERE presentation_id = ?', [id])).map((r) => [
@@ -293,6 +298,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
     );
     const schedule = await loadSchedule(db, id);
     const sections = await loadSections(db, id);
+    const skipped = await loadSkipped(db, id);
     const newId = await transaction(db, async (conn) => {
       const result = await exec(
         conn,
@@ -315,7 +321,17 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       );
       for (const [i, s] of slides.entries()) {
         const config = s.type === 'image' ? withAssetIds(s.config, (id) => assetMap.get(id) ?? id) : s.config;
-        await insertSlide(conn, result.insertId, i, s.type, config, notes.get(s.id) ?? null, schedule.get(s.id), sections.get(s.id));
+        await insertSlide(
+          conn,
+          result.insertId,
+          i,
+          s.type,
+          config,
+          notes.get(s.id) ?? null,
+          schedule.get(s.id),
+          sections.get(s.id),
+          skipped.has(s.id),
+        );
       }
       return result.insertId;
     });
@@ -555,11 +571,9 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
 
   app.post('/api/slides/:id/duplicate', ownSlide, async (request, reply) => {
     const { id } = idParam.parse(request.params);
-    const slide = await one<ScheduleRow & { presentation_id: number; type: SlideType; config: string; notes: string | null }>(
-      db,
-      `SELECT presentation_id, type, config, notes, ${SCHEDULE_COLUMNS} FROM slides WHERE id = ?`,
-      [id],
-    );
+    const slide = await one<
+      ScheduleRow & { presentation_id: number; type: SlideType; config: string; notes: string | null; skipped: number }
+    >(db, `SELECT presentation_id, type, config, notes, skipped, ${SCHEDULE_COLUMNS} FROM slides WHERE id = ?`, [id]);
     if (!slide) return reply.code(404).send({ error: 'Folie nicht gefunden' });
     const newId = await transaction(db, async (conn) => {
       const ids = (
@@ -567,7 +581,18 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
           slide.presentation_id,
         ])
       ).map((s) => s.id);
-      const result = await insertSlide(conn, slide.presentation_id, 0, slide.type, json(slide.config), slide.notes, scheduleFromRow(slide));
+      // Kopie einer ausgeblendeten Folie bleibt ausgeblendet (keinen Abschnittstitel, s. CLAUDE.md)
+      const result = await insertSlide(
+        conn,
+        slide.presentation_id,
+        0,
+        slide.type,
+        json(slide.config),
+        slide.notes,
+        scheduleFromRow(slide),
+        null,
+        slide.skipped === 1,
+      );
       ids.splice(ids.indexOf(id) + 1, 0, result.insertId);
       for (const [i, sid] of ids.entries()) await exec(conn, 'UPDATE slides SET position = ? WHERE id = ?', [i, sid]);
       return result.insertId;
@@ -592,9 +617,9 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
     if (!body.success) return reply.code(400).send({ error: 'Keine Folien ausgewählt' });
     const wanted = new Set(body.data.ids);
     const created = await transaction(db, async (conn) => {
-      const rows = await query<ScheduleRow & { id: number; type: SlideType; config: string; notes: string | null }>(
+      const rows = await query<ScheduleRow & { id: number; type: SlideType; config: string; notes: string | null; skipped: number }>(
         conn,
-        `SELECT id, type, config, notes, ${SCHEDULE_COLUMNS} FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE`,
+        `SELECT id, type, config, notes, skipped, ${SCHEDULE_COLUMNS} FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE`,
         [id],
       );
       const chosen = rows.filter((r) => wanted.has(r.id));
@@ -603,7 +628,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       let at = order.indexOf(chosen.at(-1)!.id) + 1;
       const newIds: number[] = [];
       for (const s of chosen) {
-        const result = await insertSlide(conn, id, 0, s.type, json(s.config), s.notes, scheduleFromRow(s));
+        const result = await insertSlide(conn, id, 0, s.type, json(s.config), s.notes, scheduleFromRow(s), null, s.skipped === 1);
         order.splice(at++, 0, result.insertId);
         newIds.push(result.insertId);
       }
@@ -634,6 +659,8 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
               title: z.string().max(200).default(''),
               notes: notesInput.default(''),
               builds: buildsConfig.optional(),
+              // In der Quelle ausgeblendet (PPTX `show="0"`) – bleibt ausgeblendet
+              skipped: z.boolean().optional(),
             }),
           )
           .min(1)
@@ -663,6 +690,9 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
           'image',
           { asset: it.asset, width: it.width, height: it.height, title: it.title.trim().slice(0, 200), builds: it.builds },
           it.notes,
+          undefined,
+          null,
+          it.skipped ?? false,
         );
         ids.splice(at++, 0, result.insertId);
         newIds.push(result.insertId);

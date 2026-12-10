@@ -9,7 +9,8 @@ import { uploadPage, uploadStartImage } from '../../lib/uploadPage.ts';
 interface Props {
   presentationId: number;
   /** Bildfolien in Folienreihenfolge (Titel = Überschrift beim Import) */
-  imageSlides: { id: number; title: string }[];
+  /** Bildfolien in Reihenfolge; `skipped`: ausgeblendet (fehlt in PowerPoint-PDFs) */
+  imageSlides: { id: number; title: string; skipped: boolean }[];
   onClose: () => void;
   onDone: (count: number) => void;
 }
@@ -33,16 +34,35 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
     if (!pdf) return;
     setError(null);
     try {
-      // Mit PPTX: ausgeblendete Folien überspringen, falls das PDF sie enthält
       const info: PptxSlideInfo[] | null = pptx ? await extractPptxNotes(pptx) : null;
       setPhase({ step: 'pages', done: 0, total: imageSlides.length });
       const titles = await pdfPageTitles(pdf);
-      const plan = planNotes(info, titles.length, false);
-      const pages = titles.map((_, i) => i).filter((i) => plan.pages[i]?.include ?? true);
-      const match = alignPages(
-        imageSlides.map((s) => s.title),
-        pages.map((i) => titles[i]!),
-      );
+      const plan = planNotes(info, titles.length, true);
+      const allPages = titles.map((_, i) => i);
+      // Ohne ausgeblendete Seiten (laut PPTX) – PowerPoint-PDFs enthalten sie ohnehin nicht
+      const visiblePages = allPages.filter((i) => !plan.pages[i]?.slide?.hidden);
+      const visibleSlides = imageSlides.filter((s) => !s.skipped);
+      // Erst alle Seiten zu allen Bildfolien, dann nur die sichtbaren zueinander (ausgeblendete Folien behalten ihr Bild)
+      const attempts: [typeof imageSlides, number[]][] = [
+        [imageSlides, allPages],
+        [visibleSlides, visiblePages],
+        [imageSlides, visiblePages],
+      ];
+      let targets = imageSlides;
+      let pages = allPages;
+      let match: number[] | null = null;
+      for (const [slides, candidate] of attempts) {
+        if (slides.length === 0) continue;
+        match = alignPages(
+          slides.map((s) => s.title),
+          candidate.map((i) => titles[i]!),
+        );
+        if (match) {
+          targets = slides;
+          pages = candidate;
+          break;
+        }
+      }
       if (!match) {
         throw new Error(
           `Das PDF hat ${pages.length} Seiten, die Präsentation ${imageSlides.length} Bildfolien, und nicht jede Folie hat eine Seite mit ` +
@@ -50,7 +70,7 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
         );
       }
       // PDF-Seite → Bildfolie
-      const slideOf = new Map(match.map((p, k) => [pages[p]!, imageSlides[k]!.id]));
+      const slideOf = new Map(match.map((p, k) => [pages[p]!, targets[k]!.id]));
       // Mit PowerPoint: Animationen neu einlesen (z. B. nach einer Verbesserung des Imports)
       const regions = (i: number): RawBuildRegion[] => (info ? (plan.pages[i]?.slide?.regions ?? []) : []);
       const items: { slideId: number; asset: string; width: number; height: number; title: string; builds?: BuildsConfig | null }[] = [];

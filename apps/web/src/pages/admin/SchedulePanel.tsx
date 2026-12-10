@@ -15,7 +15,8 @@ export function PlanStatus({ view, offset }: { view: HostView; offset: number })
     const id = window.setInterval(() => setNow(Date.now()), 5000);
     return () => window.clearInterval(id);
   }, []);
-  const planned = view.slides.map((s) => s.plannedMinutes ?? null);
+  // Ausgeblendete Folien zählen nicht zum Plan
+  const planned = view.slides.map((s) => (s.skipped ? null : (s.plannedMinutes ?? null)));
   if (!planned.some((m) => m !== null) || view.slideIndex < 0) return null;
   const start = view.state.timerStartedAt ?? view.startedAt;
   const status = planStatus(planned, view.slideIndex, Math.max(0, now + offset - start));

@@ -35,6 +35,7 @@ import { json, one, query, type Conn } from './db.ts';
 import { loadTeamTags } from './teams.ts';
 import { loadSchedule } from './schedule.ts';
 import { loadSections } from './sections.ts';
+import { loadSkipped } from './skipped.ts';
 
 /**
  * Alles, was für die Ansichten einer Durchführung gebraucht wird – einmal pro
@@ -66,6 +67,8 @@ export interface Snapshot {
   schedule: Map<number, SlideSchedule>;
   /** Abschnitte der Folienliste (nur für die Folienübersicht im Steuerpult) */
   sections?: Map<number, string>;
+  /** Ausgeblendete Folien (beim Blättern übersprungen) */
+  skipped?: Set<number>;
   current: Slide | null;
   index: number;
   /** Antworten auf die aktuelle Folie (beim Satz-Spiel: aktuelle Runde) */
@@ -314,6 +317,7 @@ export async function loadSnapshot(db: Conn, runId: number): Promise<Snapshot | 
     notes,
     schedule: await loadSchedule(db, run.presentation_id),
     sections: await loadSections(db, run.presentation_id),
+    skipped: await loadSkipped(db, run.presentation_id),
     current,
     index,
     responses,

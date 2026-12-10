@@ -26,6 +26,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Eye,
+  EyeOff,
   FileDown,
   FileArchive,
   Heading,
@@ -94,6 +96,8 @@ interface Presentation {
   schedule?: Record<string, SlideSchedule>;
   /** Abschnitte der Folienliste: Titel je Folie, an der einer beginnt */
   sections?: Record<string, string>;
+  /** Ausgeblendete Folien (beim Blättern übersprungen) */
+  skipped?: number[];
   liveRun: { id: number; code: string } | null;
   rehearsalRun: { id: number; code: string } | null;
   /** Änderungszähler je Folien-ID */
@@ -168,7 +172,9 @@ export default function EditorPage() {
 
   const slides = pres.data?.slides ?? [];
   const plannedOf = (slideId: number) => slidePlannedMinutes(pres.data?.schedule?.[slideId]);
-  const plannedSum = plannedTotal(slides.map((s) => plannedOf(s.id)));
+  const skipped = new Set(pres.data?.skipped ?? []);
+  // Ausgeblendete Folien zählen nicht zur geplanten Dauer
+  const plannedSum = plannedTotal(slides.map((s) => (skipped.has(s.id) ? null : plannedOf(s.id))));
   const selected = slides.find((s) => s.id === selectedId) ?? slides[0] ?? null;
   /** Mehrfachauswahl (Umschalt/⌘-Klick) – liegt über `selectedId` */
   const selection = useSlideSelection(
@@ -309,6 +315,33 @@ export default function EditorPage() {
     },
     onError,
   });
+  /** Folien aus- oder einblenden (eine oder die ganze Auswahl) */
+  const setSkipped = useMutation({
+    mutationFn: ({ ids, skip }: { ids: number[]; skip: boolean }) =>
+      api(`/api/presentations/${id}/skipped`, { method: 'PUT', body: { ids, skipped: skip } }),
+    onMutate: ({ ids, skip }) => {
+      queryClient.setQueryData<Presentation>(key, (p) => {
+        if (!p) return p;
+        const next = new Set(p.skipped ?? []);
+        for (const sid of ids) {
+          if (skip) next.add(sid);
+          else next.delete(sid);
+        }
+        return { ...p, skipped: [...next] };
+      });
+    },
+    onSuccess: (_data, { ids, skip }) => {
+      const label = ids.length > 1 ? `${ids.length} Folien` : 'Folie';
+      // Verknüpfte Bildfolien: der nächste Abgleich übernimmt wieder den Stand der Quelle
+      const linked = pres.data?.source && slides.some((s) => ids.includes(s.id) && s.type === 'image');
+      toast(
+        `${label} ${skip ? 'ausgeblendet – „Weiter“ überspringt sie' : 'eingeblendet'}${linked ? '. Der nächste Abgleich übernimmt wieder den Stand der Quelle.' : ''}`,
+      );
+    },
+    onSettled: refresh,
+    onError,
+  });
+  const toggleSkipped = (ids: number[]) => setSkipped.mutate({ ids, skip: !ids.every((sid) => skipped.has(sid)) });
   const reorder = useMutation({
     mutationFn: ({ ids, sections: changes }: { ids: number[]; sections: SectionChange[] }) =>
       api(`/api/presentations/${id}/order`, { method: 'PUT', body: { ids, sections: changes } }),
@@ -537,6 +570,8 @@ export default function EditorPage() {
             presentationId={id}
             slides={slides}
             sections={sections}
+            skipped={skipped}
+            onToggleSkipped={toggleSkipped}
             plannedOf={plannedOf}
             selectedId={selected?.id ?? null}
             selection={selection}
@@ -595,6 +630,8 @@ export default function EditorPage() {
             onRemove={() => askRemoveMany(selection.ids)}
             onSaveBlock={() => setSavingBlock(selection.ids)}
             onStartSection={sections[selection.ids[0]!] ? null : () => setEditingSection(selection.ids[0]!)}
+            allSkipped={selection.ids.every((sid) => skipped.has(sid))}
+            onToggleSkipped={() => toggleSkipped(selection.ids)}
             onClear={selection.clear}
           />
         ) : selected ? (
@@ -748,6 +785,9 @@ export default function EditorPage() {
               icon: <Heading />,
               run: () => setEditingSection(menu.slideId),
             },
+            menu.ids.every((sid) => skipped.has(sid))
+              ? { label: 'Einblenden', icon: <Eye />, hint: 'H', run: () => toggleSkipped(menu.ids) }
+              : { label: 'Ausblenden', icon: <EyeOff />, hint: 'H', run: () => toggleSkipped(menu.ids) },
             { label: 'Als Baustein speichern …', icon: <Blocks />, run: () => setSavingBlock(menu.ids) },
             {
               label: menu.ids.length > 1 ? `${menu.ids.length} Folien löschen` : 'Löschen',
@@ -869,7 +909,7 @@ export default function EditorPage() {
       {replacing && (
         <ReplaceImagesDialog
           presentationId={id}
-          imageSlides={slides.flatMap((s) => (s.type === 'image' ? [{ id: s.id, title: s.config.title }] : []))}
+          imageSlides={slides.flatMap((s) => (s.type === 'image' ? [{ id: s.id, title: s.config.title, skipped: skipped.has(s.id) }] : []))}
           onClose={() => setReplacing(false)}
           onDone={async (count) => {
             setReplacing(false);

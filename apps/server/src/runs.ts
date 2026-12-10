@@ -32,6 +32,8 @@ import {
   skipPhase,
   scheduleCountdown,
   type SlideSchedule,
+  edgeSlide,
+  stepSlide,
 } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -52,6 +54,7 @@ import { loadRunNotes } from './notes.ts';
 import type { LiveHub } from './live.ts';
 import { computeResults, effectiveQuiz, loadSlides, sentenceText } from './snapshot.ts';
 import { loadSchedule } from './schedule.ts';
+import { loadSkipped } from './skipped.ts';
 
 /** Befehle pro Durchführung nacheinander ausführen (ein Prozess, kein DB-Lock nötig). */
 const locks = new Map<number, Promise<unknown>>();
@@ -106,6 +109,8 @@ export function applyCommand(
   now = Date.now(),
   buildSteps: Map<number, number> = new Map(),
   schedule: Map<number, SlideSchedule> = new Map(),
+  /** Ausgeblendete Folien: Blättern und Pos1/Ende überspringen sie, `goto` und Nummer + Enter nicht */
+  skipped: ReadonlySet<number> = new Set(),
 ): RunState {
   const s: RunState = structuredClone(state);
   const setBuild = (slideId: number, value: number) => {
@@ -154,14 +159,16 @@ export function applyCommand(
         setBuild(current, build - 1);
         break;
       }
-      const index = current === null ? -1 : slideIds.indexOf(current);
-      const next = slideIds[Math.min(slideIds.length - 1, Math.max(0, index + cmd.delta))];
-      if (next !== undefined && next !== current) enter(next, cmd.delta === -1 ? (buildSteps.get(next) ?? 0) : 0);
+      const next = stepSlide(slideIds, current, cmd.delta, skipped);
+      if (next !== null && next !== current) enter(next, cmd.delta === -1 ? (buildSteps.get(next) ?? 0) : 0);
       break;
     }
     case 'jump': {
-      const target = cmd.index === -1 ? slideIds.at(-1) : slideIds[Math.min(cmd.index, slideIds.length - 1)];
-      if (target !== undefined) enter(target, 0);
+      // Pos1/Ende: erste/letzte sichtbare Folie; eine eingetippte Nummer gilt genau (auch ausgeblendet)
+      const target = cmd.edge
+        ? edgeSlide(slideIds, cmd.index === -1 ? 'last' : 'first', skipped)
+        : ((cmd.index === -1 ? slideIds.at(-1) : slideIds[Math.min(cmd.index, slideIds.length - 1)]) ?? null);
+      if (target !== null) enter(target, 0);
       s.blank = null;
       endPause(s);
       break;
@@ -312,7 +319,14 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     // Stand bei Beginn einer echten Durchführung als Version festhalten
     if (!rehearsal) await snapshotVersion(db, id, 'run', touchOf(request));
     const slides = await loadSlides(db, id);
-    const state = initialRunState(slides[0]?.id ?? null);
+    // Beginnt mit der ersten sichtbaren Folie
+    const state = initialRunState(
+      edgeSlide(
+        slides.map((s) => s.id),
+        'first',
+        await loadSkipped(db, id),
+      ),
+    );
     applyStartHidden(state, slides, null);
     for (let attempt = 0; attempt < 20; attempt++) {
       try {
@@ -463,6 +477,7 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
           now,
           new Map(slides.map((s) => [s.id, buildSteps(s)])),
           await loadSchedule(db, run.presentationId),
+          await loadSkipped(db, run.presentationId),
         );
         // Pausen-Folie erreicht: die Pause startet mit ihrer voreingestellten Dauer
         if (next.slideId !== run.state.slideId) {
@@ -706,6 +721,21 @@ export async function runResults(db: Db, runId: number) {
   );
 
   const notes = await loadRunNotes(db, runId);
+  // Ausgeblendete Folien erscheinen in Archiv, Freigabe und Fotoprotokoll nur mit Ergebnissen
+  const skipped = await loadSkipped(db, run.presentation_id);
+  // Wand-Schritte (Clustern, Felder, Tabelle …) speichern ihr Ergebnis in board_places
+  const boardPlaced = new Set(
+    (await query<{ slide_id: number }>(db, 'SELECT DISTINCT slide_id FROM board_places WHERE run_id = ?', [runId])).map((r) => r.slide_id),
+  );
+  const shown = slides.filter(
+    (s) =>
+      !skipped.has(s.id) ||
+      notes.has(s.id) ||
+      responses.some((r) => r.slide_id === s.id) ||
+      posts.some((p) => p.slide_id === s.id) ||
+      boardPlaced.has(s.id) ||
+      (state.teams?.[s.id]?.length ?? 0) > 0,
+  );
 
   return {
     id: run.id,
@@ -718,7 +748,7 @@ export async function runResults(db: Db, runId: number) {
     // Geteiltes Fotoprotokoll (nur für den Host; protocolData entfernt es wieder)
     protocol: protocolShareState(run),
     slides: await Promise.all(
-      slides.map(async (slide) => {
+      shown.map(async (slide) => {
         const own = responses.filter((r) => r.slide_id === slide.id);
         // Satz-Spiel: Ergebnis ist der gebaute Satz, nicht die letzte Runde.
         const relevant = slide.type === 'sentence' ? own.filter((r) => r.round === sentenceState(state, slide.id).round) : own;

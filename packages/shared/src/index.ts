@@ -31,3 +31,5 @@ export * from './buildParagraphs.ts';
 export * from './slideGoals.ts';
 export * from './sections.ts';
 export * from './addin.ts';
+export * from './skipped.ts';
+export * from './syncEntries.ts';

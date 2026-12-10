@@ -87,9 +87,9 @@ export function usePresenterKeys(
           if (blank) run({ action: 'blank', mode: null });
           return;
         case 'Home':
-          return run({ action: 'jump', index: 0 });
+          return run({ action: 'jump', index: 0, edge: true });
         case 'End':
-          return run({ action: 'jump', index: -1 });
+          return run({ action: 'jump', index: -1, edge: true });
       }
     };
     window.addEventListener('keydown', onKey);
