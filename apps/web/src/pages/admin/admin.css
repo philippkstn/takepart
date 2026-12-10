@@ -2317,3 +2317,37 @@ input.download-edit-name:focus {
   max-height: 220px;
   overflow: auto;
 }
+
+/* Startseite: Suche und Ansicht (Aktuell, Archiv, Papierkorb) */
+.pres-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pres-search {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+.pres-search svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.pres-search .input {
+  padding-left: 34px;
+}
+.pres-item.is-trashed .pres-title {
+  color: var(--ink-2);
+}
+/* Reiter „Teilnehmende“: Liste über die ganze Breite */
+.control-groups > .participant-list {
+  flex: 1 1 100%;
+}

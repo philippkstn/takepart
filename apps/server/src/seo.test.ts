@@ -120,7 +120,8 @@ describe('ausgeliefertes HTML', () => {
     expect(sharedLink('/123456?x=1')).toEqual({ kind: 'code', code: '123456' });
     expect(sharedLink('/h/AbC_def-1234567890')).toEqual({ kind: 'handout', token: 'AbC_def-1234567890' });
     expect(sharedLink('/p/AbC_def-1234567890')).toEqual({ kind: 'protocol', token: 'AbC_def-1234567890' });
-    for (const path of ['/', '/12345', '/1234567', '/d/AbC_def-1234567890', '/admin', '/login', '/h/']) expect(sharedLink(path), path).toBeNull();
+    for (const path of ['/', '/12345', '/1234567', '/d/AbC_def-1234567890', '/admin', '/login', '/h/'])
+      expect(sharedLink(path), path).toBeNull();
   });
 
   it('Teilnahme-Link: Code in der Vorschau, nie ein Titel aus der Datenbank', () => {

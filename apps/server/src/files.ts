@@ -121,6 +121,12 @@ const CACHE_BYTES = 150 * 1024 * 1024;
 const cache = new Map<string, { at: number; size: number; value: Promise<FileRow | undefined> }>();
 let cachedBytes = 0;
 
+/** Zwischenspeicher leeren (Präsentation gelöscht) – sonst lieferte er bis zu 10 Min. weiter aus */
+export function clearFileCache() {
+  cache.clear();
+  cachedBytes = 0;
+}
+
 function forget(id: string) {
   const hit = cache.get(id);
   if (!hit) return;
@@ -133,7 +139,11 @@ function loadFile(db: Db, id: string): Promise<FileRow | undefined> {
   const hit = cache.get(id);
   if (hit && now - hit.at < CACHE_MS) return hit.value;
   forget(id);
-  const value = one<FileRow>(db, 'SELECT name, data FROM files WHERE public_id = ?', [id]).then(
+  const value = one<FileRow>(
+    db,
+    'SELECT f.name, f.data FROM files f JOIN presentations p ON p.id = f.presentation_id WHERE f.public_id = ? AND p.deleted_at IS NULL',
+    [id],
+  ).then(
     (row) => {
       const entry = cache.get(id);
       if (!row || row.data.length > CACHE_BYTES / 2) {

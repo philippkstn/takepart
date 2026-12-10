@@ -527,4 +527,20 @@ export const migrations: Migration[] = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    // Papierkorb: Löschen setzt deleted_at, endgültig gelöscht wird nach TRASH_DAYS (oder von Hand).
+    // Archiv: je Konto (geteilte Präsentationen verschwinden nicht für alle), reine Ordnung der Liste.
+    name: '024_trash_archive',
+    statements: [
+      'ALTER TABLE presentations ADD COLUMN deleted_at DATETIME(3) NULL, ADD INDEX idx_presentations_deleted (deleted_at)',
+      `CREATE TABLE presentation_archive (
+        user_id INT UNSIGNED NOT NULL,
+        presentation_id INT UNSIGNED NOT NULL,
+        archived_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        PRIMARY KEY (user_id, presentation_id),
+        CONSTRAINT fk_presentation_archive_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT fk_presentation_archive_presentation FOREIGN KEY (presentation_id) REFERENCES presentations (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];

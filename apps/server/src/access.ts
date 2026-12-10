@@ -49,14 +49,18 @@ declare module 'fastify' {
   }
 }
 
-/** Rolle eines Kontos für das Objekt – `null`, wenn es nicht existiert oder nicht geteilt ist. */
-export async function accessTo(db: Db, kind: AccessKind, key: string | number, userId: number): Promise<Access | null> {
+/**
+ * Rolle eines Kontos für das Objekt – `null`, wenn es nicht existiert oder nicht geteilt ist.
+ * Präsentationen im Papierkorb gibt es für alle Routen nicht – außer mit `trashed` (Wiederherstellen,
+ * endgültig Löschen): dann nur sie.
+ */
+export async function accessTo(db: Db, kind: AccessKind, key: string | number, userId: number, trashed = false): Promise<Access | null> {
   const row = await one<{ id: number; user_id: number; role: ShareRole | null }>(
     db,
     `SELECT p.id, p.user_id, sh.role
        FROM presentations p
        LEFT JOIN presentation_shares sh ON sh.presentation_id = p.id AND sh.user_id = ?
-      WHERE p.id = ${PRESENTATION_OF[kind][0]}`,
+      WHERE p.id = ${PRESENTATION_OF[kind][0]} AND p.deleted_at IS ${trashed ? 'NOT NULL' : 'NULL'}`,
     [userId, key],
   );
   if (!row) return null;
@@ -77,10 +81,12 @@ export function requireAccess(
   kind: AccessKind,
   permission: Permission,
   param = 'id',
+  /** Nur Präsentationen im Papierkorb (Wiederherstellen, endgültig Löschen) */
+  trashed = false,
 ): { preHandler: preHandlerAsyncHookHandler[] } {
   const check = async (request: FastifyRequest, reply: FastifyReply) => {
     const key = (request.params as Record<string, string | undefined>)[param];
-    const access = key ? await accessTo(db, kind, key, accountOf(request).id) : null;
+    const access = key ? await accessTo(db, kind, key, accountOf(request).id, trashed) : null;
     if (!access) return reply.code(404).send({ error: PRESENTATION_OF[kind][1] });
     if (!can(access.role, permission)) return reply.code(403).send({ error: 'Dafür fehlen dir die Rechte an dieser Präsentation' });
     // PowerPoint-Add-in: nur die verbundene Präsentation, immer mit Bearbeitungsrecht (auch beim Lesen)

@@ -629,6 +629,9 @@ function DownloadForm({ value, onChange, more, presentationId }: FormProps<'down
             ))}
           </ul>
         )}
+        {value.files.length > 0 && (
+          <p className="small faint">Namen anklicken zum Umbenennen – so heißen die Dateien beim Herunterladen.</p>
+        )}
         {room > 0 && (
           <label
             className={`file-drop ${over ? 'is-over' : ''}`}

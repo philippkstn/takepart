@@ -14,12 +14,12 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { z, ZodError } from 'zod';
 import { copyAssets, deleteOrphanAssets, imageAssetIds, withAssetIds } from './assets.ts';
-import { checkedDownloadFiles, copyFiles, deleteOrphanFiles, downloadFileIds, withFileIds } from './files.ts';
+import { checkedDownloadFiles, clearFileCache, copyFiles, deleteOrphanFiles, downloadFileIds, withFileIds } from './files.ts';
 import { accessOf, ownsBrand, requireAccess, type Role } from './access.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
 import { exec, json, one, query, transaction, type Conn, type Db } from './db.ts';
-import { sameValue, mergeConfig } from '@slides/shared';
+import { sameValue, mergeConfig, TRASH_DAYS } from '@slides/shared';
 import { DEMO_TITLE, insertDemoSlides } from './demo.ts';
 import type { LiveHub } from './live.ts';
 import { touchOf, touchPresentation, type EditHub } from './editing.ts';
@@ -69,6 +69,19 @@ interface SlideState {
   rev: number;
 }
 
+/** Endgültig löschen: alles hängt per Fremdschlüssel daran (Folien, Bilder, Dateien, Durchführungen, Versionen) */
+export async function purgePresentation(db: Db, id: number) {
+  await exec(db, 'DELETE FROM presentations WHERE id = ? AND deleted_at IS NOT NULL', [id]);
+  clearFileCache();
+}
+
+/** Hintergrund: Papierkorb nach TRASH_DAYS leeren – liefert die Anzahl */
+export async function purgeTrash(db: Db): Promise<number> {
+  const result = await exec(db, `DELETE FROM presentations WHERE deleted_at < UTC_TIMESTAMP(3) - INTERVAL ${TRASH_DAYS} DAY`);
+  if (result.affectedRows > 0) clearFileCache();
+  return result.affectedRows;
+}
+
 export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits: EditHub) {
   const host = { preHandler: requireHost(db) };
   const viewPresentation = requireAccess(db, 'presentation', 'view');
@@ -94,6 +107,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       owner_name: string;
       role: Exclude<Role, 'owner'> | null;
       shared_with: number;
+      archived: number;
     }>(
       db,
       `SELECT p.id, p.title, p.updated_at, (SELECT b.name FROM brands b WHERE b.id = p.brand_id) AS brand_name,
@@ -103,13 +117,14 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
               (SELECT r.code FROM runs r WHERE r.presentation_id = p.id AND r.ended_at IS NULL AND r.rehearsal = 0 LIMIT 1) AS live_code,
               (SELECT r.id FROM runs r WHERE r.presentation_id = p.id AND r.ended_at IS NULL AND r.rehearsal = 1 LIMIT 1) AS rehearsal_run,
               p.user_id AS owner_id, u.username AS owner_name, sh.role,
-              (SELECT COUNT(*) FROM presentation_shares s2 WHERE s2.presentation_id = p.id) AS shared_with
+              (SELECT COUNT(*) FROM presentation_shares s2 WHERE s2.presentation_id = p.id) AS shared_with,
+              EXISTS (SELECT 1 FROM presentation_archive a WHERE a.presentation_id = p.id AND a.user_id = ?) AS archived
          FROM presentations p
          JOIN users u ON u.id = p.user_id
          LEFT JOIN presentation_shares sh ON sh.presentation_id = p.id AND sh.user_id = ?
-        WHERE p.user_id = ? OR sh.user_id IS NOT NULL
+        WHERE (p.user_id = ? OR sh.user_id IS NOT NULL) AND p.deleted_at IS NULL
         ORDER BY p.updated_at DESC`,
-      [accountOf(request).id, accountOf(request).id],
+      [accountOf(request).id, accountOf(request).id, accountOf(request).id],
     );
     const me = accountOf(request).id;
     return rows.map((r) => ({
@@ -125,7 +140,49 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       ownerName: r.owner_id === me ? null : r.owner_name,
       // Für den Eigentümer: mit wie vielen Konten geteilt
       sharedWith: r.owner_id === me ? Number(r.shared_with) : 0,
+      // Archiv gilt je Konto – nur für die eigene Liste
+      archived: !!Number(r.archived),
     }));
+  });
+
+  /** Papierkorb: eigene gelöschte Präsentationen (nur der Eigentümer sieht sie) */
+  app.get('/api/presentations/trash', host, async (request) => {
+    const rows = await query<{ id: number; title: string; deleted_at: Date; slides: number; runs: number }>(
+      db,
+      `SELECT p.id, p.title, p.deleted_at,
+              (SELECT COUNT(*) FROM slides s WHERE s.presentation_id = p.id) AS slides,
+              (SELECT COUNT(*) FROM runs r WHERE r.presentation_id = p.id AND r.rehearsal = 0) AS runs
+         FROM presentations p
+        WHERE p.user_id = ? AND p.deleted_at IS NOT NULL
+        ORDER BY p.deleted_at DESC`,
+      [accountOf(request).id],
+    );
+    return rows.map((r) => ({ id: r.id, title: r.title, deletedAt: r.deleted_at, slides: Number(r.slides), runs: Number(r.runs) }));
+  });
+
+  /** Archivieren bzw. zurückholen – je Konto, auch für geteilte Präsentationen (Ansehen genügt) */
+  app.put('/api/presentations/:id/archived', requireAccess(db, 'presentation', 'view'), async (request) => {
+    const { id } = idParam.parse(request.params);
+    const { archived } = z.object({ archived: z.boolean() }).parse(request.body);
+    const me = accountOf(request).id;
+    if (archived) await exec(db, 'INSERT IGNORE INTO presentation_archive (user_id, presentation_id) VALUES (?, ?)', [me, id]);
+    else await exec(db, 'DELETE FROM presentation_archive WHERE user_id = ? AND presentation_id = ?', [me, id]);
+    return { ok: true };
+  });
+
+  /** Aus dem Papierkorb zurückholen – Durchführungen bleiben beendet */
+  app.post('/api/presentations/:id/restore', requireAccess(db, 'presentation', 'owner', 'id', true), async (request) => {
+    const { id } = idParam.parse(request.params);
+    // updated_at nicht anfassen: „geändert“ und die Reihenfolge der Liste bleiben
+    await exec(db, 'UPDATE presentations SET deleted_at = NULL, updated_at = updated_at WHERE id = ?', [id]);
+    return { ok: true };
+  });
+
+  /** Endgültig löschen – nur aus dem Papierkorb */
+  app.delete('/api/presentations/:id/purge', requireAccess(db, 'presentation', 'owner', 'id', true), async (request) => {
+    const { id } = idParam.parse(request.params);
+    await purgePresentation(db, id);
+    return { ok: true };
   });
 
   app.post('/api/presentations', host, async (request, reply) => {
@@ -273,13 +330,22 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
     return { ok: true };
   });
 
+  /**
+   * In den Papierkorb: Ab jetzt gibt es die Präsentation für keine Route mehr (`accessTo`, öffentliche
+   * Links, Bilder, Dateien). Offene Durchführungen und Probeläufe enden wie mit „Beenden“ –
+   * Wiederherstellen öffnet sie nicht wieder. Endgültig weg nach TRASH_DAYS (`purgeTrash`).
+   */
   app.delete('/api/presentations/:id', requireAccess(db, 'presentation', 'owner'), async (request) => {
     const { id } = idParam.parse(request.params);
-    const runs = await query<{ id: number }>(db, 'SELECT id FROM runs WHERE presentation_id = ?', [id]);
-    for (const r of runs) live.end(r.id);
-    await exec(db, 'DELETE FROM presentations WHERE id = ?', [id]);
+    const open = await query<{ id: number }>(db, 'SELECT id FROM runs WHERE presentation_id = ? AND ended_at IS NULL', [id]);
+    await transaction(db, async (conn) => {
+      await exec(conn, 'UPDATE runs SET ended_at = UTC_TIMESTAMP(3), code = NULL WHERE presentation_id = ? AND ended_at IS NULL', [id]);
+      await exec(conn, 'UPDATE presentations SET deleted_at = UTC_TIMESTAMP(3), updated_at = updated_at WHERE id = ?', [id]);
+    });
+    for (const r of open) live.end(r.id);
     edits.revoke(id);
-    return { ok: true };
+    clearFileCache();
+    return { ok: true, purgeInDays: TRASH_DAYS };
   });
 
   // Auch mit Leserecht: die Kopie gehört dem eigenen Konto

@@ -56,7 +56,7 @@ export function brandRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
   app.get('/api/brands', host, async (request) => {
     const rows = await query<BrandRow & { used: number }>(
       db,
-      `SELECT ${BRAND_COLUMNS}, (SELECT COUNT(*) FROM presentations p WHERE p.brand_id = b.id) AS used
+      `SELECT ${BRAND_COLUMNS}, (SELECT COUNT(*) FROM presentations p WHERE p.brand_id = b.id AND p.deleted_at IS NULL) AS used
          FROM brands b WHERE b.user_id = ? ORDER BY b.name`,
       [accountOf(request).id],
     );

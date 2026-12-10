@@ -135,7 +135,8 @@ export async function protocolData(db: Db, token: string) {
   const run = await one<{ id: number; protocol_names: number; protocol_slides: number }>(
     db,
     `SELECT id, protocol_names, protocol_slides FROM runs
-      WHERE protocol_token = ? AND (protocol_expires IS NULL OR protocol_expires > UTC_TIMESTAMP(3))`,
+      WHERE protocol_token = ? AND (protocol_expires IS NULL OR protocol_expires > UTC_TIMESTAMP(3))
+        AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)`,
     [token],
   );
   if (!run) return null;

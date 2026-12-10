@@ -814,7 +814,11 @@ export async function runResults(db: Db, runId: number) {
  * Personen geschrieben haben, gehört nicht in einen weitergegebenen Link.
  */
 export async function handoutData(db: Db, token: string) {
-  const run = await one<{ id: number }>(db, 'SELECT id FROM runs WHERE handout_token = ?', [token]);
+  const run = await one<{ id: number }>(
+    db,
+    'SELECT id FROM runs WHERE handout_token = ? AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)',
+    [token],
+  );
   if (!run) return null;
   const data = await runResults(db, run.id);
   if (!data) return null;

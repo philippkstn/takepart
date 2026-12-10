@@ -185,7 +185,11 @@ export function assetRoutes(app: FastifyInstance, db: Db) {
   app.get('/api/assets/:asset/text', async (request, reply) => {
     const parsed = z.object({ asset: assetId }).safeParse(request.params);
     if (!parsed.success) return reply.code(404).send({ error: 'Nicht gefunden' });
-    const row = await one<{ text_layer: string | null }>(db, 'SELECT text_layer FROM assets WHERE public_id = ?', [parsed.data.asset]);
+    const row = await one<{ text_layer: string | null }>(
+      db,
+      'SELECT text_layer FROM assets WHERE public_id = ? AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)',
+      [parsed.data.asset],
+    );
     if (!row) return reply.code(404).send({ error: 'Nicht gefunden' });
     // Nicht immutable: die Textebene wird nach dem Bild hochgeladen
     reply.header('Cache-Control', 'public, max-age=3600');
@@ -199,8 +203,8 @@ export function assetRoutes(app: FastifyInstance, db: Db) {
     const row = await one<{ body: Buffer; type: string }>(
       db,
       thumb
-        ? 'SELECT COALESCE(thumb, data) AS body, IF(thumb IS NULL, mime, thumb_mime) AS type FROM assets WHERE public_id = ?'
-        : 'SELECT data AS body, mime AS type FROM assets WHERE public_id = ?',
+        ? 'SELECT COALESCE(thumb, data) AS body, IF(thumb IS NULL, mime, thumb_mime) AS type FROM assets WHERE public_id = ? AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)'
+        : 'SELECT data AS body, mime AS type FROM assets WHERE public_id = ? AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)',
       [parsed.data.asset],
     );
     if (!row) return reply.code(404).send({ error: 'Nicht gefunden' });
@@ -218,7 +222,7 @@ export function assetRoutes(app: FastifyInstance, db: Db) {
     // Ohne Druckbild (ältere Importe) das normale Bild
     const row = await one<{ body: Buffer; type: string }>(
       db,
-      'SELECT COALESCE(hires, data) AS body, IF(hires IS NULL, mime, hires_mime) AS type FROM assets WHERE public_id = ?',
+      'SELECT COALESCE(hires, data) AS body, IF(hires IS NULL, mime, hires_mime) AS type FROM assets WHERE public_id = ? AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)',
       [parsed.data.asset],
     );
     if (!row) return reply.code(404).send({ error: 'Nicht gefunden' });

@@ -180,7 +180,7 @@ export async function autoVersions(db: Db): Promise<number> {
   const due = await query<{ id: number }>(
     db,
     `SELECT p.id FROM presentations p
-      WHERE p.edited_at IS NOT NULL
+      WHERE p.edited_at IS NOT NULL AND p.deleted_at IS NULL
         AND p.edited_at < UTC_TIMESTAMP(3) - INTERVAL ${AUTO_AFTER_MINUTES} MINUTE
         AND p.edited_at > COALESCE((SELECT MAX(v.created_at) FROM presentation_versions v WHERE v.presentation_id = p.id), '1970-01-01')
       ORDER BY p.edited_at

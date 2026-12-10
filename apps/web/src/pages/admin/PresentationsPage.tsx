@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { importTakepartFile, TAKEPART_ACCEPT } from '../../lib/takepartFile.ts';
-import { ROLE_LABELS, can, type PresentationRole } from '@slides/shared';
+import { ROLE_LABELS, TRASH_DAYS, can, daysUntilPurge, matchesSearch, type PresentationRole } from '@slides/shared';
 import {
+  Archive,
+  ArchiveRestore,
   Copy,
   Download,
   Eye,
@@ -11,6 +13,8 @@ import {
   Play,
   Plus,
   Radio,
+  RotateCcw,
+  Search,
   Sparkles,
   Trash2,
   Upload,
@@ -40,7 +44,20 @@ interface PresentationItem {
   ownerName: string | null;
   /** Eigene Präsentationen: mit wie vielen Konten geteilt */
   sharedWith: number;
+  /** Im eigenen Archiv (je Konto) */
+  archived: boolean;
+  brandName: string | null;
 }
+
+interface TrashItem {
+  id: number;
+  title: string;
+  deletedAt: string;
+  slides: number;
+  runs: number;
+}
+
+type ListView = 'current' | 'archive' | 'trash';
 
 export function useStartRun() {
   const navigate = useNavigate();
@@ -62,6 +79,9 @@ export default function PresentationsPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const list = useQuery({ queryKey: ['presentations'], queryFn: () => api<PresentationItem[]>('/api/presentations') });
+  const trash = useQuery({ queryKey: ['presentations', 'trash'], queryFn: () => api<TrashItem[]>('/api/presentations/trash') });
+  const [view, setView] = useState<ListView>('current');
+  const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
   const start = useStartRun();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -92,9 +112,39 @@ export default function PresentationsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['presentations'] }),
     onError: (err) => toast(errorMessage(err), 'error'),
   });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['presentations'] });
+  /** Wiederherstellen aus dem Papierkorb (auch „Rückgängig“ nach dem Löschen) */
+  const restore = useMutation({
+    mutationFn: (id: number) => api(`/api/presentations/${id}/restore`, { body: {} }),
+    onSuccess: refresh,
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  /** In den Papierkorb – mit „Rückgängig“ */
   const remove = useMutation({
-    mutationFn: (id: number) => api(`/api/presentations/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['presentations'] }),
+    mutationFn: (item: PresentationItem) => api(`/api/presentations/${item.id}`, { method: 'DELETE' }),
+    onSuccess: async (_, item) => {
+      await refresh();
+      toast(`„${item.title}“ liegt im Papierkorb`, 'info', { label: 'Rückgängig', run: () => restore.mutate(item.id) });
+    },
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  const purge = useMutation({
+    mutationFn: (id: number) => api(`/api/presentations/${id}/purge`, { method: 'DELETE' }),
+    onSuccess: refresh,
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  /** Archivieren bzw. zurückholen – nur in der eigenen Liste */
+  const archive = useMutation({
+    mutationFn: ({ item, archived }: { item: PresentationItem; archived: boolean }) =>
+      api(`/api/presentations/${item.id}/archived`, { method: 'PUT', body: { archived } }),
+    onSuccess: async (_, { item, archived }) => {
+      await refresh();
+      if (archived)
+        toast(`„${item.title}“ archiviert`, 'info', {
+          label: 'Rückgängig',
+          run: () => archive.mutate({ item, archived: false }),
+        });
+    },
     onError: (err) => toast(errorMessage(err), 'error'),
   });
   /** Geteilte Präsentation abgeben */
@@ -123,8 +173,21 @@ export default function PresentationsPage() {
   const rowBusy = (id: number) =>
     exporting === id ||
     (duplicate.isPending && duplicate.variables === id) ||
-    (remove.isPending && remove.variables === id) ||
+    (remove.isPending && remove.variables?.id === id) ||
+    (archive.isPending && archive.variables?.item.id === id) ||
     (leave.isPending && leave.variables === id);
+
+  const all = list.data ?? [];
+  const trashed = trash.data ?? [];
+  const archivedCount = all.filter((p) => p.archived).length;
+  const shown = all.filter((p) => p.archived === (view === 'archive') && matchesSearch(p, search));
+  const shownTrash = trashed.filter((p) => matchesSearch(p, search));
+  // Archiv und Papierkorb erst anbieten, wenn dort etwas liegt (oder man gerade dort ist)
+  const views: { id: ListView; label: string; count: number }[] = [
+    { id: 'current', label: 'Aktuell', count: all.length - archivedCount },
+    ...(archivedCount > 0 || view === 'archive' ? [{ id: 'archive' as const, label: 'Archiv', count: archivedCount }] : []),
+    ...(trashed.length > 0 || view === 'trash' ? [{ id: 'trash' as const, label: 'Papierkorb', count: trashed.length }] : []),
+  ];
 
   return (
     <main className="page stack">
@@ -150,9 +213,34 @@ export default function PresentationsPage() {
       </div>
       {creating && <NewPresentationDialog onClose={() => setCreating(false)} />}
 
+      {(all.length > 0 || trashed.length > 0) && (
+        <div className="pres-toolbar">
+          <label className="pres-search">
+            <Search aria-hidden />
+            <input
+              className="input"
+              type="search"
+              placeholder="Präsentationen durchsuchen …"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Präsentationen durchsuchen"
+            />
+          </label>
+          {views.length > 1 && (
+            <div className="segmented" role="group" aria-label="Ansicht">
+              {views.map((v) => (
+                <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)}>
+                  {v.label} <span className="tabular faint">{v.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {list.isLoading ? (
         <Spinner />
-      ) : list.data?.length === 0 ? (
+      ) : all.length === 0 && view === 'current' ? (
         <div className="empty stack" style={{ justifyItems: 'center' }}>
           <p>Noch keine Präsentation. Leg die erste an – aus einer Vorlage oder leer –, oder schau dir zuerst alle Funktionen an.</p>
           <button className="btn" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
@@ -162,9 +250,83 @@ export default function PresentationsPage() {
             {loadDemo.isPending ? 'Lade Demo …' : 'Demo-Präsentation laden'}
           </button>
         </div>
+      ) : view === 'trash' ? (
+        <>
+          <p className="small muted">
+            Gelöschte Präsentationen bleiben {TRASH_DAYS} Tage hier – mit allen Durchführungen und Ergebnissen. Danach werden sie endgültig
+            gelöscht. Nur du siehst sie; Freigabe-Links und Fotoprotokolle sind so lange nicht erreichbar.
+          </p>
+          {shownTrash.length === 0 ? (
+            <p className="empty">
+              {trashed.length === 0 ? 'Der Papierkorb ist leer.' : `Nichts im Papierkorb passt zu „${search.trim()}“.`}
+            </p>
+          ) : (
+            <ul className="pres-list">
+              {shownTrash.map((p) => {
+                const days = daysUntilPurge(p.deletedAt, Date.now());
+                return (
+                  <li key={p.id} className="card pres-item is-trashed">
+                    <div className="pres-main">
+                      <span className="pres-title">{p.title}</span>
+                      <span className="pres-meta small faint">
+                        <span>
+                          {p.slides} {p.slides === 1 ? 'Folie' : 'Folien'}
+                        </span>
+                        <span>
+                          {p.runs} {p.runs === 1 ? 'Durchführung' : 'Durchführungen'}
+                        </span>
+                        <span>gelöscht {new Date(p.deletedAt).toLocaleDateString('de-DE')}</span>
+                        <span>{days <= 1 ? 'wird heute endgültig gelöscht' : `endgültig gelöscht in ${days} Tagen`}</span>
+                      </span>
+                    </div>
+                    <div className="row">
+                      <button
+                        className="btn"
+                        onClick={() => restore.mutate(p.id)}
+                        disabled={restore.isPending && restore.variables === p.id}
+                      >
+                        <BusyIcon busy={restore.isPending && restore.variables === p.id}>
+                          <RotateCcw />
+                        </BusyIcon>{' '}
+                        {restore.isPending && restore.variables === p.id ? 'Stelle wieder her …' : 'Wiederherstellen'}
+                      </button>
+                      <button
+                        className="icon-btn"
+                        aria-label={`„${p.title}“ endgültig löschen`}
+                        title="Endgültig löschen"
+                        disabled={purge.isPending && purge.variables === p.id}
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: `„${p.title}“ endgültig löschen?`,
+                            text: 'Die Präsentation wird mit allen Durchführungen und Ergebnissen sofort gelöscht. Das lässt sich nicht rückgängig machen.',
+                            confirmLabel: 'Endgültig löschen',
+                            danger: true,
+                          });
+                          if (ok) purge.mutate(p.id);
+                        }}
+                      >
+                        <BusyIcon busy={purge.isPending && purge.variables === p.id}>
+                          <Trash2 />
+                        </BusyIcon>
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      ) : shown.length === 0 ? (
+        <p className="empty">
+          {search.trim()
+            ? `Keine Präsentation passt zu „${search.trim()}“.`
+            : view === 'archive'
+              ? 'Nichts archiviert.'
+              : 'Alle Präsentationen sind archiviert – oben unter „Archiv“.'}
+        </p>
       ) : (
         <ul className="pres-list">
-          {list.data?.map((p) => (
+          {shown.map((p) => (
             <li key={p.id} className="card pres-item anim-rise">
               <Link to={`/admin/p/${p.id}`} className="pres-main">
                 <span className="pres-title">{p.title}</span>
@@ -240,19 +402,32 @@ export default function PresentationsPage() {
             ...(can(menuItem.role, 'edit')
               ? [{ label: 'Exportieren (.takepart)', icon: <Upload />, run: () => void exportFile(menuItem.id) }]
               : []),
+            menuItem.archived
+              ? { label: 'Aus dem Archiv holen', icon: <ArchiveRestore />, run: () => archive.mutate({ item: menuItem, archived: false }) }
+              : { label: 'Archivieren', icon: <Archive />, run: () => archive.mutate({ item: menuItem, archived: true }) },
             menuItem.role === 'owner'
               ? {
-                  label: 'Löschen …',
+                  label: 'In den Papierkorb',
                   icon: <Trash2 />,
                   danger: true,
                   run: async () => {
-                    const ok = await confirm({
-                      title: `„${menuItem.title}“ löschen?`,
-                      text: 'Alle Durchführungen und Ergebnisse werden ebenfalls gelöscht.',
-                      confirmLabel: 'Löschen',
-                      danger: true,
-                    });
-                    if (ok) remove.mutate(menuItem.id);
+                    // Nur nachfragen, wenn gerade etwas läuft – sonst genügt „Rückgängig“
+                    const running = menuItem.liveRun
+                      ? 'Die laufende Durchführung'
+                      : menuItem.rehearsalRun
+                        ? 'Der laufende Probelauf'
+                        : null;
+                    if (
+                      running &&
+                      !(await confirm({
+                        title: `„${menuItem.title}“ in den Papierkorb legen?`,
+                        text: `${running} wird beendet – auch Wiederherstellen startet sie nicht neu.`,
+                        confirmLabel: 'Beenden und löschen',
+                        danger: true,
+                      }))
+                    )
+                      return;
+                    remove.mutate(menuItem);
                   },
                 }
               : {
@@ -267,8 +442,8 @@ export default function PresentationsPage() {
         />
       )}
       <p className="small faint row">
-        <Radio size={14} /> Eine Präsentation kann beliebig oft live gestartet werden; jede Durchführung wird mit ihren Ergebnissen
-        archiviert.
+        <Radio size={14} /> Eine Präsentation kann beliebig oft live gestartet werden; jede Durchführung bleibt mit ihren Ergebnissen unter
+        „Durchführungen“ erhalten.
       </p>
     </main>
   );

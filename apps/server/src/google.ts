@@ -185,6 +185,7 @@ export async function checkSources(db: Db, edits: EditHub, log: FastifyBaseLogge
       WHERE s.auto_sync = 1 AND s.kind = 'google'
         AND (s.checked_at IS NULL OR s.checked_at < UTC_TIMESTAMP(3) - INTERVAL ${CHECK_EVERY_MINUTES} MINUTE)
         AND p.updated_at > UTC_TIMESTAMP(3) - INTERVAL 60 DAY
+        AND p.deleted_at IS NULL
       ORDER BY s.checked_at IS NOT NULL, s.checked_at
       LIMIT 10`,
   );

@@ -87,7 +87,14 @@ describe('CSP', () => {
     expect(isAddinPage('/office/taskpane.html')).toBe(true);
     expect(isAddinPage('/office/taskpane.html?_host_Info=PowerPoint$Win32$16.01$de-DE')).toBe(true);
     expect(isAddinPage('/office/commands.html')).toBe(true);
-    for (const url of ['/', '/admin', '/officex/taskpane.html', '/office/taskpane.html.map', '/admin?x=/office/taskpane.html', '/office/']) {
+    for (const url of [
+      '/',
+      '/admin',
+      '/officex/taskpane.html',
+      '/office/taskpane.html.map',
+      '/admin?x=/office/taskpane.html',
+      '/office/',
+    ]) {
       expect(isAddinPage(url), url).toBe(false);
     }
   });
@@ -128,7 +135,10 @@ describe('Manifest', () => {
 function wellFormed(xml: string): boolean {
   if (/&(?!amp;|lt;|gt;|quot;|apos;)/.test(xml)) return false;
   const stack: string[] = [];
-  for (const m of xml.replace(/<\?[^>]*\?>/g, '').replace(/<!--[\s\S]*?-->/g, '').matchAll(/<(\/?)([\w:.-]+)[^>]*?(\/?)>/g)) {
+  for (const m of xml
+    .replace(/<\?[^>]*\?>/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .matchAll(/<(\/?)([\w:.-]+)[^>]*?(\/?)>/g)) {
     const [, close, name, self] = m;
     if (self) continue;
     if (close) {

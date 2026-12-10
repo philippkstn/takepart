@@ -199,7 +199,10 @@ export function renderIndex(template: string, config: LinkConfig, page: 'home' |
     ].join('\n    ');
     return template
       .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(page.title)}</title>`)
-      .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/, () => `<meta name="description" content="${escapeHtml(page.description)}" />`)
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
+        () => `<meta name="description" content="${escapeHtml(page.description)}" />`,
+      )
       .replace(HEAD_MARK, () => head);
   }
   const url = `${origin}/`;

@@ -26,7 +26,7 @@ import { addinRoutes } from './addin.ts';
 import { participantByToken, participantRoutes } from './participants.ts';
 import { moderationRoutes } from './moderation.ts';
 import { breakoutRoutes } from './breakout.ts';
-import { presentationRoutes } from './presentations.ts';
+import { presentationRoutes, purgeTrash } from './presentations.ts';
 import { sectionRoutes } from './sections.ts';
 import { skippedRoutes } from './skipped.ts';
 import { rehearsalRoutes, simulateRehearsals } from './rehearsal.ts';
@@ -50,7 +50,7 @@ async function presentationTitle(db: Db, link: NonNullable<ReturnType<typeof sha
       : 'r.protocol_token = ? AND (r.protocol_expires IS NULL OR r.protocol_expires > UTC_TIMESTAMP(3))';
   const row = await one<{ title: string }>(
     db,
-    `SELECT p.title FROM runs r JOIN presentations p ON p.id = r.presentation_id WHERE ${where}`,
+    `SELECT p.title FROM runs r JOIN presentations p ON p.id = r.presentation_id WHERE ${where} AND p.deleted_at IS NULL`,
     [link.token],
   ).catch(() => null);
   return row?.title ?? null;
@@ -68,6 +68,9 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   const edits = new EditHub();
   const cleanup = async () => {
     try {
+      // Papierkorb zuerst: Was endgültig weg ist, braucht keine Bilder mehr
+      const purged = await purgeTrash(db);
+      if (purged > 0) app.log.info({ purged }, 'Papierkorb: Präsentationen endgültig gelöscht');
       const removed = await deleteAllOrphanAssets(db);
       if (removed > 0) app.log.info({ removed }, 'Verwaiste Folienbilder entfernt');
       const files = await deleteOrphanFiles(db, null);
@@ -241,7 +244,11 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
       return;
     }
     if (q.data.display) {
-      const run = await one<{ id: number }>(db, 'SELECT id FROM runs WHERE display_token = ?', [q.data.display]);
+      const run = await one<{ id: number }>(
+        db,
+        'SELECT id FROM runs WHERE display_token = ? AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)',
+        [q.data.display],
+      );
       if (!run) return reject(4001, 'Anzeige-Link ungültig');
       const client = { ws: socket, role: 'display' as const, alive: true };
       if (!live.attach(run.id, client)) return reject(1013, 'Zu viele Verbindungen');

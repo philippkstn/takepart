@@ -32,7 +32,7 @@ export function userRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
       db,
       `SELECT u.id, u.username, u.is_admin, (u.password_hash IS NOT NULL) AS has_password, u.created_at, u.last_login_at,
               (SELECT COUNT(*) FROM credentials c WHERE c.user_id = u.id) AS passkeys,
-              (SELECT COUNT(*) FROM presentations p WHERE p.user_id = u.id) AS presentations
+              (SELECT COUNT(*) FROM presentations p WHERE p.user_id = u.id AND p.deleted_at IS NULL) AS presentations
          FROM users u ORDER BY u.username`,
     );
     return rows.map((r) => ({
