@@ -431,7 +431,7 @@ export default function PresentationsPage() {
                   },
                 }
               : {
-                  label: 'Nicht mehr mit mir teilen …',
+                  label: 'Nicht mehr mit mir teilen',
                   icon: <UserMinus />,
                   run: async () => {
                     if (await confirm({ title: `„${menuItem.title}“ nicht mehr mit dir teilen?`, confirmLabel: 'Nicht mehr teilen' }))

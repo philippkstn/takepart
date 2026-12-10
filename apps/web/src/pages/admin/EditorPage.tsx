@@ -687,10 +687,10 @@ export default function EditorPage() {
                     {...sourceMenu}
                     onClose={() => setSourceMenu(null)}
                     items={[
-                      { label: 'Google Slides verknüpfen …', icon: <Link2 />, run: () => setShowGoogle(true) },
-                      { label: 'PowerPoint-Datei abgleichen …', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
-                      { label: 'PowerPoint-Add-in verbinden …', icon: <Plug />, run: () => setShowAddin(true) },
-                      { label: 'TakePart-Datei importieren …', icon: <FileArchive />, run: () => takepartInput.current?.click() },
+                      { label: 'Google Slides verknüpfen', icon: <Link2 />, run: () => setShowGoogle(true) },
+                      { label: 'PowerPoint-Datei abgleichen', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
+                      { label: 'PowerPoint-Add-in verbinden', icon: <Plug />, run: () => setShowAddin(true) },
+                      { label: 'TakePart-Datei importieren', icon: <FileArchive />, run: () => takepartInput.current?.click() },
                     ]}
                   />
                 )}
@@ -770,8 +770,8 @@ export default function EditorPage() {
           above={menu.above}
           onClose={() => setMenu(null)}
           items={[
-            { label: 'Danach einfügen …', icon: <Plus />, run: () => openInsert(menu.slideId) },
-            { label: 'PDF danach importieren …', icon: <FileDown />, run: () => openImport(menu.slideId) },
+            { label: 'Danach einfügen', icon: <Plus />, run: () => openInsert(menu.slideId) },
+            { label: 'PDF danach importieren', icon: <FileDown />, run: () => openImport(menu.slideId) },
             {
               label: menu.ids.length > 1 ? `${menu.ids.length} Folien duplizieren` : 'Duplizieren',
               icon: <Copy />,
@@ -781,14 +781,14 @@ export default function EditorPage() {
             ...(menu.moveUp ? [{ label: 'Nach oben', icon: <ArrowUp />, hint: 'Alt+↑', run: menu.moveUp }] : []),
             ...(menu.moveDown ? [{ label: 'Nach unten', icon: <ArrowDown />, hint: 'Alt+↓', run: menu.moveDown }] : []),
             {
-              label: menu.sectionTitle ? 'Abschnitt umbenennen …' : 'Abschnitt hier beginnen',
+              label: menu.sectionTitle ? 'Abschnitt umbenennen' : 'Abschnitt hier beginnen',
               icon: <Heading />,
               run: () => setEditingSection(menu.slideId),
             },
             menu.ids.every((sid) => skipped.has(sid))
               ? { label: 'Einblenden', icon: <Eye />, hint: 'H', run: () => toggleSkipped(menu.ids) }
               : { label: 'Ausblenden', icon: <EyeOff />, hint: 'H', run: () => toggleSkipped(menu.ids) },
-            { label: 'Als Baustein speichern …', icon: <Blocks />, run: () => setSavingBlock(menu.ids) },
+            { label: 'Als Baustein speichern', icon: <Blocks />, run: () => setSavingBlock(menu.ids) },
             {
               label: menu.ids.length > 1 ? `${menu.ids.length} Folien löschen` : 'Löschen',
               icon: <Trash2 />,
@@ -806,16 +806,16 @@ export default function EditorPage() {
           above={importMenu.above}
           onClose={() => setImportMenu(null)}
           items={[
-            { label: 'PDF importieren …', icon: <FileDown />, run: () => openImport(selected?.id ?? null) },
+            { label: 'PDF importieren', icon: <FileDown />, run: () => openImport(selected?.id ?? null) },
             {
-              label: pres.data.source?.kind === 'google' ? 'Google Slides …' : 'Google Slides verknüpfen …',
+              label: pres.data.source?.kind === 'google' ? 'Google Slides' : 'Google Slides verknüpfen',
               icon: <Link2 />,
               run: () => setShowGoogle(true),
             },
-            { label: 'PowerPoint-Datei abgleichen …', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
-            { label: 'PowerPoint-Add-in verbinden …', icon: <Plug />, run: () => setShowAddin(true) },
+            { label: 'PowerPoint-Datei abgleichen', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
+            { label: 'PowerPoint-Add-in verbinden', icon: <Plug />, run: () => setShowAddin(true) },
             ...(slides.some((s) => s.type === 'image')
-              ? [{ label: 'Folienbilder aktualisieren …', icon: <RefreshCw />, run: () => setReplacing(true) }]
+              ? [{ label: 'Folienbilder aktualisieren', icon: <RefreshCw />, run: () => setReplacing(true) }]
               : []),
           ]}
         />
