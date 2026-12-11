@@ -15,6 +15,11 @@ describe('Ziele im Einfügen-Dialog', () => {
     for (const goal of SLIDE_GOALS) for (const id of goal.blocks) expect(ids).toContain(id);
   });
 
+  it('zeigen jeden Baustein unter mindestens einem Ziel', () => {
+    const offered = new Set(SLIDE_GOALS.flatMap((g) => g.blocks));
+    for (const block of BUILTIN_BLOCKS) expect(offered, block.id).toContain(block.id);
+  });
+
   it('haben eindeutige Kennungen und keinen Typ doppelt im selben Ziel', () => {
     expect(new Set(SLIDE_GOALS.map((g) => g.id)).size).toBe(SLIDE_GOALS.length);
     for (const goal of SLIDE_GOALS) {

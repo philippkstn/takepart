@@ -116,6 +116,19 @@ export const PAIR_INTERVIEW_PHASES = [
   { label: 'A schätzt den Nutzen (S–XL)', minutes: 3 },
 ];
 
+/** Risiko-Matrix: erstes Kriterium senkrecht, zweites waagerecht; Felder oben links, oben rechts, unten links, unten rechts */
+const RISK_SCALES = [
+  { label: 'Auswirkung', levels: ['gering', 'mittel', 'hoch'] },
+  { label: 'Wahrscheinlichkeit', levels: ['gering', 'mittel', 'hoch'] },
+];
+const RISK_QUADRANTS = ['Notfallplan bereithalten', 'Sofort angehen', 'Hinnehmen', 'Im Alltag abfangen'];
+
+/** Antworten des Konsenschecks – erste und zweite Runde gleich, damit sie sich vergleichen lassen */
+const CONSENT_OPTIONS = ['Volle Zustimmung', 'Zustimmung mit Bedenken', 'Enthaltung', 'Schwerwiegender Einwand'];
+
+/** Zeitfenster je Thema beim Lean Coffee */
+const LEAN_COFFEE_PHASES = [1, 2, 3, 4, 5].map((n) => ({ label: `Thema ${n}`, minutes: 8 }));
+
 export const BUILTIN_BLOCKS: SlideBlock[] = [
   {
     id: 'checkin',
@@ -125,14 +138,16 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
       {
         type: 'wordcloud',
         config: { question: 'Mit welchem Wort kommst du heute an?', maxWords: 1 },
-        notes: 'Kurz warten, bis die ersten Begriffe da sind, dann zwei oder drei große Wörter aufgreifen.',
+        notes:
+          'Kurz warten, bis die ersten Begriffe da sind, dann zwei oder drei große Wörter aufgreifen – und ruhig auch ein kleines, ungewöhnliches. Nicht bewerten, nur wahrnehmen.',
+        schedule: { plannedMinutes: 3 },
       },
     ],
   },
   {
     id: 'expectations',
     name: 'Erwartungsrunde',
-    description: 'Kartenwand: Was muss heute passieren? Die Feedbackrunde zeigt sie am Ende wieder',
+    description: 'Kartenwand: Was muss heute passieren? Einordnen, was heute drin ist – die Feedbackrunde zeigt die Karten am Ende wieder',
     board: EXPECTATIONS_BOARD,
     slides: (board) => [
       {
@@ -141,11 +156,26 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           board,
           mode: 'collect',
           prompt: 'Was muss heute passieren, damit sich der Workshop für dich gelohnt hat?',
+          task: 'Eine Erwartung pro Karte, höchstens zwei.',
           maxCards: 2,
           askName: true,
         },
         notes:
-          'Reihum: Jede Person nennt ihre Erwartung und tippt sie selbst ein. Wer kein Gerät dabei hat, dem legt die Moderation die Karte im Steuerpult an („Karte ergänzen“). Festhalten, worauf der Workshop eingehen wird – und worauf nicht. Die Feedbackrunde am Ende zeigt jeder Person ihre eigenen Karten wieder.',
+          'Reihum: Jede Person nennt ihre Erwartung und tippt sie selbst ein. Wer kein Gerät dabei hat, dem legt die Moderation die Karte im Steuerpult an („Karte ergänzen“). Die Feedbackrunde am Ende zeigt jeder Person ihre eigenen Karten wieder.',
+        schedule: { plannedMinutes: 10 },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'place',
+          prompt: 'Was davon schaffen wir heute?',
+          lanes: [{ title: '', cells: ['Heute', 'Später', 'Parkplatz'] }],
+          rights: 'host',
+        },
+        notes:
+          'Die Moderation ordnet die Karten ein und sagt dazu, warum. Ehrlich benennen, was heute nicht drin ist – das entlastet mehr als ein vages „schauen wir mal“.',
+        schedule: { plannedMinutes: 5 },
       },
     ],
   },
@@ -157,18 +187,37 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     slides: (board) => [
       {
         type: 'board',
-        config: { board, mode: 'collect', prompt: 'Was hindert uns heute daran, erfolgreicher zu sein?', maxCards: 5 },
-        notes: 'Eine Idee pro Karte, höchstens fünf pro Person. Ergebnisse verbergen, solange geschrieben wird.',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Was hindert uns heute daran, erfolgreicher zu sein?',
+          task: 'Ein Hindernis pro Karte, so konkret wie möglich. Höchstens fünf.',
+          maxCards: 5,
+          startHidden: true,
+        },
+        notes:
+          'Erst still schreiben – die Karten bleiben auf dem Beamer verborgen, damit niemand abschreibt. Dann aufdecken und reihum vorlesen lassen: nur Verständnisfragen, noch keine Lösungen.',
+        schedule: {
+          phases: [
+            { label: 'Still schreiben', minutes: 7 },
+            { label: 'Reihum vorlesen', minutes: 8 },
+          ],
+          autoCountdown: true,
+        },
       },
       {
         type: 'board',
-        config: { board, mode: 'cluster', prompt: 'Ähnliche Hindernisse zu Themen bündeln', rights: 'own' },
-        notes: 'Jede Person ordnet ihre eigenen Karten in Gruppen ein. Danach Gruppen gemeinsam benennen.',
+        config: { board, mode: 'cluster', prompt: 'Ähnliche Hindernisse zu Themen bündeln', rights: 'own', showUnsorted: true },
+        notes:
+          'Jede Person ordnet ihre eigenen Karten einem Thema zu oder legt ein neues an. Danach die Themen gemeinsam benennen. Bei großen Gruppen im Steuerpult auf „Nur Moderation“ umschalten.',
+        schedule: { plannedMinutes: 15 },
       },
       {
         type: 'board',
         config: { board, mode: 'dots', prompt: 'Wo wäre der Nutzen am größten, wenn das Hindernis weg wäre?', dots: 3, targets: 'cards' },
-        notes: 'Drei Klebepunkte pro Person auf einzelne Hindernisse, auch mehrere auf dasselbe. Im Editor auf „Gruppen“ umstellbar.',
+        notes:
+          'Drei Klebepunkte pro Person auf einzelne Hindernisse, auch mehrere auf dasselbe. Die Karten stehen nach Themen gruppiert, jedes Thema zeigt die Summe. Im Editor auf „Gruppen“ umstellbar – dann auch Bewerten und Tabelle umstellen.',
+        schedule: { plannedMinutes: 4 },
       },
       {
         type: 'board',
@@ -180,12 +229,16 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           targets: 'cards',
           scales: [{ label: 'Nutzen', levels: ['S', 'M', 'L', 'XL'] }],
         },
-        notes: 'Nur die fünf Hindernisse mit den meisten Punkten werden eingeschätzt.',
+        notes:
+          'Nur die fünf Hindernisse mit den meisten Punkten werden eingeschätzt. Bei großer Streuung nachfragen, wer warum hoch oder niedrig liegt.',
+        schedule: { plannedMinutes: 6 },
       },
       {
         type: 'board',
         config: { board, mode: 'table', prompt: 'Unsere Top 3', targets: 'cards' },
-        notes: 'Im Steuerpult „Top 3 nach Punkten übernehmen“ und die Felder gemeinsam ausfüllen.',
+        notes:
+          'Im Steuerpult „Top 3 nach Punkten übernehmen“ und die Felder gemeinsam ausfüllen: je Hindernis eine Lösungsrichtung, genau eine verantwortliche Person und ein Datum.',
+        schedule: { plannedMinutes: 15 },
       },
     ],
   },
@@ -200,6 +253,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         config: { title: 'Paare bilden', tagLabel: 'Deine Rolle', tags: ['Innendienst', 'Außendienst', 'Key Account', 'Führung'] },
         notes:
           'Rollen im Editor an die Gruppe anpassen. Im Steuerpult Gruppengröße 2 und „Rollen mischen“ wählen – bei ungerader Zahl entsteht ein Dreierteam. Die Paare gehen in Breakout-Räume. Der Phasen-Countdown startet erst auf der Sammel-Folie.',
+        schedule: { plannedMinutes: 3 },
       },
       {
         type: 'board',
@@ -225,19 +279,23 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           maxCards: 10,
           anytime: true,
         },
-        notes: 'Der Parkplatz nimmt während des ganzen Workshops Karten an – von jeder Folie aus.',
+        notes:
+          'Der Parkplatz nimmt während des ganzen Workshops Karten an – von jeder Folie aus. Kurz zeigen und am Ende gemeinsam durchgehen.',
+        schedule: { plannedMinutes: 1 },
       },
       {
         type: 'board',
         config: { board, mode: 'cluster', prompt: 'Ähnliche Hindernisse zu Themen bündeln', rights: 'own', showUnsorted: true },
         notes:
           'Jede Person ordnet ihre eigenen Karten selbst einem Thema zu oder legt ein neues an – reihum, während sie vorliest. Die Moderation hilft und benennt die Themen; im Steuerpult lassen sich die Rechte jederzeit auf „Nur Moderation“ umschalten.',
+        schedule: { plannedMinutes: 20 },
       },
       {
         type: 'board',
         config: { board, mode: 'dots', prompt: 'Wo wäre der Nutzen am größten, wenn das Hindernis weg wäre?', dots: 3, targets: 'cards' },
         notes:
           'Drei Klebepunkte pro Person auf einzelne Hindernisse, auch mehrere auf dasselbe. Die Karten stehen nach Themen gruppiert, jedes Thema zeigt die Summe seiner Punkte.',
+        schedule: { plannedMinutes: 5 },
       },
       {
         type: 'board',
@@ -251,6 +309,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           multi: true,
         },
         notes: 'Nur die fünf Hindernisse mit den meisten Punkten. Mehrere Kategorien je Hindernis sind erlaubt.',
+        schedule: { plannedMinutes: 8 },
       },
       {
         type: 'board',
@@ -262,46 +321,454 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           columns: ['Lösungsrichtung', 'Verantwortlich', 'Nächster Schritt', 'Bis'],
         },
         notes: 'Im Steuerpult „Top 3 nach Punkten übernehmen“ und die Felder gemeinsam ausfüllen.',
+        schedule: { plannedMinutes: 20 },
       },
     ],
   },
   {
     id: 'groupwork',
     name: 'Gruppen bilden + Gruppenarbeit',
-    description: 'Zufällige Gruppen und eine Sammel-Folie für die Ergebnisse',
+    description: 'Zufällige Gruppen, jede hält ihre Ergebnisse für sich fest, danach Vorstellung im Plenum',
     board: 'Gruppenarbeit',
     slides: (board) => [
       {
         type: 'teams',
         config: { title: 'Gruppen bilden' },
-        notes: 'Alle geben ihren Namen ein, dann im Steuerpult die Gruppen einteilen.',
+        notes:
+          'Alle geben ihren Namen ein, dann im Steuerpult Gruppengröße wählen und einteilen. Online gehen die Gruppen danach in Breakout-Räume.',
+        schedule: { plannedMinutes: 3 },
       },
       {
         type: 'board',
-        config: { board, mode: 'collect', prompt: 'Haltet die Ergebnisse eurer Gruppe fest', maxCards: 10 },
-        notes: 'Timer im Steuerpult starten – er erscheint auf Beamer und Handys.',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Haltet die Ergebnisse eurer Gruppe fest',
+          task: 'Ein Ergebnis pro Karte. Jede Gruppe sieht nur ihre eigenen Karten.',
+          maxCards: 10,
+          perTeam: true,
+        },
+        notes:
+          'Aufgabe im Editor konkret formulieren. Der Countdown startet beim Öffnen der Folie und erscheint auf allen Handys. Fertige Gruppen melden sich selbst; der „Sammelruf“ im Steuerpult holt alle zurück. Danach stellt jede Gruppe ihre Karten vor – die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
+        schedule: {
+          phases: [
+            { label: 'In der Gruppe arbeiten', minutes: 15 },
+            { label: 'Ergebnisse vorstellen', minutes: 10 },
+          ],
+          autoCountdown: true,
+        },
       },
     ],
   },
   {
     id: 'retro',
     name: 'Retro',
-    description: 'Pinnwand Gut / Verbessern / Ideen und Punkte für die wichtigsten Themen',
+    description: 'Schneller Rückblick: Pinnwand Gut / Verbessern / Ideen, daraus Maßnahmen ableiten, punkten und festhalten',
     board: 'Retro',
     slides: (board) => [
       {
         type: 'pinboard',
-        config: { title: 'Wie lief es?', columns: ['Gut', 'Verbessern', 'Ideen'] },
-        notes: 'Fünf Minuten schreiben lassen, dann Spalte für Spalte durchgehen.',
+        config: {
+          title: 'Wie lief es?',
+          task: 'Eine Notiz pro Gedanke. Wähle die passende Spalte.',
+          columns: ['Gut', 'Verbessern', 'Ideen'],
+        },
+        notes:
+          'Den Zeitraum klar benennen, auf den wir zurückblicken. Erst schreiben lassen, dann Spalte für Spalte durchgehen – nur Verständnisfragen, noch keine Lösungen.',
+        schedule: {
+          phases: [
+            { label: 'Schreiben', minutes: 5 },
+            { label: 'Spalten durchgehen', minutes: 10 },
+          ],
+          autoCountdown: true,
+        },
       },
       {
         type: 'board',
-        config: { board, mode: 'collect', prompt: 'Was wollen wir als Nächstes angehen?', maxCards: 3 },
-        notes: 'Aus der Pinnwand die wichtigsten Punkte als Karten aufschreiben.',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Was wollen wir als Nächstes anders machen?',
+          task: 'Eine konkrete Maßnahme pro Karte – gern mit Blick auf die Pinnwand. Höchstens drei.',
+          maxCards: 3,
+        },
+        notes: 'Aus „Verbessern“ und „Ideen“ werden Maßnahmen: klein, überprüfbar, im eigenen Einfluss. Kurz vorlesen lassen.',
+        schedule: { plannedMinutes: 5 },
       },
       {
         type: 'board',
         config: { board, mode: 'dots', prompt: 'Was ist am wichtigsten?', dots: 3, targets: 'cards' },
+        notes: 'Drei Punkte pro Person, auch mehrere auf dieselbe Maßnahme.',
+        schedule: { plannedMinutes: 3 },
+      },
+      {
+        type: 'board',
+        config: { board, mode: 'table', prompt: 'Unsere Maßnahmen', targets: 'cards', columns: ['Verantwortlich', 'Bis'] },
+        notes:
+          'Im Steuerpult „Top 3 nach Punkten übernehmen“. Je Maßnahme genau eine verantwortliche Person – lieber zwei erledigte als fünf offene.',
+        schedule: { plannedMinutes: 10 },
+      },
+    ],
+  },
+  {
+    id: 'stop-keep-start',
+    name: 'Stop, Keep, Start',
+    description: 'Kartenwand: Was lassen wir, was behalten wir, was fangen wir an? Bündeln, punkten, Vereinbarungen festhalten',
+    board: 'Stop Keep Start',
+    slides: (board) => [
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Was sollten wir lassen, was beibehalten, was neu anfangen?',
+          task: 'Eine Sache pro Karte, als Verhalten formuliert. Wähle für jede Karte:\n• Stop – damit hören wir auf\n• Keep – das behalten wir bei\n• Start – damit fangen wir an',
+          maxCards: 6,
+          tags: ['Stop', 'Keep', 'Start'],
+          startHidden: true,
+        },
+        notes:
+          'Anders als die Retro schaut Stop, Keep, Start nach vorn: Es geht um Gewohnheiten und Vereinbarungen, nicht um den Rückblick. Erst still schreiben – die Karten bleiben verborgen. Dann aufdecken und reihum vorlesen, zuerst alle Stop-, dann Keep-, dann Start-Karten.',
+        schedule: {
+          phases: [
+            { label: 'Still schreiben', minutes: 7 },
+            { label: 'Reihum vorlesen', minutes: 10 },
+          ],
+          autoCountdown: true,
+        },
+      },
+      {
+        type: 'board',
+        config: { board, mode: 'cluster', prompt: 'Ähnliche Karten zu Themen bündeln', rights: 'own', showUnsorted: true },
+        notes:
+          'Stop, Keep und Start möglichst nicht im selben Thema mischen – jede Gruppe zeigt, wie sich ihre Karten verteilen. Ein Thema mit Stop und Start zugleich ist ein Konflikt, den es sich zu besprechen lohnt. Jede Karte braucht ein Thema, auch allein – Punkte und Tabelle sehen danach nur noch Themen.',
+        schedule: { plannedMinutes: 12 },
+      },
+      {
+        type: 'board',
+        config: { board, mode: 'dots', prompt: 'Was wollen wir verbindlich vereinbaren?', dots: 3 },
+        notes:
+          'Drei Punkte pro Person, auch mehrere auf dasselbe Thema. Keep-Themen ruhig mitnehmen – was gut läuft, verdient eine bewusste Vereinbarung.',
+        schedule: { plannedMinutes: 4 },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'table',
+          prompt: 'Unsere Vereinbarungen',
+          columns: ['Vereinbarung', 'Verantwortlich', 'Ab wann', 'Überprüfen am'],
+        },
+        notes:
+          'Im Steuerpult „Top 3 nach Punkten übernehmen“. Jedes Thema in einen Satz fassen, den alle unterschreiben würden („Wir …“). „Überprüfen am“ ist der Termin, an dem wir schauen, ob es gehalten hat.',
+        schedule: { plannedMinutes: 15 },
+      },
+    ],
+  },
+  {
+    id: 'impact-effort',
+    name: 'Nutzen-Aufwand-Matrix',
+    description: 'Kartenwand: Maßnahmen sammeln, bündeln und gemeinsam in die Matrix Nutzen × Aufwand legen, Quick Wins festhalten',
+    board: 'Maßnahmen',
+    slides: (board) => [
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Welche Maßnahmen schlägst du vor?',
+          task: 'Eine Maßnahme pro Karte, als Tätigkeit formuliert („Wöchentliches Kurz-Update einführen“). Höchstens drei.',
+          maxCards: 3,
+          startHidden: true,
+        },
+        notes:
+          'Bereits bekannte Maßnahmen kann die Moderation im Steuerpult vorab als Karten ergänzen. Erst still schreiben, dann aufdecken und kurz vorstellen lassen.',
+        schedule: {
+          phases: [
+            { label: 'Still schreiben', minutes: 5 },
+            { label: 'Vorstellen', minutes: 8 },
+          ],
+          autoCountdown: true,
+        },
+      },
+      {
+        type: 'board',
+        config: { board, mode: 'cluster', prompt: 'Doppelte und ähnliche Maßnahmen zusammenfassen', rights: 'host' },
+        notes:
+          'Die Moderation fasst Doppeltes zusammen, die Gruppe bestätigt. Jede Gruppe ist danach eine klar benannte Maßnahme – auch einzelne Karten brauchen eine eigene Gruppe, sonst fehlen sie in der Matrix.',
+        schedule: { plannedMinutes: 8 },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'place',
+          prompt: 'Wo liegt jede Maßnahme?',
+          lanes: [
+            { title: 'hoch', cells: ['Quick Wins', 'Strategisch'] },
+            { title: 'gering', cells: ['Mitnehmen', 'Zurückstellen'] },
+          ],
+          xLabel: 'Aufwand: gering → hoch',
+          yLabel: 'Nutzen',
+          rights: 'host',
+          showUnsorted: true,
+        },
+        notes:
+          'Maßnahme für Maßnahme: kurz diskutieren, dann legt die Moderation sie ins Feld. Bei Uneinigkeit nicht lange streiten – Handzeichen „eher links oder eher rechts?“ und weiter. Wer mitschieben soll, schaltet im Steuerpult auf „Alle bearbeiten gemeinsam“.',
+        schedule: { plannedMinutes: 20 },
+      },
+      {
+        type: 'board',
+        config: { board, mode: 'table', prompt: 'Quick Wins und nächste Schritte', columns: ['Erster Schritt', 'Verantwortlich', 'Bis'] },
+        notes:
+          'Im Steuerpult die Quick Wins und die wichtigsten strategischen Maßnahmen einzeln über „Zeile hinzufügen“ übernehmen. Bewusst sagen, was zurückgestellt wird.',
+        schedule: { plannedMinutes: 15 },
+      },
+    ],
+  },
+  {
+    id: 'one-two-four-all',
+    name: '1-2-4-All',
+    description:
+      'Erst allein, dann zu zweit, dann zu viert nachdenken – jede Vierergruppe hält ihre stärksten Ideen fest, danach alle zusammen',
+    board: 'Ideen 1-2-4',
+    slides: (board) => [
+      {
+        type: 'teams',
+        config: { title: 'Vierergruppen bilden' },
+        notes:
+          'Im Steuerpult Gruppengröße 4 wählen – bei Rest entstehen einzelne Dreier- oder Fünfergruppen. In jeder Gruppe finden sich gleich zwei Paare. Online gehen die Gruppen in Breakout-Räume, die Paare bilden sich dort.',
+        schedule: { plannedMinutes: 3 },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Was könnten wir tun, um …?',
+          task: '1 – Allein: still eigene Gedanken notieren, auf Papier.\n2 – Zu zweit: austauschen und auf den Ideen der anderen Person aufbauen.\n4 – Zu viert: die stärksten Ideen auswählen; jede Person hält eine davon als Karte fest.',
+          maxCards: 1,
+          perTeam: true,
+          startHidden: true,
+        },
+        notes:
+          'Frage im Editor konkret formulieren. Der Phasen-Countdown startet beim Öffnen der Folie und führt durch alle drei Runden – die Zeiten sind bewusst knapp. Karten schreiben erst die Vierergruppen; jede Gruppe sieht nur ihre eigenen.',
+        schedule: {
+          phases: [
+            { label: '1 – Allein nachdenken', minutes: 2 },
+            { label: '2 – Zu zweit', minutes: 4 },
+            { label: '4 – Zu viert, Karten schreiben', minutes: 8 },
+          ],
+          autoCountdown: true,
+        },
+      },
+      {
+        type: 'board',
+        config: { board, mode: 'cluster', prompt: 'Alle: Was sticht heraus?', rights: 'host', showUnsorted: true },
+        notes:
+          'Reihum stellt jede Gruppe die eine Idee vor, die am meisten heraussticht – nicht alle. Die Herkunft steht als „G1“, „G2“ … an jeder Karte. Die Moderation bündelt Ähnliches; auch einzelne Karten bekommen ein eigenes Thema, sonst fehlen sie bei den Punkten.',
+        schedule: { plannedMinutes: 15 },
+      },
+      {
+        type: 'board',
+        config: { board, mode: 'dots', prompt: 'Welche Ideen sollten wir weiterverfolgen?', dots: 3 },
+        notes: 'Drei Punkte pro Person, auch mehrere auf dasselbe Thema. Die zwei, drei Themen vorn kurz besprechen: Wer nimmt sie mit?',
+        schedule: { plannedMinutes: 5 },
+      },
+    ],
+  },
+  {
+    id: 'pre-mortem',
+    name: 'Pre-Mortem',
+    description:
+      'Vorhaben ist gescheitert – warum? Ursachen sammeln, bündeln, nach Auswirkung und Wahrscheinlichkeit einschätzen, Gegenmaßnahmen',
+    board: 'Pre-Mortem',
+    slides: (board) => [
+      {
+        type: 'content',
+        config: {
+          title: 'Stell dir vor: Das Vorhaben ist gescheitert.',
+          body: 'Es ist ein Jahr später. Alles, was schiefgehen konnte, ist schiefgegangen.\n\nWas ist passiert?',
+        },
+        notes:
+          'Langsam vorlesen und kurz Stille lassen. Das Scheitern als feststehende Tatsache setzen – so fällt es leichter, Bedenken auszusprechen, die sonst als Schwarzmalerei gelten.',
+        schedule: { plannedMinutes: 2 },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Warum ist das Vorhaben gescheitert?',
+          task: 'Ein Grund pro Karte, so konkret wie möglich – auch Unbequemes. Höchstens fünf.',
+          maxCards: 5,
+          startHidden: true,
+        },
+        notes:
+          'Erst still schreiben – die Karten bleiben verborgen, damit niemand sich an anderen ausrichtet. Dann aufdecken und reihum vorlesen. Keine Diskussion, ob etwas „wirklich passieren würde“.',
+        schedule: {
+          phases: [
+            { label: 'Still schreiben', minutes: 7 },
+            { label: 'Reihum vorlesen', minutes: 10 },
+          ],
+          autoCountdown: true,
+        },
+      },
+      {
+        type: 'board',
+        config: { board, mode: 'cluster', prompt: 'Ähnliche Ursachen zu Themen bündeln', rights: 'own', showUnsorted: true },
+        notes:
+          'Alle ordnen ihre eigenen Karten zu, die Moderation benennt die Themen mit der Gruppe – möglichst als Ursache („Keine klare Zuständigkeit“), nicht als Folge. Jede Karte braucht ein Thema, auch allein – Punkte und Einschätzung sehen danach nur noch Themen.',
+        schedule: { plannedMinutes: 12 },
+      },
+      {
+        type: 'board',
+        config: { board, mode: 'dots', prompt: 'Welche Ursachen sollten wir ernst nehmen?', dots: 3 },
+        notes:
+          'Drei Punkte pro Person, auch mehrere auf dasselbe Thema. Nur die Themen mit den meisten Punkten werden gleich eingeschätzt.',
+        schedule: { plannedMinutes: 4 },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'rate',
+          prompt: 'Wie schwer wiegen die Ursachen?',
+          top: 5,
+          scales: RISK_SCALES,
+          quadrants: RISK_QUADRANTS,
+        },
+        notes:
+          'Alle schätzen die fünf Themen mit den meisten Punkten nach Auswirkung und Wahrscheinlichkeit ein. Oben rechts liegt, was wir sofort angehen; oben links braucht einen Notfallplan.',
+        schedule: { plannedMinutes: 8 },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'table',
+          prompt: 'Gegenmaßnahmen',
+          columns: ['Gegenmaßnahme', 'Frühwarnzeichen', 'Verantwortlich', 'Bis'],
+        },
+        notes:
+          'Im Steuerpult „Top 3 nach Punkten übernehmen“, mit der Matrix abgleichen und je Ursache eine Gegenmaßnahme festlegen. Das Frühwarnzeichen sagt, woran wir merken, dass es gerade passiert.',
+        schedule: { plannedMinutes: 15 },
+      },
+    ],
+  },
+  {
+    id: 'lean-coffee',
+    name: 'Lean Coffee',
+    description: 'Themen sammeln, punkten und der Reihe nach in festen Zeitfenstern besprechen – Agenda entsteht im Raum',
+    board: 'Lean Coffee',
+    slides: (board) => [
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Worüber möchtest du heute sprechen?',
+          task: 'Ein Thema pro Karte, in wenigen Worten. Höchstens zwei.',
+          maxCards: 2,
+          askName: true,
+        },
+        notes: 'Jede Person stellt ihre Themen danach in einem Satz vor – noch nicht diskutieren. Doppelte im Steuerpult ausblenden.',
+        schedule: {
+          phases: [
+            { label: 'Themen schreiben', minutes: 4 },
+            { label: 'In einem Satz vorstellen', minutes: 6 },
+          ],
+          autoCountdown: true,
+        },
+      },
+      {
+        type: 'board',
+        config: { board, mode: 'dots', prompt: 'Worüber wollen wir zuerst sprechen?', dots: 3, targets: 'cards' },
+        notes: 'Drei Punkte pro Person, auch mehrere auf dasselbe Thema. Die Reihenfolge der Punkte ist die Agenda.',
+        schedule: { plannedMinutes: 3 },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'place',
+          prompt: 'Ein Thema nach dem anderen',
+          lanes: [{ title: '', cells: ['Als Nächstes', 'Im Gespräch', 'Besprochen'] }],
+          targets: 'cards',
+          top: 8,
+          rights: 'host',
+          showUnsorted: true,
+        },
+        notes:
+          'Thema mit den meisten Punkten nach „Im Gespräch“ ziehen und „Phasen starten“ – acht Minuten je Thema. Ist die Zeit um: Daumen hoch heißt weiter („+1 Min.“, gern mehrmals), Daumen runter heißt nächstes Thema („Nächste Phase“). Besprochenes nach rechts.',
+        schedule: { phases: LEAN_COFFEE_PHASES, autoCountdown: false },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'table',
+          prompt: 'Was nehmen wir mit?',
+          targets: 'cards',
+          columns: ['Erkenntnis', 'Nächster Schritt', 'Verantwortlich'],
+        },
+        notes:
+          'Im Steuerpult die besprochenen Themen nach Punkten übernehmen (z. B. Top 5) und je Thema festhalten, was wir mitnehmen. Nicht jedes Thema braucht einen nächsten Schritt.',
+        schedule: { plannedMinutes: 10 },
+      },
+    ],
+  },
+  {
+    id: 'consent',
+    name: 'Konsenscheck',
+    description: 'Vorschlag vorstellen, Zustimmung abfragen, Einwände einarbeiten und erneut prüfen',
+    slides: () => [
+      {
+        type: 'content',
+        config: {
+          title: 'Der Vorschlag',
+          body: 'Was wir entscheiden – und was nicht\nWas sich dadurch ändert\nAb wann es gilt und wann wir es überprüfen',
+        },
+        notes: 'Vorschlag im Editor eintragen und vorstellen. Danach nur Verständnisfragen – Meinungen kommen gleich.',
+        schedule: { plannedMinutes: 5 },
+      },
+      {
+        type: 'choice',
+        config: {
+          question: 'Kannst du den Vorschlag mittragen?',
+          task: 'Ein schwerwiegender Einwand heißt: Der Vorschlag schadet uns oder unserem Ziel – nicht nur „ich hätte es anders gemacht“.',
+          options: CONSENT_OPTIONS,
+          startHidden: true,
+        },
+        notes:
+          'Das Ergebnis bleibt verborgen, bis alle abgestimmt haben – so richtet sich niemand nach den anderen. Gibt es keinen schwerwiegenden Einwand, ist der Vorschlag angenommen; die nächsten beiden Folien dann überspringen.',
+        schedule: { plannedMinutes: 3 },
+      },
+      {
+        type: 'open',
+        config: {
+          question: 'Was müsste sich ändern, damit du zustimmen kannst?',
+          task: 'Nenne deinen Einwand oder deine Bedenken – und wie der Vorschlag besser würde.',
+        },
+        notes:
+          'Einwände sind Hinweise, keine Blockade. Mit der Gruppe prüfen: Welche Änderung nimmt den Einwand auf, ohne das Ziel zu verfehlen? Den geänderten Vorschlag laut zusammenfassen.',
+        schedule: {
+          phases: [
+            { label: 'Schreiben', minutes: 3 },
+            { label: 'Einwände einarbeiten', minutes: 10 },
+          ],
+        },
+      },
+      {
+        type: 'choice',
+        config: {
+          question: 'Und mit den Änderungen – kannst du ihn jetzt mittragen?',
+          options: CONSENT_OPTIONS,
+          startHidden: true,
+        },
+        notes:
+          'Mit der ersten Runde vergleichen. Bleibt ein schwerwiegender Einwand, die Entscheidung vertagen und festhalten, was bis dahin geklärt werden muss.',
+        schedule: { plannedMinutes: 3 },
       },
     ],
   },
@@ -320,11 +787,14 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         },
         notes:
           'Jedes Handy zeigt die eigenen Karten aus der Erwartungsrunde. Reihum in derselben Reihenfolge wie am Anfang: Sterne, dann ein Satz, was man mitnimmt.',
+        schedule: { plannedMinutes: 8 },
       },
       {
         type: 'open',
         config: { question: 'Was würdest du beim nächsten Mal anders machen?' },
-        notes: 'Mehrere Antworten pro Person sind möglich.',
+        notes:
+          'Mehrere Antworten pro Person sind möglich. Nicht kommentieren oder rechtfertigen – bedanken und in die Vorbereitung des nächsten Termins mitnehmen.',
+        schedule: { plannedMinutes: 4 },
       },
     ],
   },
@@ -333,9 +803,25 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     name: 'Abschluss mit Q&A',
     description: 'Fragen mit Upvotes, Feedback und Dank',
     slides: () => [
-      { type: 'qa', config: { title: 'Eure Fragen', moderated: true } },
-      { type: 'feedback', config: { question: 'Wie hat dir der Termin gefallen?', withComment: true } },
-      { type: 'content', config: { title: 'Danke!', body: 'Schön, dass du dabei warst.' } },
+      {
+        type: 'qa',
+        config: { title: 'Eure Fragen', moderated: true },
+        notes:
+          'Fragen erscheinen erst nach deiner Freigabe. Die mit den meisten Stimmen zuerst; was offen bleibt, schriftlich nachreichen.',
+        schedule: { plannedMinutes: 10 },
+      },
+      {
+        type: 'feedback',
+        config: { question: 'Wie hat dir der Termin gefallen?', withComment: true },
+        notes: 'Kurz Zeit geben, die Kommentare nicht vorlesen – sie stehen im Archiv.',
+        schedule: { plannedMinutes: 3 },
+      },
+      {
+        type: 'content',
+        config: { title: 'Danke!', body: 'Schön, dass du dabei warst.' },
+        notes: 'Kurz sagen, wie es weitergeht – Fotoprotokoll, nächster Termin, Ansprechperson.',
+        schedule: { plannedMinutes: 1 },
+      },
     ],
   },
 ];

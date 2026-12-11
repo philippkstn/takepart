@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   batchSlides,
   blockSlides,
+  EXPECTATIONS_BOARD,
+  type BlockSlide,
   BUILTIN_BLOCKS,
   expectationsBoard,
   MAX_BATCH_SLIDES,
@@ -15,6 +17,59 @@ import { BLANK_TEMPLATE_ID, DEFAULT_TEMPLATE_ID, resolveTemplate, templateSlides
 import { fakePostText, fakeResponse } from './rehearsal.ts';
 import { isResponseType, validateResponse } from './responses.ts';
 import { CREATABLE_SLIDE_TYPES, defaultConfig, parseConfig, slideConfigSchemas, type SlideConfigs, type SlideType } from './slides.ts';
+
+/**
+ * Jede Folie ist vorbereitet: Moderationshinweis, Soll-Dauer, und keine Angabe im
+ * config, die das Schema stillschweigend verwirft (z. B. `question` statt `prompt`
+ * auf einer Kartenwand – die Folie stünde dann leer da).
+ */
+function expectPrepared(slides: BlockSlide[], name: string) {
+  const parsed = batchSlides.parse(slides);
+  for (const [i, s] of slides.entries()) {
+    const where = `${name} #${i}`;
+    const config = parseConfig(s.type, s.config) as Record<string, unknown>;
+    for (const key of Object.keys(s.config)) expect(key in config, `${where}: ${s.type} kennt „${key}“ nicht`).toBe(true);
+    expect(s.notes?.trim(), `${where}: Moderationshinweis fehlt`).toBeTruthy();
+    expect(slidePlannedMinutes(parsed[i]!.schedule), `${where}: Soll-Dauer fehlt`).toBeGreaterThan(0);
+  }
+}
+
+/**
+ * Wände hängen zusammen: jeder Schritt hat vorher Karten, Top N und „nach Punkten
+ * übernehmen“ vorher Punkte – auf derselben Art Einträge (Karten oder Gruppen), sonst
+ * zählen keine Punkte –, Rückblicke eine Sammelwand. `elsewhere`: Wände außerhalb der
+ * Folienliste (der Rückblick eines Bausteins zeigt auf eine früher eingefügte Wand).
+ */
+function expectChained(slides: BlockSlide[], name: string, elsewhere: string[] = []) {
+  const seen: { type: string; config: Record<string, unknown> }[] = [];
+  const dotsOn = new Map<unknown, string>();
+  for (const [i, s] of slides.entries()) {
+    const config = parseConfig(s.type, s.config) as Record<string, unknown>;
+    const where = `${name} #${i}`;
+    const earlier = (mode: string, board: unknown) =>
+      seen.some((p) => p.type === 'board' && p.config.mode === mode && p.config.board === board);
+    if (s.type === 'board') {
+      const board = config.board;
+      if (config.mode !== 'collect') expect(earlier('collect', board), `${where}: keine Karten`).toBe(true);
+      const fromDots = (config.top as number) > 0 || (config.mode === 'table' && /nach Punkten/i.test(s.notes ?? ''));
+      if (fromDots) expect(earlier('dots', board), `${where}: Top N ohne Punkte`).toBe(true);
+      if (config.targets === 'table') expect(earlier('table', board), `${where}: keine Tabelle`).toBe(true);
+      if (config.perTeam)
+        expect(
+          seen.some((p) => p.type === 'teams'),
+          `${where}: keine Gruppen`,
+        ).toBe(true);
+      if (config.targets !== 'table') {
+        const kind = config.targets === 'auto' ? (earlier('cluster', board) ? 'groups' : 'cards') : (config.targets as string);
+        if (config.mode === 'dots' && !dotsOn.has(board)) dotsOn.set(board, kind);
+        else if (fromDots) expect(kind, `${where}: Punkte liegen auf anderen Einträgen`).toBe(dotsOn.get(board));
+      }
+    }
+    if (s.type === 'feedback' && config.recall && !elsewhere.includes(config.recall as string))
+      expect(earlier('collect', config.recall), `${where}: Rückblick ins Leere`).toBe(true);
+    seen.push({ type: s.type, config });
+  }
+}
 
 /** Reproduzierbarer Zufall für die Tests */
 function seeded(seed: number) {
@@ -40,6 +95,27 @@ describe('Übungsbausteine', () => {
     }
   });
 
+  it('jede Folie hat Moderationshinweis, Soll-Dauer und nur bekannte Angaben', () => {
+    for (const block of BUILTIN_BLOCKS) {
+      expect(block.name.trim() && block.description.trim(), block.id).toBeTruthy();
+      expectPrepared(blockSlides(block), block.id);
+    }
+  });
+
+  it('Wände hängen zusammen (auch mit eigenem Wand-Namen)', () => {
+    for (const block of BUILTIN_BLOCKS) {
+      expectChained(blockSlides(block), block.id, [EXPECTATIONS_BOARD]);
+      expectChained(blockSlides(block, 'Mein Workshop', { boards: ['Parkplatz', 'Erwartungen'] }), block.id, [EXPECTATIONS_BOARD]);
+    }
+  });
+
+  it('Bausteine mit Kartenwand fragen nach ihrem Namen', () => {
+    for (const block of BUILTIN_BLOCKS) {
+      const hasBoard = blockSlides(block).some((s) => s.type === 'board');
+      expect(!!block.board, block.id).toBe(hasBoard);
+    }
+  });
+
   it('Kartenwand-Bausteine nutzen durchgehend den gewählten Wand-Namen (Parkplatz als eigene Wand)', () => {
     for (const block of BUILTIN_BLOCKS.filter((b) => b.board)) {
       const configs = blockSlides(block, 'Mein Workshop')
@@ -58,6 +134,17 @@ describe('Übungsbausteine', () => {
       .map((s) => (s.type === 'board' ? parseConfig('board', s.config) : null))
       .find((c) => c?.anytime)!;
     expect(parking.board).toBe('Parkplatz 3');
+    // Kein Baustein fällt mit einer Zusatzwand auf Karten, die es schon gibt
+    const boardsOf = (slides: BlockSlide[]) => slides.flatMap((s) => (s.type === 'board' ? [parseConfig('board', s.config).board] : []));
+    for (const b of BUILTIN_BLOCKS.filter((b) => b.board)) {
+      const taken = [...boardsOf(blockSlides(b)), PARKING_BOARD, 'Ideen', 'Retro'];
+      for (const name of boardsOf(blockSlides(b, 'Neue Wand', { boards: taken })))
+        if (name !== 'Neue Wand')
+          expect(
+            taken.map((t) => t.toLowerCase()),
+            b.id,
+          ).not.toContain(name.toLowerCase());
+    }
   });
 
   it('„Hindernisse v3“: Paare mit Phasen, Sammeln S–XL, Parkplatz, Clustern, Punkte, Einordnen, Tabelle', () => {
@@ -66,7 +153,8 @@ describe('Übungsbausteine', () => {
     expect(slides.map((s) => s.type)).toEqual(['teams', 'board', 'board', 'board', 'board', 'board', 'board']);
     const teams = slides[0]!;
     // Die Phasen starten erst auf der Sammel-Folie
-    expect(teams.schedule).toBeUndefined();
+    expect(teams.schedule?.phases ?? []).toEqual([]);
+    expect(teams.schedule?.autoCountdown ?? false).toBe(false);
     expect(slides[1]!.schedule?.autoCountdown).toBe(true);
     expect(slides[1]!.schedule?.phases?.map((p) => p.minutes)).toEqual([12, 5, 3, 12, 5, 3]);
     expect(schedulePhases.safeParse(PAIR_INTERVIEW_PHASES).success).toBe(true);
@@ -232,36 +320,12 @@ describe('Vorlagen für neue Präsentationen', () => {
       expect(t.slides.length, t.id).toBeGreaterThan(0);
       expect(t.slides.length, t.id).toBeLessThanOrEqual(MAX_BATCH_SLIDES);
       expect(batchSlides.safeParse(t.slides).success, t.id).toBe(true);
-      for (const [i, s] of t.slides.entries()) {
-        expect(() => parseConfig(s.type, s.config), `${t.id} #${i}`).not.toThrow();
-        expect(s.notes?.trim(), `${t.id} #${i}: Moderationshinweis fehlt`).toBeTruthy();
-        expect(slidePlannedMinutes(templateSlides(t)[i]!.schedule), `${t.id} #${i}: Soll-Dauer fehlt`).toBeGreaterThan(0);
-      }
+      expectPrepared(t.slides, t.id);
     }
   });
 
   it('Wände hängen zusammen: jeder Schritt hat vorher Karten, Top N vorher Punkte, Rückblicke eine Sammelwand', () => {
-    for (const t of TEMPLATES) {
-      const seen: { type: string; config: Record<string, unknown> }[] = [];
-      for (const [i, s] of t.slides.entries()) {
-        const config = parseConfig(s.type, s.config) as Record<string, unknown>;
-        const where = `${t.id} #${i}`;
-        const earlier = (mode: string, board: unknown) =>
-          seen.some((p) => p.type === 'board' && p.config.mode === mode && p.config.board === board);
-        if (s.type === 'board') {
-          if (config.mode !== 'collect') expect(earlier('collect', config.board), `${where}: keine Karten`).toBe(true);
-          if ((config.top as number) > 0) expect(earlier('dots', config.board), `${where}: Top N ohne Punkte`).toBe(true);
-          if (config.targets === 'table') expect(earlier('table', config.board), `${where}: keine Tabelle`).toBe(true);
-          if (config.perTeam)
-            expect(
-              seen.some((p) => p.type === 'teams'),
-              `${where}: keine Gruppen`,
-            ).toBe(true);
-        }
-        if (s.type === 'feedback' && config.recall) expect(earlier('collect', config.recall), `${where}: Rückblick ins Leere`).toBe(true);
-        seen.push({ type: s.type, config });
-      }
-    }
+    for (const t of TEMPLATES) expectChained(t.slides, t.id);
   });
 
   it('„Mit Startfolien“ (alt) ist das Workshop-Gerüst, „Leer beginnen“ hat keine Folien, Unbekanntes wird abgelehnt', () => {
