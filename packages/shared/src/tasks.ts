@@ -96,3 +96,11 @@ export function groupTask(config: Pick<SlideConfigs['tasks'], 'groupTasks'>, tea
   if (teamIndex === null || config.groupTasks.length === 0) return null;
   return config.groupTasks[teamIndex % config.groupTasks.length] ?? null;
 }
+
+/** Gruppe, in der alle (mit Namen) fertig sind */
+export const isGroupDone = (g: { members: readonly string[]; finished: number }) => g.members.length > 0 && g.finished >= g.members.length;
+
+/** Noch arbeitende Gruppen zuerst, sonst in ihrer Reihenfolge – auf Beamer und im Steuerpult */
+export function openGroupsFirst<G extends { members: readonly string[]; finished: number }>(groups: readonly G[]): G[] {
+  return [...groups.filter((g) => !isGroupDone(g)), ...groups.filter(isGroupDone)];
+}

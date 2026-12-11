@@ -1,5 +1,6 @@
 import { currentTaskStep, type Countdown, type SlideConfigs, type TaskProgress } from '@slides/shared';
 import { Check } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { useServerNow } from '../lib/serverNow.ts';
 import './tasks.css';
 
@@ -18,6 +19,7 @@ export function TaskSteps({
   onToggle,
   disabled = false,
   counts,
+  follow = false,
 }: {
   slideId: number;
   steps: SlideConfigs['tasks']['steps'];
@@ -30,12 +32,23 @@ export function TaskSteps({
   disabled?: boolean;
   /** Beamer/Steuerpult: wie viele die Unteraufgabe abgehakt haben */
   counts?: readonly number[];
+  /** Beamer: Liste scrollt selbst und hält die laufende Unteraufgabe im Blick */
+  follow?: boolean;
 }) {
   const running = countdown?.slideId === slideId;
   const now = useServerNow(offset, running);
   const step = currentTaskStep(slideId, countdown, now);
+  const list = useRef<HTMLOListElement>(null);
+  const current = step && !step.done ? step.index : null;
+  // Laufende Unteraufgabe in den sichtbaren Bereich holen (nur beim Wechsel)
+  useEffect(() => {
+    if (!follow || current === null) return;
+    const item = list.current?.children[current] as HTMLElement | undefined;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    item?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  }, [follow, current]);
   return (
-    <ol className={`task-steps ${step ? 'is-running' : ''} ${className}`}>
+    <ol ref={list} className={`task-steps ${step ? 'is-running' : ''} ${follow ? 'is-follow' : ''} ${className}`}>
       {steps.map((s, i) => {
         const state = !step ? '' : i < step.index || (step.done && i === step.index) ? 'is-done' : i === step.index ? 'is-current' : '';
         return (

@@ -9,6 +9,7 @@ import {
   topWords,
   type HostCommand,
   currentTaskStep,
+  openGroupsFirst,
   type HostView,
   type Slide,
 } from '@slides/shared';
@@ -1048,7 +1049,7 @@ function TasksPanel({
           <div className="stack-s">
             <span className="label">Aufgaben der Gruppen</span>
             <ul className="task-groups">
-              {groups.map((g) => (
+              {openGroupsFirst(groups).map((g) => (
                 <li key={g.name}>
                   <span className="task-group-name">{g.name}:</span> {g.task}
                   <span className="task-group-members">

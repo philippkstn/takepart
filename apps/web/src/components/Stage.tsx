@@ -29,6 +29,7 @@ import { FeedbackResults, SlideResultsView } from './Results.tsx';
 import { SentenceStage } from './SentenceStage.tsx';
 import { StageText, useStageEdit } from './stageEdit.tsx';
 import { TaskFinished, TaskSteps } from './TaskSteps.tsx';
+import { isGroupDone, openGroupsFirst } from '@slides/shared';
 import { formatCode, joinHost, joinUrl, QrCode } from './ui.tsx';
 import './stage.css';
 
@@ -400,13 +401,13 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
       {/* Unteraufgaben stehen fest; nur die rechte Spalte (Gruppen, Namen) scrollt bei Überlänge */}
       <div className="stage-results tasks-stage">
         <div className="tasks-stage-columns">
-          <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} counts={progress?.steps} />
+          <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} counts={progress?.steps} follow />
           {(showGroups || progress) && (
             <ScrollingResults key={slide.id} className="tasks-stage-side">
               {showGroups ? (
                 <ul className="task-groups">
-                  {groups.map((g) => (
-                    <li key={g.name}>
+                  {openGroupsFirst(groups).map((g) => (
+                    <li key={g.name} className={isGroupDone(g) ? 'is-done' : undefined}>
                       <span className="row-between">
                         <span className="task-group-name">{g.name}</span>
                         {g.members.length > 0 && (

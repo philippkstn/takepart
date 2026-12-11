@@ -72,12 +72,26 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(12em, 0.42fr);
+  /* Feste Höhe (Rest der Bühne): beide Spalten scrollen für sich */
+  grid-template-rows: minmax(0, 1fr);
   gap: 1.6em;
   align-items: start;
 }
 .tasks-stage-columns > :only-child {
   grid-column: 1 / -1;
   max-width: 46em;
+}
+.task-steps.is-follow {
+  max-height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.task-steps.is-follow::-webkit-scrollbar {
+  display: none;
+}
+.tasks-stage-side .task-groups li.is-done {
+  opacity: 0.6;
 }
 .tasks-stage-side {
   max-height: 100%;

@@ -1478,6 +1478,23 @@ button.board-group-name:hover {
   font-weight: 600;
 }
 /*
+ * Alle Pillen der Kopfzeile gleich hoch – ob mit Text, nur Symbol oder Zahl
+ * (Zeilenhöhen und Schriften der Geräte weichen sonst voneinander ab).
+ */
+.p-header .pill {
+  box-sizing: border-box;
+  height: 30px;
+  padding-block: 0;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+.p-header .pill svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+/*
  * Kopfzeile kürzt erst, wenn der Platz nicht reicht (`useHeaderFit` setzt `data-fit`):
  * full = volle Beschriftung, short = kurz („Fragen“, „Parken“), icon = nur Symbol (+ Anzahl).
  */
