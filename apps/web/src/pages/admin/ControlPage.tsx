@@ -1044,6 +1044,23 @@ function TasksPanel({
       </div>
       <TaskSteps slideId={slide.id} steps={slide.config.steps} countdown={view.countdown} offset={offset} counts={view.taskProgress?.steps} />
       {view.taskProgress && <TaskFinished progress={view.taskProgress} />}
+      {view.taskOpen && view.taskOpen.length > 0 && (
+        <section className="task-finished">
+          <h2 className="tasks-section-title">
+            Noch nicht fertig <span className="tabular">{view.taskOpen.length}</span>
+          </h2>
+          <ul className="task-open-names">
+            {view.taskOpen.map((p, i) => (
+              <li key={`${p.name}-${i}`}>
+                {p.name}{' '}
+                <span className="faint tabular">
+                  {p.done}/{slide.config.steps.length}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {groupTasks.length > 0 &&
         (groups ? (
           <div className="stack-s">

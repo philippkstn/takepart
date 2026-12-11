@@ -104,3 +104,30 @@ export const isGroupDone = (g: { members: readonly string[]; finished: number })
 export function openGroupsFirst<G extends { members: readonly string[]; finished: number }>(groups: readonly G[]): G[] {
   return [...groups.filter((g) => !isGroupDone(g)), ...groups.filter(isGroupDone)];
 }
+
+/** Noch nicht fertig: alle mit Namen, die nicht alle Unteraufgaben abgehakt haben (nur fürs Steuerpult) */
+export interface TaskOpenPerson {
+  name: string;
+  /** Abgehakte Unteraufgaben */
+  done: number;
+}
+
+/** Wer weiter ist, zuerst; bei Gleichstand alphabetisch. Auch Personen ganz ohne Haken. */
+export function taskOpen(
+  config: Pick<SlideConfigs['tasks'], 'steps'>,
+  rows: readonly { participantId: number; payload: unknown }[],
+  names: ReadonlyMap<number, string>,
+): TaskOpenPerson[] {
+  const count = config.steps.length;
+  const doneOf = new Map<number, number>();
+  for (const r of rows) {
+    const done = new Set(((r.payload as { done?: unknown }).done as number[] | undefined)?.filter((i) => Number.isInteger(i) && i >= 0 && i < count));
+    doneOf.set(r.participantId, done.size);
+  }
+  const out: TaskOpenPerson[] = [];
+  for (const [id, name] of names) {
+    const done = doneOf.get(id) ?? 0;
+    if (done < count) out.push({ name, done });
+  }
+  return out.sort((a, b) => b.done - a.done || a.name.localeCompare(b.name, 'de'));
+}

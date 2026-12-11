@@ -30,6 +30,7 @@ import {
   type AnytimeSlide,
   stepSlide,
   releasedDownloads,
+  taskOpen,
   taskProgress,
   downloadStats,
 } from '@slides/shared';
@@ -402,6 +403,7 @@ export function hostView(
     blank: state.blank ?? null,
     board: boardViewOf(snap),
     countdown: state.countdown ?? null,
+    taskOpen: snap.current?.type === 'tasks' ? taskOpen(snap.current.config, snap.responses, snap.names) : null,
     teams: teamsView(snap, true),
     taskGroups: taskGroupsView(snap),
     taskProgress: snap.current?.type === 'tasks' ? taskProgress(snap.current.config, snap.responses, snap.names) : null,

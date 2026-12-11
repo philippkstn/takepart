@@ -3,7 +3,7 @@ import { publicDownloadConfig, releaseOnShow, releasedDownloads } from './downlo
 import { extendCountdown, scheduleCountdown, skipPhase } from './schedule.ts';
 import { parseConfig, type Slide } from './slides.ts';
 import { initialRunState } from './state.ts';
-import { currentTaskStep, groupTask, taskProgress, taskSchedule } from './tasks.ts';
+import { currentTaskStep, groupTask, taskOpen, taskProgress, taskSchedule } from './tasks.ts';
 import { validateResponse } from './responses.ts';
 
 const fid = (c: string) => c.repeat(32);
@@ -163,5 +163,33 @@ describe('taskProgress – wer ist fertig', () => {
     const p = taskProgress(shorter, [{ participantId: 1, payload: { done: [1, 2] } }], names);
     expect(p.finished).toEqual([]);
     expect(p.steps).toEqual([0]);
+  });
+});
+
+describe('taskOpen – wer ist noch nicht fertig (nur Steuerpult)', () => {
+  const c = config(tasks(1));
+  const names = new Map([
+    [1, 'Anna'],
+    [2, 'Ben'],
+    [3, 'Cem'],
+    [4, 'Dora'],
+  ]);
+
+  it('alle mit Namen, die nicht alles abgehakt haben – auch ohne einen Haken; wer weiter ist, zuerst', () => {
+    const open = taskOpen(
+      c,
+      [
+        { participantId: 1, payload: { done: [0, 1, 2] } },
+        { participantId: 2, payload: { done: [0] } },
+        { participantId: 3, payload: { done: [0, 2] } },
+        { participantId: 9, payload: { done: [0] } },
+      ],
+      names,
+    );
+    expect(open).toEqual([
+      { name: 'Cem', done: 2 },
+      { name: 'Ben', done: 1 },
+      { name: 'Dora', done: 0 },
+    ]);
   });
 });

@@ -3,7 +3,7 @@ import type { LeaderboardEntry, SlideResults } from './results.ts';
 import { BOARD_KEY } from './board.ts';
 import type { Callback } from './breakout.ts';
 import type { DownloadItem, DownloadStats, PublicDownloadConfig, PublicTasksConfig } from './downloads.ts';
-import type { TaskProgress } from './tasks.ts';
+import type { TaskOpenPerson, TaskProgress } from './tasks.ts';
 import { participantName } from './responses.ts';
 import {
   BOARD_RIGHTS,
@@ -737,6 +737,8 @@ export interface HostSlideSummary {
 
 export interface HostView extends Omit<DisplayView, 'kind' | 'slide' | 'leaderboard'> {
   kind: 'host';
+  /** Aufgaben-Folie: wer (mit Namen) noch nicht alles abgehakt hat – nie Beamer oder Handys */
+  taskOpen?: TaskOpenPerson[] | null;
   slide: Slide | null;
   state: RunState;
   displayToken: string;
