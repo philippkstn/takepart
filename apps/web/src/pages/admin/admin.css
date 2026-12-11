@@ -2446,3 +2446,18 @@ input.download-edit-name:focus {
 .preview-caption:empty {
   display: none;
 }
+
+/*
+ * Kopfzeile des Steuerpults: alles in einer Reihe gleich hoch – Knöpfe, Symbolknöpfe,
+ * Zustands-Symbole, Uhr, Zähler (Handzeichen, Eingang, Anwesenheit) und Plan-Abgleich.
+ */
+.control-head :is(.btn-small, .pill, .clock-timer, .signal-count) {
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 34px;
+  padding-block: 0;
+}
+.control-head :is(.icon-btn, .status-icon) {
+  width: 34px;
+  height: 34px;
+}

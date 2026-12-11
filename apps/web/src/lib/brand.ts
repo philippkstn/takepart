@@ -38,5 +38,6 @@ export function brandStyle(brand: BrandView | null | undefined): CSSProperties |
     '--primary-hover': hover,
     '--primary-ink': ink,
     '--chart': brand.chart,
+    '--chart-ink': readableOn(brand.chart),
   } as CSSProperties;
 }

@@ -1042,7 +1042,7 @@ function ConflictBar({
       <button type="button" className="btn btn-small" onClick={() => onResolve('theirs')}>
         {self ? 'Andere Fassung übernehmen' : who ? `Fassung von ${who} übernehmen` : 'Andere Fassung übernehmen'}
       </button>
-      <button type="button" className="btn btn-small btn-primary" onClick={() => onResolve('mine')}>
+      <button type="button" className="btn btn-small" onClick={() => onResolve('mine')}>
         Meine behalten
       </button>
     </div>

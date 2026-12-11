@@ -412,7 +412,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--chart);
-  color: #fff;
+  color: var(--chart-ink);
   font-size: 0.75em;
   font-weight: 700;
   border: 2px solid var(--surface);

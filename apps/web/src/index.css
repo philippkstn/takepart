@@ -28,6 +28,8 @@
   --primary-hover: #34343a;
   --primary-ink: #ffffff;
   --chart: #2563c9;
+  /* Schrift auf einer Fläche in Diagrammfarbe (Branding: lib/brand.ts) */
+  --chart-ink: #ffffff;
   --good: #0a8f0a;
   --good-soft: #e3f3e3;
   --warn: #b77700;
@@ -74,6 +76,7 @@
     --primary-hover: #d9d9d6;
     --primary-ink: #18181a;
     --chart: #4f86e0;
+    --chart-ink: #18181a;
     --good: #2fb52f;
     --good-soft: #17301a;
     --warn: #e0a23a;
