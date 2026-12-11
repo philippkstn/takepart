@@ -1,3 +1,4 @@
+import { hasDownloads } from '@slides/shared';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gunzip as gunzipCb, gzip as gzipCb } from 'node:zlib';
@@ -284,7 +285,7 @@ export async function exportPresentation(db: Db, presentationId: number): Promis
     db,
     `SELECT f.public_id, f.name, f.data FROM files f
       WHERE f.presentation_id = ?
-        AND EXISTS (SELECT 1 FROM slides s WHERE s.presentation_id = f.presentation_id AND s.type = 'download'
+        AND EXISTS (SELECT 1 FROM slides s WHERE s.presentation_id = f.presentation_id AND s.type IN ('download', 'tasks')
                      AND JSON_SEARCH(s.config, 'one', f.public_id, NULL, '$.files[*].id') IS NOT NULL)
       ORDER BY f.id`,
     [presentationId],
@@ -539,7 +540,7 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
           s.type,
           s.type === 'image'
             ? withAssetIds(raw, (id) => assets.get(id))
-            : s.type === 'download'
+            : hasDownloads(s)
               ? withFileIds(raw, (id) => fileIds.get(id))
               : raw,
         );

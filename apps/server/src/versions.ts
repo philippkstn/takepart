@@ -1,3 +1,4 @@
+import { hasDownloads } from '@slides/shared';
 import { createHash } from 'node:crypto';
 import {
   diffVersions,
@@ -97,7 +98,7 @@ const hashOf = (data: VersionData) => createHash('sha256').update(stableJson(dat
 // Folienbilder und Dateien (Datei-Folien) – beide bleiben für die Wiederherstellung erhalten
 const assetsOf = (data: VersionData) => [
   ...new Set(
-    data.slides.flatMap((s) => (s.type === 'image' ? imageAssetIds(s.config) : s.type === 'download' ? downloadFileIds(s.config) : [])),
+    data.slides.flatMap((s) => (s.type === 'image' ? imageAssetIds(s.config) : hasDownloads(s) ? downloadFileIds(s.config) : [])),
   ),
 ];
 

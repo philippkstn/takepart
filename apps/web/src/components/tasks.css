@@ -1,0 +1,125 @@
+/* Aufgaben-Folie: Unteraufgaben mit Hervorhebung der laufenden Phase */
+.task-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4em;
+  align-content: start;
+}
+.task-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.55em 0.8em;
+  border: 1px solid var(--border);
+  border-radius: 0.45em;
+  background: var(--surface);
+  transition:
+    background-color 300ms var(--ease),
+    border-color 300ms var(--ease),
+    opacity 300ms var(--ease);
+}
+.task-step-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.task-step-mark svg {
+  width: 1em;
+  height: 1em;
+}
+.task-step-label {
+  flex: 1;
+  min-width: 0;
+}
+.task-step-minutes {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 0.85em;
+}
+.task-steps li.is-current {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.task-steps li.is-current .task-step-mark {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.task-steps li.is-done {
+  opacity: 0.55;
+}
+.task-steps li.is-done .task-step-label {
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-3);
+}
+
+/* Bühne */
+.tasks-stage {
+  display: grid;
+  gap: 1em;
+  align-content: start;
+}
+.tasks-stage-body {
+  margin: 0;
+  color: var(--ink-2);
+  white-space: pre-line;
+}
+.tasks-stage-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 1.2em;
+  align-items: start;
+}
+.tasks-stage-columns > :only-child {
+  grid-column: 1 / -1;
+}
+.tasks-section-title {
+  margin: 0 0 0.4em;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.task-groups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4em;
+}
+.task-groups li {
+  padding: 0.5em 0.8em;
+  border: 1px solid var(--border);
+  border-radius: 0.45em;
+  background: var(--surface-2);
+}
+.task-group-name {
+  font-weight: 600;
+}
+.task-group-members {
+  display: block;
+  color: var(--ink-3);
+  font-size: 0.8em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-steps li {
+    transition: none;
+  }
+}
+
+/* Handy: Aufgabe der eigenen Gruppe */
+.task-own {
+  margin: 0.2em 0 0;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+}

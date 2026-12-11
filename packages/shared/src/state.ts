@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { LeaderboardEntry, SlideResults } from './results.ts';
 import { BOARD_KEY } from './board.ts';
 import type { Callback } from './breakout.ts';
-import type { DownloadItem, DownloadStats, PublicDownloadConfig } from './downloads.ts';
+import type { DownloadItem, DownloadStats, PublicDownloadConfig, PublicTasksConfig } from './downloads.ts';
 import { participantName } from './responses.ts';
 import {
   BOARD_RIGHTS,
@@ -179,6 +179,8 @@ export interface Countdown {
    * Startzeit (`endsAt - seconds`) und Dauern – siehe `currentPhase` in schedule.ts.
    */
   phases?: CountdownPhase[];
+  /** Folie, deren Ablaufplan den Countdown gestartet hat (Hervorhebung der Unteraufgaben) */
+  slideId?: number;
 }
 
 export interface CountdownPhase {
@@ -519,10 +521,11 @@ export interface InboxView {
 
 /** Folie, wie sie das Publikum sieht – bei Quizfragen ohne Lösung, bis sie aufgelöst ist. */
 export type PublicSlide =
-  | Exclude<Slide, { type: 'quiz' | 'download' }>
+  | Exclude<Slide, { type: 'quiz' | 'download' | 'tasks' }>
   | { id: number; type: 'quiz'; position: number; config: Omit<SlideConfigs['quiz'], 'correct'> & { correct?: number[] } }
   // Dateien ohne Kennung – die ist das Zugriffsrecht und kommt erst mit der Freigabe (`ParticipantView.downloads`)
-  | { id: number; type: 'download'; position: number; config: PublicDownloadConfig };
+  | { id: number; type: 'download'; position: number; config: PublicDownloadConfig }
+  | { id: number; type: 'tasks'; position: number; config: PublicTasksConfig };
 
 /** Branding, wie es Beamer und Publikum bekommen (Logo als URL, nicht als Daten). */
 export interface BrandView {
@@ -648,8 +651,17 @@ export interface TeamsView {
   unnamed: number;
 }
 
+export interface TaskGroupView {
+  name: string;
+  members: string[];
+  /** Aufgabe dieser Gruppe (reihum aus `groupTasks`), null = alle dasselbe */
+  task: string | null;
+}
+
 export interface ParticipantTeam {
   slideId: number;
+  /** Index der Gruppe in der Einteilung (Aufgabe je Gruppe: `groupTask`) */
+  index: number;
   name: string;
   /** Die anderen in der Gruppe */
   members: string[];
@@ -684,6 +696,8 @@ export interface DisplayView {
   board: BoardView | null;
   countdown: Countdown | null;
   teams: TeamsView | null;
+  /** Aufgaben-Folie: Gruppen der letzten Einteilung davor mit ihrer Aufgabe (null ohne Einteilung) */
+  taskGroups?: TaskGroupView[] | null;
   pause?: DisplayPause | null;
   /** Zufallsauswahl: gezogener Name groß auf dem Beamer */
   picked?: string | null;

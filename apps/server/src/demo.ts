@@ -233,6 +233,21 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
       'Alle geben ihren Namen und ihren Bereich an. Im Steuerpult Anzahl oder Größe der Gruppen wählen, „nach Bereich mischen“ und „Gruppen bilden“. Jede Person sieht ihre Gruppe auf dem Handy.',
   },
   {
+    type: 'tasks',
+    config: {
+      title: 'Gruppenarbeit: Kundenreise',
+      body: 'Zeichnet die Reise eines Kunden vom ersten Kontakt bis zum Kauf. Wo hakt es?',
+      steps: [
+        { label: 'Allein Stationen notieren', minutes: 3 },
+        { label: 'In der Gruppe die Reise zeichnen', minutes: 10 },
+        { label: 'Die größte Hürde markieren', minutes: 2 },
+      ],
+      groupTasks: ['Neukunde', 'Bestandskunde', 'Kunde mit Reklamation'],
+    },
+    notes:
+      'Gruppen kommen von der Folie davor. Im Steuerpult „Phasen starten“ – Beamer und Handys heben die laufende Unteraufgabe hervor, jede Gruppe sieht ihre eigene Aufgabe.',
+  },
+  {
     type: 'pause',
     config: { title: 'Kurze Pause', minutes: 5, question: true },
     notes:

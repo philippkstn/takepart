@@ -102,7 +102,7 @@ export async function deleteOrphanFiles(conn: Conn, presentationId: number | nul
         AND f.created_at < UTC_TIMESTAMP(3) - INTERVAL 1 HOUR
         AND NOT EXISTS (
           SELECT 1 FROM slides s
-           WHERE s.presentation_id = f.presentation_id AND s.type = 'download'
+           WHERE s.presentation_id = f.presentation_id AND s.type IN ('download', 'tasks')
              AND JSON_SEARCH(s.config, 'one', f.public_id, NULL, '$.files[*].id') IS NOT NULL)
         AND NOT EXISTS (SELECT 1 FROM version_assets va WHERE va.public_id = f.public_id)`,
     presentationId === null ? [] : [presentationId],
@@ -198,7 +198,7 @@ export function fileRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
       const row = await one<{ state: string; ended_at: Date | null; config: string }>(
         db,
         `SELECT r.state, r.ended_at, s.config FROM runs r
-           JOIN slides s ON s.presentation_id = r.presentation_id AND s.id = ? AND s.type = 'download'
+           JOIN slides s ON s.presentation_id = r.presentation_id AND s.id = ? AND s.type IN ('download', 'tasks')
           WHERE r.id = ?`,
         [slideId, p.runId],
       );

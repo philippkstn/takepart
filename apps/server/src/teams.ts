@@ -1,4 +1,7 @@
 import {
+  assignmentAt,
+  groupTask,
+  type TaskGroupView,
   fillTeams,
   makeTeams,
   type HostCommand,
@@ -155,6 +158,25 @@ export function teamsView(snap: Snapshot, withIds: boolean): TeamsView | null {
 }
 
 /**
+ * Aufgaben-Folie: Gruppen der letzten Einteilung davor, jede mit ihrer Aufgabe (reihum).
+ * Ohne Einteilung `null` – dann gilt die Aufgabe für alle.
+ */
+export function taskGroupsView(snap: Snapshot): TaskGroupView[] | null {
+  const slide = snap.current;
+  if (slide?.type !== 'tasks') return null;
+  const assignment = assignmentAt(snap.slides, snap.index, snap.run.state.teams);
+  if (!assignment) return null;
+  return assignment.teams.map((ids, i) => ({
+    name: teamName(i),
+    members: ids
+      .filter((id) => snap.names.has(id))
+      .map((id) => snap.names.get(id)!)
+      .sort((a, b) => a.localeCompare(b, 'de')),
+    task: groupTask(slide.config, i),
+  }));
+}
+
+/**
  * Eigene Gruppe einer Person: aus der letzten Einteilung bis zur aktuellen Folie
  * (in Folienreihenfolge). So gelten Paare aus Schritt 2, bis eine spätere Folie
  * neu einteilt – auch wenn danach zurückgeblättert wird, zählt die Position.
@@ -171,6 +193,7 @@ export function participantTeam(snap: Snapshot, participantId: number): Particip
     if (index < 0) return null;
     return {
       slideId: slide.id,
+      index,
       name: teamName(index),
       members: assigned[index]!.filter((id) => id !== participantId && snap.names.has(id)).map((id) => snap.names.get(id)!),
     };

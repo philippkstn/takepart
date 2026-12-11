@@ -34,7 +34,7 @@ import {
 } from '@slides/shared';
 import { buildBoardView } from './board.ts';
 import { breakoutPosts, breakoutView, myTeamView } from './breakout.ts';
-import { participantTeam, teamsView } from './teams.ts';
+import { participantTeam, taskGroupsView, teamsView } from './teams.ts';
 import { displayTurns, participantTurn, turnsHostView } from './turns.ts';
 import { displayPause, participantPause, pauseStats } from './pause.ts';
 import { displayPicked, hostSignals, participantModeration, pickerView, presenceView, type PresenceConnections } from './moderation.ts';
@@ -347,6 +347,7 @@ export function displayView(snap: Snapshot, participants: number, rejoin = false
     board: boardViewOf(snap),
     countdown: state.countdown ?? null,
     teams: teamsView(snap, false),
+    taskGroups: taskGroupsView(snap),
     pause: displayPause(snap),
     picked: displayPicked(snap),
     turns: displayTurns(snap),
@@ -400,6 +401,7 @@ export function hostView(
     board: boardViewOf(snap),
     countdown: state.countdown ?? null,
     teams: teamsView(snap, true),
+    taskGroups: taskGroupsView(snap),
     pause: displayPause(snap),
     pauseStats: pauseStats(state, participants),
     callback: activeCallback(state.callback, snap.now),

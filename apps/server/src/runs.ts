@@ -128,7 +128,7 @@ export function applyCommand(
       // Countdown beim Betreten neu starten; beim Verlassen läuft er weiter
       const plan = schedule.get(slideId);
       if (plan?.autoCountdown && !s.autoCountdownOff) {
-        const countdown = scheduleCountdown(plan, now);
+        const countdown = scheduleCountdown(plan, now, slideId);
         if (countdown) s.countdown = countdown;
       }
     }
@@ -270,7 +270,7 @@ export function applyCommand(
       break;
     case 'countdown-slide': {
       assertSlide(cmd.slideId);
-      const countdown = scheduleCountdown(schedule.get(cmd.slideId), now);
+      const countdown = scheduleCountdown(schedule.get(cmd.slideId), now, cmd.slideId);
       if (!countdown) throw new CommandError('Diese Folie hat weder Phasen noch eine geplante Dauer');
       s.countdown = countdown;
       break;

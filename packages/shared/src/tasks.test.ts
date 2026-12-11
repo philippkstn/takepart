@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { publicDownloadConfig, releaseOnShow, releasedDownloads } from './downloads.ts';
+import { extendCountdown, scheduleCountdown, skipPhase } from './schedule.ts';
+import { parseConfig, type Slide } from './slides.ts';
+import { initialRunState } from './state.ts';
+import { currentTaskStep, groupTask, taskSchedule } from './tasks.ts';
+
+const fid = (c: string) => c.repeat(32);
+const tasks = (id: number, extra: Record<string, unknown> = {}): Slide => ({
+  id,
+  type: 'tasks',
+  position: id,
+  config: parseConfig('tasks', {
+    title: 'Gruppenarbeit',
+    steps: [
+      { label: 'Allein lesen', minutes: 5 },
+      { label: 'Austauschen', minutes: 10 },
+      { label: 'Ergebnis festhalten', minutes: 5 },
+    ],
+    ...extra,
+  }),
+});
+const config = (slide: Slide) => (slide as Extract<Slide, { type: 'tasks' }>).config;
+
+describe('Unterlagen der Aufgaben-Folie', () => {
+  const withFiles = tasks(1, {
+    files: [{ id: fid('a'), name: 'Fallbeispiel.pdf', size: 900 }],
+    links: [{ label: 'Board', url: 'https://firma.sharepoint.com/s/geheim' }],
+  });
+
+  it('Kennungen und Link-Adressen erreichen Beamer und Handys nicht über die Folie', () => {
+    const pub = JSON.stringify(publicDownloadConfig(config(withFiles)));
+    expect(pub).not.toContain(fid('a'));
+    expect(pub).not.toContain('geheim');
+    expect(pub).toContain('Fallbeispiel.pdf');
+    // Der Rest der Aufgabe bleibt erhalten
+    expect(pub).toContain('Austauschen');
+  });
+
+  it('erscheinen nach der Freigabe unter „Dateien“', () => {
+    expect(releasedDownloads([withFiles], [1])).toEqual([
+      expect.objectContaining({ slideId: 1, title: 'Gruppenarbeit', files: [expect.objectContaining({ name: 'Fallbeispiel.pdf' })] }),
+    ]);
+    expect(releasedDownloads([withFiles], [])).toEqual([]);
+  });
+
+  it('werden beim Erreichen freigegeben, wenn die Folie das verlangt', () => {
+    const state = initialRunState(1);
+    releaseOnShow(state, tasks(1, { releaseOnShow: true, files: [{ id: fid('b'), name: 'a.pdf', size: 1 }] }));
+    expect(state.downloads).toEqual([1]);
+    const other = initialRunState(1);
+    releaseOnShow(other, withFiles);
+    expect(other.downloads ?? []).toEqual([]);
+  });
+});
+
+describe('taskSchedule – Unteraufgaben sind die Phasen', () => {
+  it('leitet die Phasen aus den Unteraufgaben ab und ignoriert gespeicherte Phasen', () => {
+    const s = taskSchedule(config(tasks(1)), { plannedMinutes: 30, phases: [{ label: 'Alt', minutes: 99 }], autoCountdown: true });
+    expect(s.phases).toEqual([
+      { label: 'Allein lesen', minutes: 5 },
+      { label: 'Austauschen', minutes: 10 },
+      { label: 'Ergebnis festhalten', minutes: 5 },
+    ]);
+    expect(s.autoCountdown).toBe(true);
+  });
+
+  it('kürzt lange Unteraufgaben auf die erlaubte Länge eines Phasennamens', () => {
+    const long = 'x'.repeat(110);
+    const s = taskSchedule(config(tasks(1, { steps: [{ label: long, minutes: 3 }] })), undefined);
+    expect(s.phases[0]!.label.length).toBeLessThanOrEqual(60);
+    expect(s.autoCountdown).toBe(false);
+  });
+
+  it('lehnt mehr Unteraufgaben ab, als ein Countdown Phasen haben darf', () => {
+    const steps = Array.from({ length: 9 }, (_, i) => ({ label: `Schritt ${i}`, minutes: 1 }));
+    expect(() => parseConfig('tasks', { steps })).toThrow();
+    expect(() => parseConfig('tasks', { steps: [] })).toThrow();
+    expect(() => parseConfig('tasks', { steps: [{ label: 'a', minutes: 120 }, { label: 'b', minutes: 121 }] })).toThrow();
+  });
+});
+
+describe('currentTaskStep – Hervorhebung nur durch den Countdown dieser Folie', () => {
+  const slide = tasks(7);
+  const plan = taskSchedule(config(slide), undefined);
+  const start = 1_000_000;
+  const countdown = scheduleCountdown(plan, start, 7)!;
+
+  it('zeigt die Unteraufgabe der laufenden Phase', () => {
+    expect(currentTaskStep(7, countdown, start)).toEqual({ index: 0, done: false });
+    expect(currentTaskStep(7, countdown, start + 6 * 60_000)).toEqual({ index: 1, done: false });
+    expect(currentTaskStep(7, countdown, start + 21 * 60_000)).toEqual({ index: 2, done: true });
+  });
+
+  it('hebt nichts hervor ohne Countdown oder mit dem Countdown einer anderen Folie', () => {
+    expect(currentTaskStep(7, null, start)).toBeNull();
+    expect(currentTaskStep(7, scheduleCountdown(plan, start, 8), start)).toBeNull();
+    // Freier Countdown ohne Folie (z. B. „5 Minuten“ aus dem Steuerpult)
+    expect(currentTaskStep(7, { endsAt: start + 60_000, seconds: 60 }, start)).toBeNull();
+  });
+
+  it('bleibt beim Verlängern und Überspringen an seiner Folie', () => {
+    expect(extendCountdown(countdown, 60, start).slideId).toBe(7);
+    expect(currentTaskStep(7, skipPhase(countdown, start + 1000), start + 1000)).toEqual({ index: 1, done: false });
+  });
+});
+
+describe('groupTask – Aufgaben je Gruppe reihum', () => {
+  const slide = config(tasks(1, { groupTasks: ['Thema A', 'Thema B'] }));
+
+  it('verteilt die Aufgaben reihum auf die Gruppen', () => {
+    expect([0, 1, 2, 3].map((i) => groupTask(slide, i))).toEqual(['Thema A', 'Thema B', 'Thema A', 'Thema B']);
+  });
+
+  it('gibt ohne Gruppenaufgaben oder ohne Gruppe nichts zurück', () => {
+    expect(groupTask(config(tasks(1)), 0)).toBeNull();
+    expect(groupTask(slide, null)).toBeNull();
+  });
+});

@@ -66,7 +66,7 @@ export interface ProtocolData {
 /** Folien ohne Mitmach-Inhalt gehören nicht ins Protokoll – außer mit Notiz der Moderation */
 export function hasContent(s: ProtocolSlide): boolean {
   if (s.note) return true;
-  if (s.type === 'content' || s.type === 'image' || s.type === 'download') return false;
+  if (s.type === 'content' || s.type === 'image' || s.type === 'download' || s.type === 'tasks') return false;
   if (s.type === 'teams') return (s.teams?.length ?? 0) > 0;
   if (s.board) {
     const { view, cards } = s.board;

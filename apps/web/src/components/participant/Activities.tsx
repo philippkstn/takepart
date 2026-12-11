@@ -1,5 +1,6 @@
 import {
   assetUrl,
+  groupTask,
   headlineSize,
   slideTask,
   type ParticipantView,
@@ -17,6 +18,7 @@ import { InkOverlay } from '../Ink.tsx';
 import { usePageVisible } from '../Stage.tsx';
 import { BoardActivity } from './BoardActivity.tsx';
 import { DownloadList } from './Downloads.tsx';
+import { TaskSteps } from '../TaskSteps.tsx';
 import { useToast } from '../ui.tsx';
 
 type Slide<T extends PublicSlide['type']> = Extract<PublicSlide, { type: T }>;
@@ -264,6 +266,37 @@ function Teams({ view, slide, token }: Props<'teams'>) {
         )}
       </div>
     </NameGate>
+  );
+}
+
+/** Aufgabe: eigene Gruppe mit ihrer Aufgabe, Unteraufgaben (laufende hervorgehoben), Unterlagen nach der Freigabe */
+function Tasks({ view, slide, token }: Props<'tasks'>) {
+  const [offset] = useState(() => view.serverTime - Date.now());
+  const { title, body, steps, files, links, groupTasks } = slide.config;
+  const team = view.team;
+  const own = groupTask({ groupTasks }, team?.index ?? null);
+  const released = view.downloads.find((d) => d.slideId === slide.id);
+  const hasFiles = files.length + links.length > 0;
+  return (
+    <div className="stack">
+      <Question kicker="Aufgabe" text={title} task={body} />
+      {team && (
+        <div className="card card-pad stack-s team-card anim-rise">
+          <span className="p-kicker">Deine Gruppe</span>
+          <strong className="team-card-name">{team.name}</strong>
+          {team.members.length > 0 && <span className="muted">mit {team.members.join(', ')}</span>}
+          {own && <p className="task-own">{own}</p>}
+        </div>
+      )}
+      <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} />
+      {released ? (
+        <DownloadList item={released} token={token} />
+      ) : (
+        hasFiles && (
+          <Info icon={<Download size={20} />}>Die Unterlagen kommen gleich – sobald sie freigegeben sind, hier und oben unter „Dateien“.</Info>
+        )
+      )}
+    </div>
   );
 }
 
@@ -860,6 +893,8 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
     case 'pause':
       // Während der Pause zeigt die Seite die Pausenansicht; hier nur der Stand davor/danach
       return <Info icon={<Hourglass size={20} />}>{slide.config.title || 'Pause'} – gleich geht es weiter.</Info>;
+    case 'tasks':
+      return <Tasks view={view} slide={slide} token={token} />;
     case 'download': {
       // Adressen gibt es erst mit der Freigabe – vorher nur die Namen
       const released = view.downloads.find((d) => d.slideId === slide.id);

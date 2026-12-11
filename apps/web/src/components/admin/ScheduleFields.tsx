@@ -27,12 +27,15 @@ export function ScheduleFields({
   initial,
   onSaved,
   readOnly = false,
+  fromSteps = false,
 }: {
   slideId: number;
   /** Aktueller Stand laut Server – Änderungen anderer werden übernommen, solange hier nichts aussteht */
   initial: SlideSchedule;
   onSaved: (schedule: SlideSchedule) => void;
   readOnly?: boolean;
+  /** Aufgaben-Folie: Phasen sind die Unteraufgaben (im Formular) – hier nur der Autostart */
+  fromSteps?: boolean;
 }) {
   const [planned, setPlanned] = useState(initial.plannedMinutes?.toString() ?? '');
   const [phases, setPhases] = useState<PhaseDraft[]>(initial.phases.map((p) => ({ label: p.label, minutes: String(p.minutes) })));
@@ -61,7 +64,12 @@ export function ScheduleFields({
     // adopt ist stabil genug: setzt nur State und Ref
   }, [initial]);
 
-  const send = (body: SlideSchedule) => api(`/api/slides/${slideId}`, { method: 'PATCH', body: { ...body, baseSchedule: base.current } });
+  // Aufgaben-Folie: nur den Autostart schreiben – Dauer und Phasen ergeben sich aus den Unteraufgaben
+  const send = (body: SlideSchedule) =>
+    api(`/api/slides/${slideId}`, {
+      method: 'PATCH',
+      body: fromSteps ? { autoCountdown: body.autoCountdown, baseSchedule: base.current } : { ...body, baseSchedule: base.current },
+    });
 
   const save = async (body: SlideSchedule) => {
     saving.current = true;
@@ -140,6 +148,25 @@ export function ScheduleFields({
           : state === 'invalid'
             ? message
             : 'nicht für das Publikum sichtbar';
+
+  if (fromSteps)
+    return (
+      <fieldset className="field schedule-fields" disabled={readOnly}>
+        <span className="row-between">
+          Ablaufplan
+          <span className="faint" style={{ fontWeight: 500 }} role={state === 'invalid' ? 'alert' : undefined}>
+            {status}
+          </span>
+        </span>
+        <label className="switch small">
+          <input type="checkbox" checked={auto} onChange={(e) => update({ auto: e.target.checked })} />
+          Countdown beim Öffnen der Folie automatisch starten
+        </label>
+        <span className="small muted">
+          Die Unteraufgaben sind die Phasen – zusammen {phaseTotal} Min. Der Countdown hebt die aktuelle hervor.
+        </span>
+      </fieldset>
+    );
 
   return (
     <fieldset className="field schedule-fields" disabled={readOnly}>

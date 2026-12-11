@@ -170,6 +170,18 @@ const SKETCHES: Record<string, () => ReactNode> = {
       ))}
     </>
   ),
+  tasks: () => (
+    <>
+      {line(8, 6, 40, 4)}
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          {i === 1 ? accent(8, 14 + i * 9, 64, 7, 1.5) : card(8, 14 + i * 9, 64, 7)}
+          {line(12, 16.5 + i * 9, 30 - i * 6, 2)}
+          {line(60, 16.5 + i * 9, 8, 2)}
+        </g>
+      ))}
+    </>
+  ),
   download: () => (
     <>
       {[0, 1, 2].map((i) => (

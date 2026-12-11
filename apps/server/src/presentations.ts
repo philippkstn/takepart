@@ -1,3 +1,4 @@
+import { hasDownloads } from '@slides/shared';
 import {
   batchSlides,
   buildsConfig,
@@ -392,13 +393,13 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
         conn,
         id,
         result.insertId,
-        slides.flatMap((s) => (s.type === 'download' ? downloadFileIds(s.config) : [])),
+        slides.flatMap((s) => (hasDownloads(s) ? downloadFileIds(s.config) : [])),
       );
       for (const [i, s] of slides.entries()) {
         const config =
           s.type === 'image'
             ? withAssetIds(s.config, (id) => assetMap.get(id) ?? id)
-            : s.type === 'download'
+            : hasDownloads(s)
               ? withFileIds(s.config, (id) => fileMap.get(id))
               : s.config;
         await insertSlide(
@@ -433,7 +434,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       const ids = slides.map((s) => s.id);
       const at = body.afterId === null ? ids.length : ids.indexOf(body.afterId) + 1 || ids.length;
       // Neue Folien bringen keine Dateien mit – die kommen über das Formular (Hochladen, dann PATCH)
-      const config = body.type === 'download' ? { ...(body.config as object), files: [] } : (body.config ?? defaultConfig(body.type));
+      const config = hasDownloads(body) ? { ...(body.config as object), files: [] } : (body.config ?? defaultConfig(body.type));
       const result = await insertSlide(conn, id, at, body.type, config);
       ids.splice(at, 0, result.insertId);
       for (const [i, sid] of ids.entries()) await exec(conn, 'UPDATE slides SET position = ? WHERE id = ?', [i, sid]);
@@ -456,7 +457,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       parsed = body.data.slides.map((s) => ({
         type: s.type,
         // Bausteine bringen keine Dateien mit (die gehören einer anderen Präsentation)
-        config: parseConfig(s.type, s.type === 'download' ? { ...(s.config as object), files: [] } : (s.config ?? {})),
+        config: parseConfig(s.type, hasDownloads(s) ? { ...(s.config as object), files: [] } : (s.config ?? {})),
         notes: s.notes,
         schedule: s.schedule,
       }));
@@ -556,7 +557,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
           return { kind: 'invalid', message: 'Das Folienbild kann nicht geändert werden' };
         }
         // Datei-Folien: nur Dateien dieser Präsentation, Name und Größe aus der Datei
-        if (row.type === 'download') {
+        if (hasDownloads(row)) {
           const files = await checkedDownloadFiles(conn, row.presentation_id, (config as SlideConfigs['download']).files);
           if (!files) return { kind: 'invalid', message: 'Diese Datei gibt es nicht (mehr) – bitte erneut hochladen' };
           config = { ...config, files };

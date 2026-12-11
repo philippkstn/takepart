@@ -1,14 +1,18 @@
-import type { Slide, SlideConfigs } from './slides.ts';
+import { hasDownloads, type Slide, type SlideConfigs } from './slides.ts';
 import type { RunState } from './state.ts';
 
 /** Datei-Folie, wie Beamer und Handys sie bekommen: ohne Kennungen (die sind das Zugriffsrecht) */
-export type PublicDownloadConfig = Omit<SlideConfigs['download'], 'files' | 'links'> & {
+export type PublicFiles<C> = Omit<C, 'files' | 'links'> & {
   files: { name: string; size: number }[];
   /** Nur die Bezeichnung – Freigabelinks (SharePoint, OneDrive …) sind ebenfalls Zugriffsrechte */
   links: { label: string }[];
 };
+export type PublicDownloadConfig = PublicFiles<SlideConfigs['download']>;
+/** Aufgaben-Folie, wie Beamer und Handys sie bekommen (Unterlagen ohne Kennungen) */
+export type PublicTasksConfig = PublicFiles<SlideConfigs['tasks']>;
 
-export function publicDownloadConfig(config: SlideConfigs['download']): PublicDownloadConfig {
+/** Unterlagen einer Folie (Datei- oder Aufgaben-Folie) ohne Kennungen und Link-Adressen */
+export function publicDownloadConfig<C extends Pick<SlideConfigs['download'], 'files' | 'links'>>(config: C): PublicFiles<C> {
   return {
     ...config,
     files: config.files.map(({ name, size }) => ({ name, size })),
@@ -64,12 +68,12 @@ export interface DownloadItem {
   links: { label: string; url: string; key: string }[];
 }
 
-/** Freigegebene Datei-Folien in Folienreihenfolge; gelöschte, andere und leere fallen weg */
+/** Freigegebene Folien mit Unterlagen (Datei- und Aufgaben-Folien) in Folienreihenfolge; gelöschte, andere und leere fallen weg */
 export function releasedDownloads(slides: readonly Slide[], released: readonly number[] | undefined): DownloadItem[] {
   if (!released?.length) return [];
   const set = new Set(released);
   return slides.flatMap((s): DownloadItem[] =>
-    s.type === 'download' && set.has(s.id) && s.config.files.length + (s.config.links?.length ?? 0) > 0
+    hasDownloads(s) && set.has(s.id) && s.config.files.length + (s.config.links?.length ?? 0) > 0
       ? [
           {
             slideId: s.id,
@@ -112,7 +116,7 @@ export function downloadStats(
   const shown = new Set(released ?? []);
   for (const r of rows) shown.add(r.slideId);
   return slides.flatMap((s): DownloadStats[] => {
-    if (s.type !== 'download' || !shown.has(s.id)) return [];
+    if (!hasDownloads(s) || !shown.has(s.id)) return [];
     const entries = [
       ...s.config.files.map((f) => ({ key: downloadItemKey(f), kind: 'file' as const, label: f.name })),
       ...(s.config.links ?? []).map((l) => ({ key: downloadItemKey(l), kind: 'link' as const, label: l.label })),
@@ -152,7 +156,7 @@ export function downloadStats(
 
 /** Beim Erreichen einer Datei-Folie mit „automatisch freigeben“ freigeben (verändert `state`) */
 export function releaseOnShow(state: RunState, slide: Slide | undefined) {
-  if (slide?.type !== 'download' || !slide.config.releaseOnShow) return;
+  if (!slide || !hasDownloads(slide) || !slide.config.releaseOnShow) return;
   if (state.downloads?.includes(slide.id)) return;
   state.downloads = [...(state.downloads ?? []), slide.id];
 }

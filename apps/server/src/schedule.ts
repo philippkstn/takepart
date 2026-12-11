@@ -1,4 +1,4 @@
-import { EMPTY_SCHEDULE, isEmptySchedule, schedulePhases, type SlideSchedule } from '@slides/shared';
+import { EMPTY_SCHEDULE, isEmptySchedule, schedulePhases, taskSchedule, type SlideConfigs, type SlideSchedule } from '@slides/shared';
 import { json, query, type Conn } from './db.ts';
 
 /**
@@ -28,17 +28,25 @@ export function scheduleValues(schedule: SlideSchedule = EMPTY_SCHEDULE): [numbe
   return [schedule.plannedMinutes, schedule.phases.length > 0 ? JSON.stringify(schedule.phases) : null, schedule.autoCountdown ? 1 : 0];
 }
 
+/**
+ * Wirksamer Ablaufplan einer Folie: Bei Aufgaben-Folien sind die Unteraufgaben die Phasen
+ * (`taskSchedule`), aus den Spalten zählt dort nur der Autostart.
+ */
+export function effectiveSchedule(type: string, config: unknown, stored: SlideSchedule): SlideSchedule {
+  return type === 'tasks' ? taskSchedule(config as SlideConfigs['tasks'], stored) : stored;
+}
+
 /** Ablaufplan aller Folien einer Präsentation (nur Folien mit Angaben) */
 export async function loadSchedule(db: Conn, presentationId: number): Promise<Map<number, SlideSchedule>> {
-  const rows = await query<ScheduleRow & { id: number }>(
+  const rows = await query<ScheduleRow & { id: number; type: string; config: string | null }>(
     db,
-    `SELECT id, ${SCHEDULE_COLUMNS} FROM slides
-      WHERE presentation_id = ? AND (planned_minutes IS NOT NULL OR phases IS NOT NULL OR auto_countdown = 1)`,
+    `SELECT id, type, IF(type = 'tasks', config, NULL) AS config, ${SCHEDULE_COLUMNS} FROM slides
+      WHERE presentation_id = ? AND (planned_minutes IS NOT NULL OR phases IS NOT NULL OR auto_countdown = 1 OR type = 'tasks')`,
     [presentationId],
   );
   const out = new Map<number, SlideSchedule>();
   for (const r of rows) {
-    const s = scheduleFromRow(r);
+    const s = effectiveSchedule(r.type, r.config === null ? null : json(r.config), scheduleFromRow(r));
     if (!isEmptySchedule(s)) out.set(r.id, s);
   }
   return out;

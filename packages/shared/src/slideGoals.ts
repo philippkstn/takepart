@@ -70,7 +70,7 @@ export const SLIDE_GOALS: SlideGoal[] = [
     id: 'workshop',
     label: 'Gruppenarbeit & Workshop',
     description: 'Gruppen bilden, Karten sammeln, clustern, punkten und Ergebnisse festhalten',
-    items: [t('teams'), b('collect'), b('cluster'), b('place'), b('dots'), b('rate'), b('choose'), b('table'), t('download'), t('pause')],
+    items: [t('teams'), b('collect'), b('cluster'), b('place'), b('dots'), b('rate'), b('choose'), b('table'), t('tasks'), t('download'), t('pause')],
     blocks: [
       'groupwork',
       'one-two-four-all',

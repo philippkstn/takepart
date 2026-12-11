@@ -4,6 +4,8 @@ import {
   SLIDE_TYPE_LABELS,
   type BatchSlide,
   EMPTY_SCHEDULE,
+  taskSchedule,
+  type SlideConfigs,
   plannedTotal,
   slidePlannedMinutes,
   type SlideSchedule,
@@ -1103,7 +1105,12 @@ function SlideEditor({
                 <ScheduleFields
                   key={`schedule-${slide.id}`}
                   slideId={slide.id}
-                  initial={presentation.schedule?.[slide.id] ?? EMPTY_SCHEDULE}
+                  initial={
+                    slide.type === 'tasks'
+                      ? taskSchedule(draft as SlideConfigs['tasks'], presentation.schedule?.[slide.id])
+                      : (presentation.schedule?.[slide.id] ?? EMPTY_SCHEDULE)
+                  }
+                  fromSteps={slide.type === 'tasks'}
                   readOnly={readOnly}
                   onSaved={(schedule) =>
                     queryClient.setQueryData<Presentation>(

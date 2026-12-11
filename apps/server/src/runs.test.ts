@@ -151,6 +151,7 @@ describe('Ablaufplan', () => {
           { label: 'Gespräch', seconds: 900 },
           { label: 'Rollenwechsel', seconds: 900 },
         ],
+        slideId: 20,
       });
     }
   });
@@ -184,9 +185,9 @@ describe('Ablaufplan', () => {
 
   it('startet den Countdown einer Folie von Hand und verlängert ihn', () => {
     let s = applyCommand(initialRunState(10), { action: 'countdown-slide', slideId: 30 }, slides, 1000, noBuilds, schedule);
-    expect(s.countdown).toEqual({ endsAt: 301_000, seconds: 300 });
+    expect(s.countdown).toEqual({ endsAt: 301_000, seconds: 300, slideId: 30 });
     s = applyCommand(s, { action: 'countdown-extend', seconds: 60 }, slides, 2000, noBuilds, schedule);
-    expect(s.countdown).toEqual({ endsAt: 361_000, seconds: 360 });
+    expect(s.countdown).toEqual({ endsAt: 361_000, seconds: 360, slideId: 30 });
     expect(() => applyCommand(s, { action: 'countdown-slide', slideId: 10 }, slides, 1000, noBuilds, schedule)).toThrow(CommandError);
     expect(() => applyCommand(initialRunState(10), { action: 'countdown-extend', seconds: 60 }, slides)).toThrow(CommandError);
   });

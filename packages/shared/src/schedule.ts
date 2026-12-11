@@ -53,19 +53,20 @@ export function phaseLabel(label: string, index: number): string {
  * Countdown, den eine Folie startet: ihre Phasen (falls vorhanden), sonst ihre
  * Soll-Dauer, sonst keiner.
  */
-export function scheduleCountdown(schedule: SlideSchedule | undefined, now: number): Countdown | null {
+export function scheduleCountdown(schedule: SlideSchedule | undefined, now: number, slideId?: number): Countdown | null {
   if (!schedule) return null;
+  const origin = slideId === undefined ? {} : { slideId };
   if (schedule.phases.length > 0) {
     const phases: CountdownPhase[] = schedule.phases.map((p, i) => ({ label: phaseLabel(p.label, i), seconds: p.minutes * 60 }));
     const seconds = Math.min(
       MAX_COUNTDOWN_SECONDS,
       phases.reduce((sum, p) => sum + p.seconds, 0),
     );
-    return { endsAt: now + seconds * 1000, seconds, phases };
+    return { endsAt: now + seconds * 1000, seconds, phases, ...origin };
   }
   if (schedule.plannedMinutes !== null) {
     const seconds = Math.min(MAX_COUNTDOWN_SECONDS, schedule.plannedMinutes * 60);
-    return { endsAt: now + seconds * 1000, seconds };
+    return { endsAt: now + seconds * 1000, seconds, ...origin };
   }
   return null;
 }

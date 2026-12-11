@@ -9,6 +9,7 @@ import {
   topWords,
   type HostCommand,
   type HostView,
+  type Slide,
 } from '@slides/shared';
 import {
   ArrowLeft,
@@ -75,6 +76,7 @@ import { PauseControl } from './PauseControl.tsx';
 import { copyInvitation, DisplayStatus, EndRehearsalDialog, RehearsalBadge, RehearsalControls } from './RehearsalPanel.tsx';
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
 import { PlanStatus, SlideCountdownButton } from './SchedulePanel.tsx';
+import { TaskSteps } from '../../components/TaskSteps.tsx';
 import './admin.css';
 import { askMinutes, useConfirm, usePrompt } from '../../components/ConfirmDialog.tsx';
 
@@ -741,56 +743,11 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
     case 'teams':
       return <TeamsPanel view={view} command={command} busy={busy} />;
 
-    case 'download': {
-      const released = view.state.downloads?.includes(slide.id) ?? false;
-      const count = slide.config.files.length + slide.config.links.length;
-      const toggle = (next: boolean) => command({ action: 'downloads', slideId: slide.id, released: next });
-      return (
-        <div className="stack download-panel">
-          <div className="row-between">
-            <h3>Unterlagen</h3>
-            {count > 0 && (
-              <span className={`pill download-state ${released ? 'is-released' : ''}`}>
-                {released ? (
-                  <>
-                    <Check aria-hidden /> freigegeben
-                  </>
-                ) : (
-                  'nicht freigegeben'
-                )}
-              </span>
-            )}
-          </div>
-          {count === 0 ? (
-            <p className="small muted">Diese Folie hat noch keine Dateien oder Links – im Editor hinzufügen.</p>
-          ) : released ? (
-            <>
-              <p className="small muted">Bei allen Teilnehmenden oben unter „Dateien“ – auch auf den folgenden Folien.</p>
-              <div className="row">
-                <button
-                  className="btn btn-small btn-ghost"
-                  disabled={busy}
-                  title="Blendet „Dateien“ bei den Teilnehmenden aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
-                  onClick={() => toggle(false)}
-                >
-                  <Undo2 /> Freigabe zurücknehmen
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="small muted">
-                {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe bei allen Teilnehmenden oben unter „Dateien“.
-              </p>
-              <button className="btn btn-primary" disabled={busy} onClick={() => toggle(true)}>
-                <Download /> Freigeben
-              </button>
-            </>
-          )}
-          <DownloadOpened view={view} slideId={slide.id} />
-        </div>
-      );
-    }
+    case 'download':
+      return <DownloadRelease view={view} slide={slide} command={command} busy={busy} />;
+
+    case 'tasks':
+      return <TasksPanel view={view} slide={slide} command={command} busy={busy} />;
 
     case 'pause':
       return (
@@ -981,6 +938,125 @@ const MAX_NAME_CHIPS = 24;
  * Wer hat die Unterlagen dieser Folie geöffnet (Antippen auf dem Handy – nicht, ob der Download fertig wurde):
  * je Eintrag die Zahl, darunter Namen als Chips – geöffnet mit Haken, noch nicht (verbunden) blass.
  */
+/** Unterlagen freigeben/zurücknehmen (Datei- und Aufgaben-Folie) mit „Wer hat geöffnet“ */
+function DownloadRelease({
+  view,
+  slide,
+  command,
+  busy,
+}: {
+  view: HostView;
+  slide: Extract<Slide, { type: 'download' | 'tasks' }>;
+  command: Cmd;
+  busy: boolean;
+}) {
+    const released = view.state.downloads?.includes(slide.id) ?? false;
+    const count = slide.config.files.length + slide.config.links.length;
+    const toggle = (next: boolean) => command({ action: 'downloads', slideId: slide.id, released: next });
+    return (
+      <div className="stack download-panel">
+        <div className="row-between">
+          <h3>Unterlagen</h3>
+          {count > 0 && (
+            <span className={`pill download-state ${released ? 'is-released' : ''}`}>
+              {released ? (
+                <>
+                  <Check aria-hidden /> freigegeben
+                </>
+              ) : (
+                'nicht freigegeben'
+              )}
+            </span>
+          )}
+        </div>
+        {count === 0 ? (
+          <p className="small muted">Diese Folie hat noch keine Dateien oder Links – im Editor hinzufügen.</p>
+        ) : released ? (
+          <>
+            <p className="small muted">Bei allen Teilnehmenden oben unter „Dateien“ – auch auf den folgenden Folien.</p>
+            <div className="row">
+              <button
+                className="btn btn-small btn-ghost"
+                disabled={busy}
+                title="Blendet „Dateien“ bei den Teilnehmenden aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
+                onClick={() => toggle(false)}
+              >
+                <Undo2 /> Freigabe zurücknehmen
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="small muted">
+              {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe bei allen Teilnehmenden oben unter „Dateien“.
+            </p>
+            <button className="btn btn-primary" disabled={busy} onClick={() => toggle(true)}>
+              <Download /> Freigeben
+            </button>
+          </>
+        )}
+        <DownloadOpened view={view} slideId={slide.id} />
+      </div>
+    );
+}
+
+/**
+ * Aufgaben: Unteraufgaben mit der laufenden hervorgehoben, Phasen starten bzw. weiterschalten,
+ * Gruppen mit ihrer Aufgabe und die Freigabe der Unterlagen.
+ */
+function TasksPanel({
+  view,
+  slide,
+  command,
+  busy,
+}: {
+  view: HostView;
+  slide: Extract<Slide, { type: 'tasks' }>;
+  command: Cmd;
+  busy: boolean;
+}) {
+  const [offset] = useState(() => view.serverTime - Date.now());
+  const running = view.countdown?.slideId === slide.id;
+  const groups = view.taskGroups ?? null;
+  const { groupTasks, files, links } = slide.config;
+  return (
+    <div className="stack">
+      <div className="row-between">
+        <h3>Unteraufgaben</h3>
+        {running ? (
+          <button className="btn btn-small" disabled={busy} onClick={() => command({ action: 'countdown-skip' })}>
+            <SkipForward /> Nächste Unteraufgabe
+          </button>
+        ) : (
+          <button className="btn btn-primary btn-small" disabled={busy} onClick={() => command({ action: 'countdown-slide', slideId: slide.id })}>
+            <Play /> Phasen starten
+          </button>
+        )}
+      </div>
+      <TaskSteps slideId={slide.id} steps={slide.config.steps} countdown={view.countdown} offset={offset} />
+      {groupTasks.length > 0 &&
+        (groups ? (
+          <div className="stack-s">
+            <span className="label">Aufgaben der Gruppen</span>
+            <ul className="task-groups">
+              {groups.map((g) => (
+                <li key={g.name}>
+                  <span className="task-group-name">{g.name}:</span> {g.task}
+                  <span className="task-group-members">{g.members.length > 0 ? g.members.join(', ') : 'noch niemand'}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="small muted">
+            Noch keine Gruppen – die Aufgaben je Gruppe brauchen eine „Gruppen bilden“-Folie davor, auf der eingeteilt wurde.
+          </p>
+        ))}
+      {files.length + links.length > 0 && <DownloadRelease view={view} slide={slide} command={command} busy={busy} />}
+    </div>
+  );
+}
+
 function DownloadOpened({ view, slideId }: { view: HostView; slideId: number }) {
   const stats = view.downloads.find((d) => d.slideId === slideId);
   if (!stats) return null;

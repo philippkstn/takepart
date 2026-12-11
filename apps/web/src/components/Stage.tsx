@@ -28,6 +28,7 @@ import { TurnsBadge, TurnsOverlay } from './TurnsOverlay.tsx';
 import { FeedbackResults, SlideResultsView } from './Results.tsx';
 import { SentenceStage } from './SentenceStage.tsx';
 import { StageText, useStageEdit } from './stageEdit.tsx';
+import { TaskSteps } from './TaskSteps.tsx';
 import { formatCode, joinHost, joinUrl, QrCode } from './ui.tsx';
 import './stage.css';
 
@@ -342,25 +343,88 @@ function DownloadStage({ view, slide }: { view: DisplayView; slide: Extract<Publ
       </div>
       <ScrollingResults key={slide.id} className="stage-results download-stage">
         {files.length + links.length > 0 ? (
-          <ul className="download-stage-list">
-            {files.map((f, i) => (
-              <li key={`f${i}`}>
-                <FileText aria-hidden />
-                <span className="grow download-stage-name">{f.name}</span>
-                <span className="download-stage-meta tabular">{formatBytes(f.size)}</span>
-              </li>
-            ))}
-            {links.map((l, i) => (
-              <li key={`l${i}`}>
-                <Link2 aria-hidden />
-                <span className="grow download-stage-name">{l.label}</span>
-                <span className="download-stage-meta">Link</span>
-              </li>
-            ))}
-          </ul>
+          <FileNames files={files} links={links} />
         ) : (
           <p className="stage-body faint">Noch keine Dateien oder Links</p>
         )}
+      </ScrollingResults>
+    </>
+  );
+}
+
+/** Namen von Dateien und Links (ohne Adressen) */
+function FileNames({ files, links }: { files: { name: string; size: number }[]; links: { label: string }[] }) {
+  return (
+    <ul className="download-stage-list">
+      {files.map((f, i) => (
+        <li key={`f${i}`}>
+          <FileText aria-hidden />
+          <span className="grow download-stage-name">{f.name}</span>
+          <span className="download-stage-meta tabular">{formatBytes(f.size)}</span>
+        </li>
+      ))}
+      {links.map((l, i) => (
+        <li key={`l${i}`}>
+          <Link2 aria-hidden />
+          <span className="grow download-stage-name">{l.label}</span>
+          <span className="download-stage-meta">Link</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Aufgaben: Beschreibung, Unteraufgaben (die laufende Phase hervorgehoben), daneben die
+ * Gruppen mit ihrer Aufgabe und die Namen der Unterlagen.
+ */
+function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract<PublicSlide, { type: 'tasks' }>; offset: number }) {
+  const { title, body, steps, files, links } = slide.config;
+  const groups = view.taskGroups ?? [];
+  const withTasks = groups.some((g) => g.task !== null);
+  const released = view.downloadsReleased?.includes(slide.id) ?? false;
+  const hasFiles = files.length + links.length > 0;
+  return (
+    <>
+      <div className="row-between stage-head-row">
+        <div className="stage-head">
+          <span className="stage-kicker">Aufgabe</span>
+          <StageText as="h1" className={`stage-title ${headlineSize(title)}`} field="title" value={title} placeholder="Titel eingeben" />
+        </div>
+        {hasFiles && released && (
+          <span className="stage-pill">
+            <Download aria-hidden /> Unterlagen oben unter „Dateien“
+          </span>
+        )}
+      </div>
+      <ScrollingResults key={slide.id} className="stage-results tasks-stage">
+        <StageText as="p" className="tasks-stage-body" field="body" value={body} multiline placeholder="Beschreibung (optional)" />
+        <div className="tasks-stage-columns">
+          <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} />
+          {(withTasks || hasFiles) && (
+            <div className="stack-s">
+              {withTasks && (
+                <section>
+                  <h2 className="tasks-section-title">Aufgaben der Gruppen</h2>
+                  <ul className="task-groups">
+                    {groups.map((g) => (
+                      <li key={g.name}>
+                        <span className="task-group-name">{g.name}:</span> {g.task}
+                        {g.members.length > 0 && <span className="task-group-members">{g.members.join(', ')}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {hasFiles && (
+                <section>
+                  <h2 className="tasks-section-title">Unterlagen</h2>
+                  <FileNames files={files} links={links} />
+                </section>
+              )}
+            </div>
+          )}
+        </div>
       </ScrollingResults>
     </>
   );
@@ -458,6 +522,9 @@ function SlideStage({
 
     case 'download':
       return <DownloadStage view={view} slide={slide} />;
+
+    case 'tasks':
+      return <TasksStage view={view} slide={slide} offset={offset} />;
 
     // Läuft die Pause, liegt die Pausenansicht darüber; sonst (vorher/nachher) die Folie selbst
     case 'pause':

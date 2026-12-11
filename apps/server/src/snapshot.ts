@@ -402,6 +402,7 @@ export function computeResults(slide: Slide, payloads: unknown[]): SlideResults 
 export function publicSlide(slide: Slide, state: RunState): PublicSlide {
   // Dateikennungen sind Zugriffsrechte – sie gehen nur nach der Freigabe als Link hinaus
   if (slide.type === 'download') return { ...slide, config: publicDownloadConfig(slide.config) };
+  if (slide.type === 'tasks') return { ...slide, config: publicDownloadConfig(slide.config) };
   if (slide.type !== 'quiz') return slide;
   if (quizState(state, slide.id).revealed) return slide;
   const { correct: _hidden, ...config } = slide.config;

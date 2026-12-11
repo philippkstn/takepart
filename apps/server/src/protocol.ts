@@ -84,7 +84,8 @@ function publicBoard(
  */
 export function publicSlideConfig(slide: Pick<ResultSlide, 'type' | 'config'>, withSlides: boolean): ResultSlide['config'] {
   // Dateikennungen sind Zugriffsrechte – nie im geteilten Link
-  if (slide.type === 'download') return publicDownloadConfig(slide.config as SlideConfigs['download']) as unknown as ResultSlide['config'];
+  if (slide.type === 'download' || slide.type === 'tasks')
+    return publicDownloadConfig(slide.config as SlideConfigs['download']) as unknown as ResultSlide['config'];
   if (slide.type !== 'image') return slide.config;
   const { asset, width, height, title } = slide.config as SlideConfigs['image'];
   return (withSlides ? { asset, width, height, title } : { title }) as ResultSlide['config'];

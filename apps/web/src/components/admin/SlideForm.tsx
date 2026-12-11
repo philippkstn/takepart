@@ -12,6 +12,7 @@ import {
   downloadLink,
   formatBytes,
   MAX_DOWNLOAD_FILES,
+  MAX_TASK_STEPS,
   renamedFile,
   type Slide,
   type SlideConfigs,
@@ -558,7 +559,15 @@ function FileNameInput({ name, onRename }: { name: string; onRename: (name: stri
  * Dateien und Links zum Herunterladen. Dateien gehen sofort hoch (eigene Kennung je Datei),
  * die Folie verweist nur darauf; Entfernen nimmt sie aus der Folie, den Rest räumt der Server ab.
  */
-function DownloadForm({ value, onChange, more, presentationId }: FormProps<'download'> & { presentationId: number }) {
+function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>>({
+  value,
+  onChange,
+  presentationId,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  presentationId: number;
+}) {
   // Immer der neueste Stand – Hochladen dauert, in der Zwischenzeit kann sich die Überschrift ändern
   const latest = useRef(value);
   latest.current = value;
@@ -601,8 +610,6 @@ function DownloadForm({ value, onChange, more, presentationId }: FormProps<'down
 
   return (
     <>
-      <Text label="Überschrift" value={value.title} max={200} onChange={(title) => onChange({ ...value, title })} autoFocus />
-
       <div className="field">
         <span>Dateien</span>
         {value.files.length > 0 && (
@@ -729,7 +736,19 @@ function DownloadForm({ value, onChange, more, presentationId }: FormProps<'down
         {linkError && <div className="error-box">{linkError}</div>}
         <p className="small faint">Damit es ohne Anmeldung klappt, den Link in SharePoint/OneDrive für „Jeder mit dem Link“ freigeben.</p>
       </div>
+    </>
+  );
+}
 
+/**
+ * Dateien und Links zum Herunterladen. Dateien gehen sofort hoch (eigene Kennung je Datei),
+ * die Folie verweist nur darauf; Entfernen nimmt sie aus der Folie, den Rest räumt der Server ab.
+ */
+function DownloadForm({ value, onChange, more, presentationId }: FormProps<'download'> & { presentationId: number }) {
+  return (
+    <>
+      <Text label="Überschrift" value={value.title} max={200} onChange={(title) => onChange({ ...value, title })} autoFocus />
+      <FilesFields value={value} onChange={onChange} presentationId={presentationId} />
       <p className="small faint">
         Erst nach der Freigabe im Steuerpult erscheinen Dateien und Links bei den Teilnehmenden – oben unter „Dateien“, auf jeder Folie. Der
         Beamer zeigt nur die Namen.
@@ -745,6 +764,110 @@ function DownloadForm({ value, onChange, more, presentationId }: FormProps<'down
           <TaskField value={value.task} onChange={(task) => onChange({ ...value, task })} />
         </>,
         [value.releaseOnShow && 'automatisch freigeben', value.task && 'Aufgabe'],
+      )}
+    </>
+  );
+}
+
+/** Unteraufgaben mit Minuten – zugleich die Phasen der Folie */
+function StepList({ value, onChange }: { value: SlideConfigs['tasks']['steps']; onChange: (v: SlideConfigs['tasks']['steps']) => void }) {
+  const total = value.reduce((sum, s) => sum + (Number.isFinite(s.minutes) ? s.minutes : 0), 0);
+  const move = (i: number, d: number) => {
+    const next = [...value];
+    const [item] = next.splice(i, 1);
+    next.splice(i + d, 0, item!);
+    onChange(next);
+  };
+  return (
+    <div className="field">
+      <span>Unteraufgaben</span>
+      <ol className="phase-edit">
+        {value.map((step, i) => (
+          <li key={i}>
+            <span className="faint tabular small">{i + 1}.</span>
+            <input
+              className="input"
+              value={step.label}
+              maxLength={120}
+              placeholder={`Unteraufgabe ${i + 1}`}
+              aria-label={`Unteraufgabe ${i + 1}`}
+              onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+              onKeyDown={(e) => {
+                if (e.altKey && e.key === 'ArrowUp' && i > 0) move(i, -1);
+                if (e.altKey && e.key === 'ArrowDown' && i < value.length - 1) move(i, 1);
+              }}
+            />
+            <input
+              className="input minutes-input"
+              type="number"
+              min={1}
+              max={120}
+              step={1}
+              inputMode="numeric"
+              value={Number.isFinite(step.minutes) ? step.minutes : ''}
+              aria-label={`Minuten Unteraufgabe ${i + 1}`}
+              onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, minutes: e.target.valueAsNumber } : x)))}
+            />
+            <span className="small muted">Min.</span>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={`Unteraufgabe ${i + 1} entfernen`}
+              disabled={value.length <= 1}
+              onClick={() => onChange(value.filter((_, j) => j !== i))}
+            >
+              <X />
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="row small muted" style={{ gap: 10 }}>
+        {value.length < MAX_TASK_STEPS && (
+          <button type="button" className="btn btn-small" onClick={() => onChange([...value, { label: '', minutes: 5 }])}>
+            <Plus /> Unteraufgabe
+          </button>
+        )}
+        <span>Zusammen {total} Min. – laufen als Phasen im Countdown nacheinander ab, die aktuelle ist hervorgehoben.</span>
+      </div>
+    </div>
+  );
+}
+
+function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'> & { presentationId: number }) {
+  return (
+    <>
+      <Text label="Titel" value={value.title} max={200} onChange={(title) => onChange({ ...value, title })} autoFocus />
+      <Text
+        label="Beschreibung"
+        value={value.body}
+        max={2000}
+        multiline
+        placeholder="Worum geht es, was soll am Ende herauskommen?"
+        onChange={(body) => onChange({ ...value, body })}
+      />
+      <StepList value={value.steps} onChange={(steps) => onChange({ ...value, steps })} />
+      <OptionList
+        label="Aufgabe je Gruppe (optional)"
+        options={value.groupTasks}
+        min={0}
+        max={12}
+        placeholder="Gruppe"
+        marker={(i) => <span className="faint tabular small">G{i + 1}</span>}
+        onChange={(groupTasks) => onChange({ ...value, groupTasks })}
+      />
+      <p className="small faint">
+        Die Gruppen kommen aus der letzten „Gruppen bilden“-Folie davor. Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite – gibt es
+        mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle haben dieselbe Aufgabe.
+      </p>
+      <FilesFields value={value} onChange={onChange} presentationId={presentationId} />
+      {more(
+        <Toggle
+          label="Unterlagen beim Zeigen der Folie freigeben"
+          hint="Sonst gibst du sie im Steuerpult frei."
+          checked={value.releaseOnShow}
+          onChange={(releaseOnShow) => onChange({ ...value, releaseOnShow })}
+        />,
+        [value.releaseOnShow && 'Unterlagen automatisch freigeben'],
       )}
     </>
   );
@@ -1376,5 +1499,7 @@ export function SlideForm({
       return <PauseForm {...props} />;
     case 'download':
       return <DownloadForm {...props} presentationId={presentationId} />;
+    case 'tasks':
+      return <TasksForm {...props} presentationId={presentationId} />;
   }
 }

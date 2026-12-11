@@ -20,6 +20,7 @@ export const SLIDE_TYPES = [
   'sentence',
   'board',
   'teams',
+  'tasks',
   'pause',
   'download',
   'image',
@@ -44,6 +45,7 @@ export const SLIDE_TYPE_LABELS: Record<SlideType, string> = {
   sentence: 'Satz vervollständigen',
   board: 'Kartenwand',
   teams: 'Gruppen bilden',
+  tasks: 'Aufgaben',
   pause: 'Pause',
   download: 'Dateien',
   image: 'Folie',
@@ -64,8 +66,9 @@ export const SLIDE_TYPE_HINTS: Record<SlideType, string> = {
   sentence: 'Satzanfang vorgeben, das häufigste Wort wird angehängt',
   board: 'Karten sammeln, clustern, zuordnen, punkten und bewerten',
   teams: 'Alle nennen ihren Namen, du teilst automatisch in Gruppen ein',
+  tasks: 'Arbeitsauftrag mit Unteraufgaben als Phasen, Aufgaben je Gruppe und Unterlagen',
   pause: 'Pause mit voreingestellter Dauer – startet beim Erreichen der Folie',
-  download: 'Unterlagen und Aufgaben zum Herunterladen – nach der Freigabe auf allen Handys',
+  download: 'Unterlagen zum Herunterladen – nach der Freigabe bei allen Teilnehmenden',
   image: 'Importierte Folie aus PDF/PowerPoint',
 };
 
@@ -321,6 +324,39 @@ export const downloadConfig = z.object({
   task,
 });
 
+/**
+ * Arbeitsauftrag (Gruppenarbeit, Einzelarbeit): Titel, Beschreibung und Unteraufgaben mit
+ * Minuten. Die Unteraufgaben sind die Phasen der Folie (`taskSchedule` in tasks.ts) – der
+ * Phasen-Countdown hebt die aktuelle hervor. Aufgaben je Gruppe gehen reihum an die Gruppen
+ * der letzten Einteilung davor; die Zeitleiste ist für alle gleich. Unterlagen wie bei der
+ * Datei-Folie (gleiche Felder, gleiche Freigabe).
+ */
+export const MAX_TASK_STEPS = 8;
+export const taskStep = z.object({
+  label: z.string().trim().min(1, 'Unteraufgabe darf nicht leer sein').max(120),
+  minutes: z.number().int().min(1).max(120).default(5),
+});
+export const tasksConfig = z.object({
+  title: text(200).default('Aufgabe'),
+  body: text(2000).default(''),
+  steps: z
+    .array(taskStep)
+    .min(1, 'Mindestens eine Unteraufgabe angeben')
+    .max(MAX_TASK_STEPS)
+    // Wie beim Phasen-Countdown: höchstens 4 Stunden insgesamt
+    .refine((steps) => steps.reduce((sum, s) => sum + s.minutes, 0) <= 240, 'Höchstens 4 Stunden insgesamt')
+    .default([
+      { label: 'Allein überlegen', minutes: 5 },
+      { label: 'In der Gruppe austauschen', minutes: 10 },
+      { label: 'Ergebnis festhalten', minutes: 5 },
+    ]),
+  /** Aufgabe je Gruppe (reihum: Gruppe 1 → erste, Gruppe 2 → zweite …); leer = alle dasselbe */
+  groupTasks: z.array(z.string().trim().min(1).max(300)).max(12).default([]),
+  files: z.array(downloadFile).max(MAX_DOWNLOAD_FILES).default([]),
+  links: z.array(downloadLink).max(MAX_DOWNLOAD_FILES).default([]),
+  releaseOnShow: z.boolean().default(false),
+});
+
 export const teamsConfig = z.object({
   title: text(200).default('Gruppen bilden'),
   /** Frage zur Kennzeichnung, z. B. „Deine Rolle“ – nur mit Kennzeichnungen */
@@ -441,6 +477,7 @@ export const slideConfigSchemas = {
   sentence: sentenceConfig,
   board: boardConfig,
   teams: teamsConfig,
+  tasks: tasksConfig,
   pause: pauseConfig,
   download: downloadConfig,
   image: imageConfig,
@@ -483,7 +520,14 @@ export function slideHeadline(slide: Pick<Slide, 'type' | 'config'>): string {
 
 /** Folientypen, auf die das Publikum antwortet (alles außer der Textfolie). */
 export function isInteractive(type: SlideType): boolean {
-  return type !== 'content' && type !== 'image' && type !== 'download';
+  return type !== 'content' && type !== 'image' && type !== 'download' && type !== 'tasks';
+}
+
+/** Folientypen mit Unterlagen (Dateien und Links, Freigabe über `RunState.downloads`) */
+export const DOWNLOAD_SLIDE_TYPES = ['download', 'tasks'] as const satisfies readonly SlideType[];
+export type DownloadSlide = Extract<Slide, { type: (typeof DOWNLOAD_SLIDE_TYPES)[number] }>;
+export function hasDownloads<S extends { type: string }>(slide: S): slide is S & { type: (typeof DOWNLOAD_SLIDE_TYPES)[number] } {
+  return (DOWNLOAD_SLIDE_TYPES as readonly string[]).includes(slide.type);
 }
 
 /** Klicks bis zum Endzustand einer Folie (0 = kein Aufbau). */
