@@ -288,6 +288,18 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
           {own && <p className="task-own">{own}</p>}
         </div>
       )}
+      {!team && groupTasks.length > 0 && (
+        <div className="card card-pad stack-s anim-rise">
+          <span className="p-kicker">Aufgaben der Gruppen</span>
+          <ul className="task-groups">
+            {groupTasks.map((task, i) => (
+              <li key={i}>
+                <span className="task-group-name">Gruppe {i + 1}:</span> {task}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} />
       {released ? (
         <DownloadList item={released} token={token} />

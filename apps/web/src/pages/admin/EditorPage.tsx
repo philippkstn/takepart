@@ -1100,7 +1100,11 @@ function SlideEditor({
               value={draft}
               onChange={field.set}
               boards={[...new Set(presentation.slides.flatMap((s) => (s.type === 'board' ? [s.config.board] : [])))]}
-              scheduleSummary={scheduleSummary(presentation.schedule?.[slide.id])}
+              scheduleSummary={scheduleSummary(
+                slide.type === 'tasks'
+                  ? taskSchedule(draft as SlideConfigs['tasks'], presentation.schedule?.[slide.id])
+                  : presentation.schedule?.[slide.id],
+              )}
               schedule={
                 <ScheduleFields
                   key={`schedule-${slide.id}`}

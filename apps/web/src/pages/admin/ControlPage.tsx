@@ -8,6 +8,7 @@ import {
   stepSlide,
   topWords,
   type HostCommand,
+  currentTaskStep,
   type HostView,
   type Slide,
 } from '@slides/shared';
@@ -77,6 +78,7 @@ import { copyInvitation, DisplayStatus, EndRehearsalDialog, RehearsalBadge, Rehe
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
 import { PlanStatus, SlideCountdownButton } from './SchedulePanel.tsx';
 import { TaskSteps } from '../../components/TaskSteps.tsx';
+import { useServerNow } from '../../lib/serverNow.ts';
 import './admin.css';
 import { askMinutes, useConfirm, usePrompt } from '../../components/ConfirmDialog.tsx';
 
@@ -944,11 +946,14 @@ function DownloadRelease({
   slide,
   command,
   busy,
+  primary = true,
 }: {
   view: HostView;
   slide: Extract<Slide, { type: 'download' | 'tasks' }>;
   command: Cmd;
   busy: boolean;
+  /** Freigeben als Hauptschritt der Folie (bei Aufgaben ist es „Phasen starten“) */
+  primary?: boolean;
 }) {
     const released = view.state.downloads?.includes(slide.id) ?? false;
     const count = slide.config.files.length + slide.config.links.length;
@@ -990,7 +995,7 @@ function DownloadRelease({
             <p className="small muted">
               {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe bei allen Teilnehmenden oben unter „Dateien“.
             </p>
-            <button className="btn btn-primary" disabled={busy} onClick={() => toggle(true)}>
+            <button className={`btn ${primary ? 'btn-primary' : ''}`} disabled={busy} onClick={() => toggle(true)}>
               <Download /> Freigeben
             </button>
           </>
@@ -1016,7 +1021,10 @@ function TasksPanel({
   busy: boolean;
 }) {
   const [offset] = useState(() => view.serverTime - Date.now());
-  const running = view.countdown?.slideId === slide.id;
+  const now = useServerNow(offset, view.countdown?.slideId === slide.id);
+  // Abgelaufen zählt nicht als laufend – dann lässt sich neu starten
+  const step = currentTaskStep(slide.id, view.countdown, now);
+  const running = !!step && !step.done;
   const groups = view.taskGroups ?? null;
   const { groupTasks, files, links } = slide.config;
   return (
@@ -1048,11 +1056,21 @@ function TasksPanel({
             </ul>
           </div>
         ) : (
-          <p className="small muted">
-            Noch keine Gruppen – die Aufgaben je Gruppe brauchen eine „Gruppen bilden“-Folie davor, auf der eingeteilt wurde.
-          </p>
+          <div className="stack-s">
+            <span className="label">Aufgaben der Gruppen</span>
+            <ul className="task-groups">
+              {groupTasks.map((task, i) => (
+                <li key={i}>
+                  <span className="task-group-name">Gruppe {i + 1}:</span> {task}
+                </li>
+              ))}
+            </ul>
+            <p className="small muted">Ohne Einteilung davor sehen alle diese Liste – die Gruppen finden sich im Raum.</p>
+          </div>
         ))}
-      {files.length + links.length > 0 && <DownloadRelease view={view} slide={slide} command={command} busy={busy} />}
+      {files.length + links.length > 0 && (
+        <DownloadRelease view={view} slide={slide} command={command} busy={busy} primary={false} />
+      )}
     </div>
   );
 }

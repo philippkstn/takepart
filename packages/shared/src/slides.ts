@@ -351,7 +351,7 @@ export const tasksConfig = z.object({
       { label: 'Ergebnis festhalten', minutes: 5 },
     ]),
   /** Aufgabe je Gruppe (reihum: Gruppe 1 → erste, Gruppe 2 → zweite …); leer = alle dasselbe */
-  groupTasks: z.array(z.string().trim().min(1).max(300)).max(12).default([]),
+  groupTasks: z.array(z.string().trim().min(1, 'Aufgabe darf nicht leer sein').max(120)).max(12).default([]),
   files: z.array(downloadFile).max(MAX_DOWNLOAD_FILES).default([]),
   links: z.array(downloadLink).max(MAX_DOWNLOAD_FILES).default([]),
   releaseOnShow: z.boolean().default(false),

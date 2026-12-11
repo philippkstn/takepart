@@ -380,7 +380,8 @@ function FileNames({ files, links }: { files: { name: string; size: number }[]; 
  */
 function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract<PublicSlide, { type: 'tasks' }>; offset: number }) {
   const { title, body, steps, files, links } = slide.config;
-  const groups = view.taskGroups ?? [];
+  // Ohne Einteilung davor: die Aufgaben als „Gruppe 1 … n“ – die Gruppen finden sich im Raum
+  const groups = view.taskGroups ?? slide.config.groupTasks.map((task, i) => ({ name: `Gruppe ${i + 1}`, members: [], task }));
   const withTasks = groups.some((g) => g.task !== null);
   const released = view.downloadsReleased?.includes(slide.id) ?? false;
   const hasFiles = files.length + links.length > 0;
