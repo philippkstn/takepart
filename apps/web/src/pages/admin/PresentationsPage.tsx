@@ -401,7 +401,7 @@ export default function PresentationsPage() {
               ? [{ label: 'Duplizieren', icon: <Copy />, run: () => duplicate.mutate(menuItem.id) }]
               : []),
             ...(can(menuItem.role, 'edit')
-              ? [{ label: 'Exportieren (.takepart)', icon: <Upload />, run: () => void exportFile(menuItem.id) }]
+              ? [{ label: 'Exportieren', icon: <Upload />, run: () => void exportFile(menuItem.id) }]
               : []),
             menuItem.archived
               ? { label: 'Aus dem Archiv holen', icon: <ArchiveRestore />, run: () => archive.mutate({ item: menuItem, archived: false }) }

@@ -183,7 +183,7 @@ select {
     transform 120ms var(--ease),
     opacity 150ms;
 }
-.btn:hover {
+.btn:hover:where(:not(:disabled)) {
   background: var(--surface-2);
 }
 .btn:active {
@@ -204,7 +204,7 @@ select {
   border-color: var(--primary);
   color: var(--primary-ink);
 }
-.btn-primary:hover {
+.btn-primary:hover:where(:not(:disabled)) {
   background: var(--primary-hover);
   border-color: var(--primary-hover);
 }
@@ -213,7 +213,7 @@ select {
   border-color: var(--ink);
   color: var(--bg);
 }
-.btn-ink:hover {
+.btn-ink:hover:where(:not(:disabled)) {
   background: var(--ink-2);
   border-color: var(--ink-2);
 }
@@ -230,16 +230,16 @@ select {
   border-color: var(--ink-2);
   box-shadow: inset 0 0 0 1px var(--ink-2);
 }
-.btn-on:hover {
+.btn-on:hover:where(:not(:disabled)) {
   background: var(--surface-2);
 }
-.btn-ghost:hover {
+.btn-ghost:hover:where(:not(:disabled)) {
   background: var(--surface-2);
 }
 .btn-danger {
   color: var(--danger);
 }
-.btn-danger:hover {
+.btn-danger:hover:where(:not(:disabled)) {
   background: var(--danger-soft);
   border-color: var(--danger);
 }
@@ -270,7 +270,7 @@ select {
     background 150ms var(--ease),
     color 150ms;
 }
-.icon-btn:hover {
+.icon-btn:hover:where(:not(:disabled)) {
   background: var(--surface-2);
   color: var(--ink);
 }
@@ -426,6 +426,12 @@ select {
   color: var(--ink-2);
   transition: background 150ms;
 }
+.segmented button:hover:where(:not(:disabled, [aria-pressed='true'])) {
+  color: var(--ink);
+}
+.segmented button:disabled {
+  cursor: default;
+}
 .segmented button[aria-pressed='true'] {
   background: var(--surface);
   color: var(--ink);
@@ -512,6 +518,10 @@ a.pill:hover {
   gap: 10px;
   flex-wrap: wrap;
 }
+/* Feld und Knopf in einer Zeile: Knopf so hoch wie das Feld */
+.row > .input.grow + .btn:last-child {
+  align-self: stretch;
+}
 .row-between {
   display: flex;
   align-items: center;
@@ -567,7 +577,8 @@ a.pill:hover {
 }
 .toast-error {
   background: var(--danger);
-  color: #fff;
+  /* --bg statt Weiß: im Dunkelmodus ist --danger zu hell für weiße Schrift */
+  color: var(--bg);
 }
 .toast.has-action {
   display: flex;

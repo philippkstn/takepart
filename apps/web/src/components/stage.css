@@ -1163,7 +1163,7 @@
 .download-stage-meta {
   flex: none;
   font-size: 0.8em;
-  color: var(--muted);
+  color: var(--ink-3);
 }
 /* Dateiliste direkt unter der Überschrift, nicht in der Mitte der Bühne */
 .stage-results.download-stage {
