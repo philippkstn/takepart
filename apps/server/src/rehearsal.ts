@@ -106,7 +106,7 @@ export async function fakeAnswers(
       if (done.has(p.id)) continue;
       if (sim) {
         const delay = simDelay(
-          slide.type === 'quiz' ? 'quiz' : 'vote',
+          slide.type === 'quiz' ? 'quiz' : slide.type === 'tasks' ? 'text' : 'vote',
           { run: runId, slide: slide.id, round, participant: p.id },
           timeLimit,
         );

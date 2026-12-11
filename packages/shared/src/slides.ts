@@ -520,7 +520,7 @@ export function slideHeadline(slide: Pick<Slide, 'type' | 'config'>): string {
 
 /** Folientypen, auf die das Publikum antwortet (alles außer der Textfolie). */
 export function isInteractive(type: SlideType): boolean {
-  return type !== 'content' && type !== 'image' && type !== 'download' && type !== 'tasks';
+  return type !== 'content' && type !== 'image' && type !== 'download';
 }
 
 /** Folientypen mit Unterlagen (Dateien und Links, Freigabe über `RunState.downloads`) */
@@ -569,11 +569,13 @@ export function isAnytimeSlide(slide: Slide): slide is AnytimeSlide {
 }
 
 /** Wofür eine Folie den Namen der Teilnehmenden braucht (NameGate im Handy) – `null` = gar nicht */
-export type NameUse = 'quiz' | 'qa' | 'teams' | 'turns';
+export type NameUse = 'quiz' | 'qa' | 'teams' | 'turns' | 'tasks';
 export function nameUse(slide: Slide): NameUse | null {
   if (slide.type === 'quiz') return 'quiz';
   if (slide.type === 'qa') return 'qa';
   if (slide.type === 'teams') return 'teams';
+  // Beamer und Moderation zeigen, wer seine Aufgaben abgehakt hat
+  if (slide.type === 'tasks') return 'tasks';
   if (slide.type === 'board' && slide.config.mode === 'collect' && slide.config.askName) return 'turns';
   return null;
 }

@@ -617,6 +617,13 @@ export function fakeResponse<T extends ResponseSlideType>(
     }
     case 'sentence':
       return out({ word: pick(SENTENCE_WORDS, random) });
+    case 'tasks': {
+      // Die meisten schaffen alles, einige hängen noch – abgehakt wird von vorn
+      const c = config as SlideConfigs['tasks'];
+      const n = c.steps.length;
+      const k = random() < 0.6 ? n : Math.floor(random() * n) + 1;
+      return out({ done: Array.from({ length: Math.min(n, k) }, (_, i) => i) });
+    }
     case 'teams': {
       const c = config as SlideConfigs['teams'];
       return out({

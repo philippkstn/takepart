@@ -30,6 +30,7 @@ import {
   type AnytimeSlide,
   stepSlide,
   releasedDownloads,
+  taskProgress,
   downloadStats,
 } from '@slides/shared';
 import { buildBoardView } from './board.ts';
@@ -348,6 +349,7 @@ export function displayView(snap: Snapshot, participants: number, rejoin = false
     countdown: state.countdown ?? null,
     teams: teamsView(snap, false),
     taskGroups: taskGroupsView(snap),
+    taskProgress: snap.current?.type === 'tasks' ? taskProgress(snap.current.config, snap.responses, snap.names) : null,
     pause: displayPause(snap),
     picked: displayPicked(snap),
     turns: displayTurns(snap),
@@ -402,6 +404,7 @@ export function hostView(
     countdown: state.countdown ?? null,
     teams: teamsView(snap, true),
     taskGroups: taskGroupsView(snap),
+    taskProgress: snap.current?.type === 'tasks' ? taskProgress(snap.current.config, snap.responses, snap.names) : null,
     pause: displayPause(snap),
     pauseStats: pauseStats(state, participants),
     callback: activeCallback(state.callback, snap.now),

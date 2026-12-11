@@ -3,7 +3,8 @@ import { publicDownloadConfig, releaseOnShow, releasedDownloads } from './downlo
 import { extendCountdown, scheduleCountdown, skipPhase } from './schedule.ts';
 import { parseConfig, type Slide } from './slides.ts';
 import { initialRunState } from './state.ts';
-import { currentTaskStep, groupTask, taskSchedule } from './tasks.ts';
+import { currentTaskStep, groupTask, taskProgress, taskSchedule } from './tasks.ts';
+import { validateResponse } from './responses.ts';
 
 const fid = (c: string) => c.repeat(32);
 const tasks = (id: number, extra: Record<string, unknown> = {}): Slide => ({
@@ -115,5 +116,52 @@ describe('groupTask – Aufgaben je Gruppe reihum', () => {
   it('gibt ohne Gruppenaufgaben oder ohne Gruppe nichts zurück', () => {
     expect(groupTask(config(tasks(1)), 0)).toBeNull();
     expect(groupTask(slide, null)).toBeNull();
+  });
+});
+
+describe('Abhaken – validateResponse', () => {
+  const c = config(tasks(1));
+
+  it('nimmt nur vorhandene Unteraufgaben, ohne Doppelte, sortiert', () => {
+    expect(validateResponse('tasks', c, { done: [2, 0, 2] })).toEqual({ ok: true, value: { done: [0, 2] } });
+    expect(validateResponse('tasks', c, { done: [3] }).ok).toBe(false);
+    expect(validateResponse('tasks', c, { done: [-1] }).ok).toBe(false);
+  });
+
+  it('erlaubt alles wieder abzuwählen', () => {
+    expect(validateResponse('tasks', c, { done: [] })).toEqual({ ok: true, value: { done: [] } });
+  });
+});
+
+describe('taskProgress – wer ist fertig', () => {
+  const c = config(tasks(1));
+  const names = new Map([
+    [1, 'Anna'],
+    [2, 'Ben'],
+    [3, 'Cem'],
+  ]);
+
+  it('fertig ist, wer alle Unteraufgaben abgehakt hat; Namen alphabetisch, ohne Namen nur gezählt', () => {
+    const p = taskProgress(
+      c,
+      [
+        { participantId: 2, payload: { done: [0, 1, 2] } },
+        { participantId: 1, payload: { done: [0, 1, 2] } },
+        { participantId: 3, payload: { done: [0] } },
+        { participantId: 9, payload: { done: [0, 1, 2] } },
+      ],
+      names,
+    );
+    expect(p.finished).toEqual(['Anna', 'Ben']);
+    expect(p.finishedUnnamed).toBe(1);
+    expect(p.steps).toEqual([4, 3, 3]);
+    expect(p.working).toBe(1);
+  });
+
+  it('zählt Haken auf inzwischen gelöschten Unteraufgaben nicht als fertig', () => {
+    const shorter = config(tasks(1, { steps: [{ label: 'Nur noch eine', minutes: 5 }] }));
+    const p = taskProgress(shorter, [{ participantId: 1, payload: { done: [1, 2] } }], names);
+    expect(p.finished).toEqual([]);
+    expect(p.steps).toEqual([0]);
   });
 });

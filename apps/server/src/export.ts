@@ -213,6 +213,11 @@ function describe(slide: Slide, payload: unknown, label: (key: string) => string
         'Bewertung',
       ];
     }
+    case 'tasks': {
+      const done = (payload as ResponsePayloads['tasks']).done;
+      const steps = slide.config.steps;
+      return [done.map((i) => steps[i]?.label ?? `#${i + 1}`).join(' | ') || '–', done.length >= steps.length ? 'Fertig' : 'Abgehakt'];
+    }
     case 'teams': {
       const tag = (payload as ResponsePayloads['teams']).tag;
       return [tag === null ? '–' : (slide.config.tags[tag] ?? `#${tag + 1}`), slide.config.tagLabel || 'Kennzeichnung'];

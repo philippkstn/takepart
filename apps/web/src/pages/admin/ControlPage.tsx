@@ -77,7 +77,7 @@ import { PauseControl } from './PauseControl.tsx';
 import { copyInvitation, DisplayStatus, EndRehearsalDialog, RehearsalBadge, RehearsalControls } from './RehearsalPanel.tsx';
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
 import { PlanStatus, SlideCountdownButton } from './SchedulePanel.tsx';
-import { TaskSteps } from '../../components/TaskSteps.tsx';
+import { TaskFinished, TaskSteps } from '../../components/TaskSteps.tsx';
 import { useServerNow } from '../../lib/serverNow.ts';
 import './admin.css';
 import { askMinutes, useConfirm, usePrompt } from '../../components/ConfirmDialog.tsx';
@@ -1041,7 +1041,8 @@ function TasksPanel({
           </button>
         )}
       </div>
-      <TaskSteps slideId={slide.id} steps={slide.config.steps} countdown={view.countdown} offset={offset} />
+      <TaskSteps slideId={slide.id} steps={slide.config.steps} countdown={view.countdown} offset={offset} counts={view.taskProgress?.steps} />
+      {view.taskProgress && <TaskFinished progress={view.taskProgress} />}
       {groupTasks.length > 0 &&
         (groups ? (
           <div className="stack-s">
@@ -1050,7 +1051,11 @@ function TasksPanel({
               {groups.map((g) => (
                 <li key={g.name}>
                   <span className="task-group-name">{g.name}:</span> {g.task}
-                  <span className="task-group-members">{g.members.length > 0 ? g.members.join(', ') : 'noch niemand'}</span>
+                  <span className="task-group-members">
+                    {g.members.length === 0
+                      ? 'noch niemand'
+                      : g.members.map((m) => (view.taskProgress?.finished.includes(m) ? `${m} (fertig)` : m)).join(', ')}
+                  </span>
                 </li>
               ))}
             </ul>

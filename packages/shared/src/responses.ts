@@ -25,6 +25,8 @@ export const responsePayloads = {
   }),
   /** Gruppen bilden: gewählte Kennzeichnung (null = keine Angabe) */
   teams: z.object({ tag: z.number().int().min(0).nullable() }),
+  /** Aufgaben: abgehakte Unteraufgaben (Indizes in `steps`) */
+  tasks: z.object({ done: z.array(z.number().int().min(0).max(7)).max(8) }),
 } as const;
 
 export type ResponseSlideType = keyof typeof responsePayloads;
@@ -51,6 +53,12 @@ export function validateResponse<T extends ResponseSlideType>(
   const value = parsed.data as ResponsePayloads[ResponseSlideType];
 
   switch (type) {
+    case 'tasks': {
+      const c = config as SlideConfigs['tasks'];
+      const done = [...new Set((value as ResponsePayloads['tasks']).done)].sort((a, b) => a - b);
+      if (done.some((i) => i >= c.steps.length)) return { ok: false, error: 'Unbekannte Unteraufgabe' };
+      return { ok: true, value: { done } as ResponsePayloads[T] };
+    }
     case 'choice': {
       const c = config as SlideConfigs['choice'];
       const v = value as ResponsePayloads['choice'];

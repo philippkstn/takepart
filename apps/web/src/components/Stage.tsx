@@ -10,7 +10,7 @@ import {
   type PublicSlide,
   formatBytes,
 } from '@slides/shared';
-import { ChevronUp, Download, EyeOff, FileText, Link2, MessageCircleQuestion, Trophy, Users } from 'lucide-react';
+import { Check, ChevronUp, Download, EyeOff, FileText, Link2, MessageCircleQuestion, Trophy, Users } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { brandStyle } from '../lib/brand.ts';
@@ -28,7 +28,7 @@ import { TurnsBadge, TurnsOverlay } from './TurnsOverlay.tsx';
 import { FeedbackResults, SlideResultsView } from './Results.tsx';
 import { SentenceStage } from './SentenceStage.tsx';
 import { StageText, useStageEdit } from './stageEdit.tsx';
-import { TaskSteps } from './TaskSteps.tsx';
+import { TaskFinished, TaskSteps } from './TaskSteps.tsx';
 import { formatCode, joinHost, joinUrl, QrCode } from './ui.tsx';
 import './stage.css';
 
@@ -385,6 +385,8 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
   const withTasks = groups.some((g) => g.task !== null);
   const released = view.downloadsReleased?.includes(slide.id) ?? false;
   const hasFiles = files.length + links.length > 0;
+  const progress = view.taskProgress ?? null;
+  const finished = new Set(progress?.finished ?? []);
   return (
     <>
       <div className="row-between stage-head-row">
@@ -401,7 +403,10 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
       <ScrollingResults key={slide.id} className="stage-results tasks-stage">
         <StageText as="p" className="tasks-stage-body" field="body" value={body} multiline placeholder="Beschreibung (optional)" />
         <div className="tasks-stage-columns">
-          <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} />
+          <div className="stack">
+            <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} counts={progress?.steps} />
+            {progress && <TaskFinished progress={progress} />}
+          </div>
           {(withTasks || hasFiles) && (
             <div className="stack-s">
               {withTasks && (
@@ -411,7 +416,17 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
                     {groups.map((g) => (
                       <li key={g.name}>
                         <span className="task-group-name">{g.name}:</span> {g.task}
-                        {g.members.length > 0 && <span className="task-group-members">{g.members.join(', ')}</span>}
+                        {g.members.length > 0 && (
+                          <span className="task-group-members">
+                            {g.members.map((m, i) => (
+                              <span key={i} className={finished.has(m) ? 'task-group-member-done' : undefined}>
+                                {i > 0 && ', '}
+                                {finished.has(m) && <Check aria-label="fertig" size="0.9em" />}
+                                {m}
+                              </span>
+                            ))}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>

@@ -9,7 +9,7 @@ import {
   type ResponsePayloads,
 } from '@slides/shared';
 import { Check, ChevronUp, Clock, Download, Hourglass, Lock, MessageCircleQuestion, RotateCcw, Send, Star, Trophy } from 'lucide-react';
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
 import { useCountdown, type InkState } from '../../lib/live.ts';
 import { useDecodedSlide } from '../../lib/slideImage.ts';
@@ -277,6 +277,8 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
   const own = groupTask({ groupTasks }, team?.index ?? null);
   const released = view.downloads.find((d) => d.slideId === slide.id);
   const hasFiles = files.length + links.length > 0;
+  const { done, toggle } = useTaskChecks(view, slide.id, token);
+  const allDone = done.length >= steps.length;
   return (
     <div className="stack">
       <Question kicker="Aufgabe" text={title} task={body} />
@@ -300,7 +302,22 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
           </ul>
         </div>
       )}
-      <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} />
+      <TaskSteps
+        slideId={slide.id}
+        steps={steps}
+        countdown={view.countdown}
+        offset={offset}
+        checked={done}
+        onToggle={toggle}
+        disabled={view.locked}
+      />
+      {allDone ? (
+        <Done>
+          <strong>Fertig!</strong> <span className="muted">Die Moderation sieht, dass du alles erledigt hast.</span>
+        </Done>
+      ) : (
+        <p className="small faint">Hake ab, was erledigt ist – die Moderation sieht, wer fertig ist.</p>
+      )}
       {released ? (
         <DownloadList item={released} token={token} />
       ) : (
@@ -310,6 +327,35 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
       )}
     </div>
   );
+}
+
+/**
+ * Eigene Haken: sofort angezeigt, nacheinander gesendet (immer der ganze Stand – so gewinnt
+ * der letzte Klick); kommt vom Server ein anderer Stand, gilt er, sobald nichts mehr aussteht.
+ */
+function useTaskChecks(view: ParticipantView, slideId: number, token: string) {
+  const server = (view.response as ResponsePayloads['tasks'] | null)?.done ?? [];
+  const [local, setLocal] = useState<number[] | null>(null);
+  const queue = useRef(Promise.resolve());
+  const pending = useRef(0);
+  const toast = useToast();
+  const done = local ?? server;
+  const toggle = (i: number) => {
+    const next = done.includes(i) ? done.filter((x) => x !== i) : [...done, i].sort((a, b) => a - b);
+    setLocal(next);
+    pending.current++;
+    queue.current = queue.current
+      .then(() => api('/api/p/respond', { body: { slideId, payload: { done: next } }, participant: token }))
+      .then(() => undefined)
+      .catch((err) => {
+        toast(errorMessage(err), 'error');
+        setLocal(null);
+      })
+      .finally(() => {
+        if (--pending.current === 0) setLocal(null);
+      });
+  };
+  return { done, toggle };
 }
 
 export function TeamCard({ team }: { team: NonNullable<ParticipantView['team']> }) {

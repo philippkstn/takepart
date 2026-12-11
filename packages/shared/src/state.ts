@@ -3,6 +3,7 @@ import type { LeaderboardEntry, SlideResults } from './results.ts';
 import { BOARD_KEY } from './board.ts';
 import type { Callback } from './breakout.ts';
 import type { DownloadItem, DownloadStats, PublicDownloadConfig, PublicTasksConfig } from './downloads.ts';
+import type { TaskProgress } from './tasks.ts';
 import { participantName } from './responses.ts';
 import {
   BOARD_RIGHTS,
@@ -698,6 +699,8 @@ export interface DisplayView {
   teams: TeamsView | null;
   /** Aufgaben-Folie: Gruppen der letzten Einteilung davor mit ihrer Aufgabe (null ohne Einteilung) */
   taskGroups?: TaskGroupView[] | null;
+  /** Aufgaben-Folie: Haken je Unteraufgabe und wer fertig ist */
+  taskProgress?: TaskProgress | null;
   pause?: DisplayPause | null;
   /** Zufallsauswahl: gezogener Name groß auf dem Beamer */
   picked?: string | null;

@@ -43,6 +43,42 @@ export function currentTaskStep(
   return phase ? { index: phase.index, done: phase.done } : null;
 }
 
+/** Stand des Abhakens: je Unteraufgabe die Zahl der Haken, wer alles erledigt hat */
+export interface TaskProgress {
+  /** Personen mit Haken je Unteraufgabe */
+  steps: number[];
+  /** Namen derer, die alle Unteraufgaben abgehakt haben (alphabetisch) */
+  finished: string[];
+  /** Fertige ohne Namen */
+  finishedUnnamed: number;
+  /** Mindestens ein Haken, aber noch nicht fertig */
+  working: number;
+}
+
+/** Fortschritt aus den Antworten der Folie (Haken auf nicht mehr vorhandenen Unteraufgaben zählen nicht) */
+export function taskProgress(
+  config: Pick<SlideConfigs['tasks'], 'steps'>,
+  rows: readonly { participantId: number; payload: unknown }[],
+  names: ReadonlyMap<number, string>,
+): TaskProgress {
+  const count = config.steps.length;
+  const steps = Array.from({ length: count }, () => 0);
+  const finished: string[] = [];
+  let finishedUnnamed = 0;
+  let working = 0;
+  for (const r of rows) {
+    const done = new Set(((r.payload as { done?: unknown }).done as number[] | undefined)?.filter((i) => Number.isInteger(i) && i >= 0 && i < count));
+    for (const i of done) steps[i]!++;
+    if (done.size === count) {
+      const name = names.get(r.participantId);
+      if (name === undefined) finishedUnnamed++;
+      else finished.push(name);
+    } else if (done.size > 0) working++;
+  }
+  finished.sort((a, b) => a.localeCompare(b, 'de'));
+  return { steps, finished, finishedUnnamed, working };
+}
+
 /** Aufgabe einer Gruppe (reihum); `null` ohne Gruppenaufgaben oder ohne Gruppe */
 export function groupTask(config: Pick<SlideConfigs['tasks'], 'groupTasks'>, teamIndex: number | null): string | null {
   if (teamIndex === null || config.groupTasks.length === 0) return null;

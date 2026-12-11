@@ -123,3 +123,102 @@
   border-top: 1px solid var(--border);
   font-weight: 600;
 }
+
+/* Abhaken auf dem Handy */
+.task-check {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  cursor: pointer;
+  min-height: 2em;
+}
+.task-check input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.task-check-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 0.35em;
+  background: var(--surface);
+  color: transparent;
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease);
+}
+.task-check-box svg {
+  width: 1em;
+  height: 1em;
+}
+.task-check input:focus-visible + .task-check-box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.task-check.is-checked .task-check-box {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+.task-check.is-checked .task-step-label {
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-3);
+  color: var(--ink-2);
+}
+.task-step-count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  color: var(--ink-2);
+  font-size: 0.85em;
+}
+.task-step-count svg {
+  width: 0.9em;
+  height: 0.9em;
+}
+
+/* Wer ist fertig */
+.task-finished {
+  display: grid;
+  gap: 0.4em;
+}
+.task-finished-names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+}
+.task-finished-names li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.15em 0.55em;
+  border-radius: 999px;
+  background: var(--good-soft);
+  color: var(--ink);
+  font-size: 0.85em;
+}
+.task-finished-names svg {
+  width: 0.9em;
+  height: 0.9em;
+  color: var(--good);
+}
+.task-group-member-done {
+  color: var(--good);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-check-box {
+    transition: none;
+  }
+}
