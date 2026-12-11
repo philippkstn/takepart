@@ -247,10 +247,10 @@ export const TEMPLATES: PresentationTemplate[] = [
             { label: 'Auswirkung', levels: ['gering', 'mittel', 'hoch'] },
             { label: 'Wahrscheinlichkeit', levels: ['gering', 'mittel', 'hoch'] },
           ],
-          quadrants: ['Beobachten', 'Sofort angehen', 'Hinnehmen', 'Vorsorge treffen'],
+          quadrants: ['Vorsorge treffen', 'Sofort angehen', 'Hinnehmen', 'Beobachten'],
         },
         notes:
-          'Alle schätzen die sechs Risiken mit den meisten Punkten nach Auswirkung und Wahrscheinlichkeit ein. Oben rechts liegt, was wir sofort angehen.',
+          'Alle schätzen die sechs Risiken mit den meisten Punkten nach Auswirkung und Wahrscheinlichkeit ein. Oben rechts liegt, was wir sofort angehen; oben links braucht Vorsorge für den Ernstfall.',
         schedule: { plannedMinutes: 10 },
       },
       {
