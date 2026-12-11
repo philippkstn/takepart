@@ -90,7 +90,7 @@ export function PauseControl({ view, offset, command }: { view: HostView; offset
               {m} Minuten
             </option>
           ))}
-          <option value="custom">Eigene Dauer …</option>
+          <option value="custom">Eigene Dauer</option>
         </select>
       </label>
       <label className="row small" style={{ gap: 4 }} title="Auf den Handys fragen: Wie ist deine Energie? (1–5)">

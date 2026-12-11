@@ -1223,7 +1223,7 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
               {m} Minuten
             </option>
           ))}
-          <option value="custom">Eigene Dauer …</option>
+          <option value="custom">Eigene Dauer</option>
         </select>
       </label>
     </span>

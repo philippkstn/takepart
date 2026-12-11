@@ -153,7 +153,7 @@ export function UsersSettings({ ownId }: { ownId: number }) {
                     maxLength={200}
                     autoFocus
                   />
-                  <button className="btn btn-primary" disabled={update.isPending || newPassword.length < MIN_PASSWORD_LENGTH}>
+                  <button className="btn" disabled={update.isPending || newPassword.length < MIN_PASSWORD_LENGTH}>
                     <BusyIcon busy={update.isPending}>
                       <KeyRound />
                     </BusyIcon>{' '}

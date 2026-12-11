@@ -402,7 +402,7 @@
 .option[aria-checked='true'] .option-key {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
 }
 .option.correct {
   border-color: var(--good);
@@ -411,7 +411,8 @@
 .option.correct .option-key {
   background: var(--good);
   border-color: var(--good);
-  color: #fff;
+  /* --bg statt Weiß: im Dunkelmodus ist --good zu hell für weiße Schrift */
+  color: var(--bg);
 }
 
 .scale-buttons {
@@ -433,7 +434,7 @@
 .scale-buttons button[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
 }
 
 .star-input {
@@ -479,7 +480,7 @@
   height: 36px;
   border-radius: 50%;
   background: var(--good);
-  color: #fff;
+  color: var(--bg);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -592,7 +593,7 @@
 .vote-btn[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
 }
 .vote-btn:active {
   transform: scale(0.94);
@@ -778,7 +779,7 @@ button.board-group-name:hover {
   text-underline-offset: 3px;
 }
 .board-group-head .icon-btn {
-  margin: -6px -6px -6px 0;
+  margin: -8px -8px -8px 0;
 }
 /* Ablage und Formulare zum Ergänzen bilden zusammen die Seitenspalte */
 .board-side {
@@ -922,8 +923,17 @@ button.board-group-name:hover {
 }
 .sheet-head .icon-btn {
   flex-shrink: 0;
-  margin: -6px -6px 0 0;
+  margin: -8px -8px 0 0;
 }
+/* Touch-Ziele auf Teilnehmer-Seiten mindestens 40 px (Schließen-Kreuze, Punkte kleben, Ändern …) */
+.p-shell .icon-btn {
+  width: 40px;
+  height: 40px;
+}
+.p-shell .btn-small {
+  min-height: 40px;
+}
+
 .p-countdown.is-done {
   color: var(--danger);
 }
@@ -1108,6 +1118,8 @@ button.board-group-name:hover {
   background: var(--surface);
   color: var(--ink-2);
   padding: 2px 8px;
+  /* Touch-Ziel */
+  min-height: 40px;
   font: inherit;
   cursor: pointer;
 }

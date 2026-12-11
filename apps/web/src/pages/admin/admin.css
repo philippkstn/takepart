@@ -584,7 +584,7 @@ body.is-dragging-slide * {
 .correct-toggle.on {
   background: var(--good);
   border-color: var(--good);
-  color: #fff;
+  color: var(--bg);
 }
 .correct-toggle svg {
   stroke-width: 3.5;
@@ -2209,7 +2209,7 @@ ol.addin-howto {
 }
 .control-slide-skipped {
   flex: none;
-  color: var(--muted);
+  color: var(--ink-3);
 }
 .slide-list li.is-skipped .slide-thumb,
 .slide-list li.is-skipped .slide-type-icon,
@@ -2220,7 +2220,7 @@ ol.addin-howto {
 .slide-skipped {
   display: inline-flex;
   flex: none;
-  color: var(--muted);
+  color: var(--ink-3);
 }
 
 /* Datei-Folie im Editor: Liste der Dateien und Links, Link hinzufügen */
@@ -2247,7 +2247,7 @@ ol.addin-howto {
   flex: none;
   width: 18px;
   height: 18px;
-  color: var(--muted);
+  color: var(--ink-3);
 }
 .download-edit-name {
   flex: 1;
@@ -2392,7 +2392,7 @@ input.download-edit-name:focus {
   width: 16px;
   height: 16px;
   transform: translateY(-50%);
-  color: var(--muted);
+  color: var(--ink-3);
   pointer-events: none;
 }
 .pres-search .input {

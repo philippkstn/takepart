@@ -50,7 +50,7 @@
 .bar-mark.ok {
   border-color: var(--good);
   background: var(--good);
-  color: #fff;
+  color: var(--bg);
 }
 .bar-mark svg {
   width: 0.8em;
