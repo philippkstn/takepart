@@ -153,7 +153,7 @@ export default function ControlPage() {
     try {
       if (remove) {
         await api(`/api/runs/${runId}`, { method: 'DELETE' });
-        navigate(`/admin/p/${view.presentationId}`);
+        navigate(`/admin/p/${view.presentationId}${view.slide ? `?folie=${view.slide.id}` : ''}`);
       } else {
         await api(`/api/runs/${runId}/end`, { body: {} });
         navigate(`/admin/runs/${runId}`);
@@ -193,7 +193,12 @@ export default function ControlPage() {
       {endingRehearsal && <EndRehearsalDialog onClose={() => setEndingRehearsal(false)} onEnd={endRehearsal} />}
       {endOpen && <EndRunDialog released={!!view.handoutUrl} ending={ending} onClose={() => !ending && setEndOpen(false)} onEnd={finish} />}
       <header className="control-head">
-        <Link to={`/admin/p/${view.presentationId}`} className="icon-btn" aria-label="Zur Präsentation">
+        {/* Zurück in den Editor – mit der gerade gezeigten Folie ausgewählt */}
+        <Link
+          to={`/admin/p/${view.presentationId}${view.slide ? `?folie=${view.slide.id}` : ''}`}
+          className="icon-btn"
+          aria-label="Zur Präsentation"
+        >
           <ArrowLeft />
         </Link>
         <button

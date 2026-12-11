@@ -64,9 +64,10 @@ export function useStartRun() {
   const toast = useToast();
   return useMutation({
     /** Zahl: echte Durchführung; mit `rehearsal`: Probelauf (nicht im Archiv, blockiert keinen echten Start) */
-    mutationFn: (arg: number | { presentationId: number; rehearsal: boolean }) => {
-      const { presentationId, rehearsal } = typeof arg === 'number' ? { presentationId: arg, rehearsal: false } : arg;
-      return api<{ id: number }>(`/api/presentations/${presentationId}/runs`, { body: { rehearsal } });
+    /** `slideId`: ab dieser Folie starten (im Editor ausgewählt) */
+    mutationFn: (arg: number | { presentationId: number; rehearsal: boolean; slideId?: number }) => {
+      const { presentationId, rehearsal, slideId } = typeof arg === 'number' ? { presentationId: arg, rehearsal: false, slideId: undefined } : arg;
+      return api<{ id: number }>(`/api/presentations/${presentationId}/runs`, { body: { rehearsal, slideId } });
     },
     onSuccess: ({ id }) => navigate(`/admin/live/${id}`),
     onError: (err) => toast(errorMessage(err), 'error'),

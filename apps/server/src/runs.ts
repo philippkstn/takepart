@@ -317,7 +317,10 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     const pres = await one<{ id: number }>(db, 'SELECT id FROM presentations WHERE id = ?', [id]);
     if (!pres) return reply.code(404).send({ error: 'Präsentation nicht gefunden' });
     // Probelauf und echte Durchführung laufen unabhängig nebeneinander – je eine pro Art.
-    const { rehearsal } = z.object({ rehearsal: z.boolean().default(false) }).parse(request.body ?? {});
+    // `slideId`: im Editor ausgewählte Folie – dort beginnt die Durchführung (sonst bei der ersten sichtbaren)
+    const { rehearsal, slideId } = z
+      .object({ rehearsal: z.boolean().default(false), slideId: z.number().int().positive().optional() })
+      .parse(request.body ?? {});
     const live_ = await one<{ id: number }>(db, 'SELECT id FROM runs WHERE presentation_id = ? AND ended_at IS NULL AND rehearsal = ?', [
       id,
       rehearsal ? 1 : 0,
@@ -326,13 +329,15 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     // Stand bei Beginn einer echten Durchführung als Version festhalten
     if (!rehearsal) await snapshotVersion(db, id, 'run', touchOf(request));
     const slides = await loadSlides(db, id);
-    // Beginnt mit der ersten sichtbaren Folie
+    // Beginnt mit der gewählten Folie, sonst mit der ersten sichtbaren
+    const chosen = slideId !== undefined && slides.some((s) => s.id === slideId) ? slideId : null;
     const state = initialRunState(
-      edgeSlide(
-        slides.map((s) => s.id),
-        'first',
-        await loadSkipped(db, id),
-      ),
+      chosen ??
+        edgeSlide(
+          slides.map((s) => s.id),
+          'first',
+          await loadSkipped(db, id),
+        ),
     );
     applyStartHidden(state, slides, null);
     // Beginnt die Durchführung mit einer Datei-Folie, die sich selbst freigibt

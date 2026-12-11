@@ -49,7 +49,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { InsertPicker, SaveBlockDialog } from '../../components/admin/BlockPicker.tsx';
 import { TypePicker } from '../../components/admin/TypePicker.tsx';
 import { RehearsalList } from '../../components/admin/RehearsalList.tsx';
@@ -155,6 +155,9 @@ export default function EditorPage() {
   /** Gerade verbundenes Add-in – zeigt das Schicken der Folien, bis es fertig ist */
   const [addinDevice, setAddinDevice] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Aus dem Steuerpult zurück (`?folie=`): die zuletzt gezeigte Folie gleich auswählen, dann den Parameter entfernen
+  const [params, setParams] = useSearchParams();
+  const fromRun = Number(params.get('folie')) || null;
   const [importing, setImporting] = useState(false);
   /** Ins Fenster gezogene Dateien für den PDF-Import */
   const [droppedFiles, setDroppedFiles] = useState<File[] | undefined>(undefined);
@@ -173,6 +176,18 @@ export default function EditorPage() {
   const start = useStartRun();
 
   const slides = pres.data?.slides ?? [];
+  useEffect(() => {
+    if (fromRun === null || !pres.data) return;
+    if (pres.data.slides.some((s) => s.id === fromRun)) {
+      setSelectedId(fromRun);
+      // Bei langen Präsentationen die Zeile auch zeigen
+      requestAnimationFrame(() => document.querySelector(`li[data-slide-id="${fromRun}"]`)?.scrollIntoView({ block: 'center' }));
+    }
+    setParams((p) => {
+      p.delete('folie');
+      return p;
+    }, { replace: true });
+  }, [fromRun, pres.data, setParams]);
   const plannedOf = (slideId: number) => slidePlannedMinutes(pres.data?.schedule?.[slideId]);
   const skipped = new Set(pres.data?.skipped ?? []);
   // Ausgeblendete Folien zählen nicht zur geplanten Dauer
@@ -491,8 +506,8 @@ export default function EditorPage() {
             presentationId={id}
             running={pres.data.rehearsalRun}
             disabled={slides.length === 0 || start.isPending}
-            busy={start.isPending && typeof start.variables === 'object'}
-            onStart={start.mutate}
+            busy={start.isPending && typeof start.variables === 'object' && start.variables.rehearsal}
+            onStart={(arg) => start.mutate({ ...arg, slideId: selectedId ?? undefined })}
             label
           />
         )}
@@ -501,11 +516,16 @@ export default function EditorPage() {
             <span className="dot dot-live dot-ink" /> Live · {formatCode(pres.data.liveRun.code)}
           </Link>
         ) : (
-          <button className="btn btn-primary" onClick={() => start.mutate(id)} disabled={slides.length === 0 || start.isPending}>
-            <BusyIcon busy={start.isPending && start.variables === id}>
+          <button
+            className="btn btn-primary"
+            title={selectedId !== null && selected ? `Ab Folie ${slides.indexOf(selected) + 1} starten` : undefined}
+            onClick={() => start.mutate({ presentationId: id, rehearsal: false, slideId: selectedId ?? undefined })}
+            disabled={slides.length === 0 || start.isPending}
+          >
+            <BusyIcon busy={start.isPending && typeof start.variables === 'object' && !start.variables.rehearsal}>
               <Play />
             </BusyIcon>{' '}
-            {start.isPending && start.variables === id ? 'Starte …' : 'Live starten'}
+            {start.isPending && typeof start.variables === 'object' && !start.variables.rehearsal ? 'Starte …' : 'Live starten'}
           </button>
         )}
       </div>
