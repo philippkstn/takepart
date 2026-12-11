@@ -1288,14 +1288,6 @@ button.board-group-name:hover {
 .parking-label-short {
   display: none;
 }
-@media (max-width: 560px) {
-  .parking-label {
-    display: none;
-  }
-  .parking-label-short {
-    display: inline;
-  }
-}
 
 /* Bewerten: große Stufen-Knöpfe über die volle Breite */
 .board-rate-row .segmented {
@@ -1485,9 +1477,29 @@ button.board-group-name:hover {
   overflow-wrap: anywhere;
   font-weight: 600;
 }
-@media (max-width: 400px) {
-  /* Bei drei Knöpfen in der Kopfzeile nur Symbol und Anzahl */
-  .p-header .downloads-pill .downloads-label {
-    display: none;
-  }
+/*
+ * Kopfzeile kürzt erst, wenn der Platz nicht reicht (`useHeaderFit` setzt `data-fit`):
+ * full = volle Beschriftung, short = kurz („Fragen“, „Parken“), icon = nur Symbol (+ Anzahl).
+ */
+.team-pill svg {
+  width: 14px;
+  height: 14px;
+}
+.team-label-short {
+  display: none;
+}
+.p-header[data-fit='short'] .parking-label,
+.p-header[data-fit='icon'] .parking-label {
+  display: none;
+}
+.p-header[data-fit='short'] .parking-label-short {
+  display: inline;
+}
+.p-header[data-fit='icon'] .downloads-label,
+.p-header[data-fit='icon'] .pill-sep,
+.p-header[data-fit='icon'] .team-label {
+  display: none;
+}
+.p-header[data-fit='icon'] .team-label-short {
+  display: inline;
 }

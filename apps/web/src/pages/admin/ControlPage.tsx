@@ -1054,7 +1054,7 @@ function TasksPanel({
                   <span className="task-group-members">
                     {g.members.length === 0
                       ? 'noch niemand'
-                      : g.members.map((m) => (view.taskProgress?.finished.includes(m) ? `${m} (fertig)` : m)).join(', ')}
+                      : `${g.finished} von ${g.members.length} fertig${g.finishedNames.length > 0 ? `: ${g.finishedNames.join(', ')}` : ''} · ${g.members.join(', ')}`}
                   </span>
                 </li>
               ))}

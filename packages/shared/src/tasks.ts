@@ -63,6 +63,7 @@ export function taskProgress(
 ): TaskProgress {
   const count = config.steps.length;
   const steps = Array.from({ length: count }, () => 0);
+  // Haken auf gelöschten Unteraufgaben zählen nicht
   const finished: string[] = [];
   let finishedUnnamed = 0;
   let working = 0;
@@ -77,6 +78,17 @@ export function taskProgress(
   }
   finished.sort((a, b) => a.localeCompare(b, 'de'));
   return { steps, finished, finishedUnnamed, working };
+}
+
+/** Wer alle Unteraufgaben abgehakt hat (Teilnehmer-IDs) */
+export function finishedIds(config: Pick<SlideConfigs['tasks'], 'steps'>, rows: readonly { participantId: number; payload: unknown }[]): Set<number> {
+  const count = config.steps.length;
+  const out = new Set<number>();
+  for (const r of rows) {
+    const done = new Set(((r.payload as { done?: unknown }).done as number[] | undefined)?.filter((i) => Number.isInteger(i) && i >= 0 && i < count));
+    if (done.size === count) out.add(r.participantId);
+  }
+  return out;
 }
 
 /** Aufgabe einer Gruppe (reihum); `null` ohne Gruppenaufgaben oder ohne Gruppe */

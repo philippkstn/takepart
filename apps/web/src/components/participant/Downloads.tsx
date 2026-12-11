@@ -49,7 +49,10 @@ export function DownloadsButton({ view, token }: { view: ParticipantView; token:
       <button className="pill parking-pill downloads-pill" aria-label={`Dateien (${count})`} onClick={() => setOpen(true)}>
         <Download />
         <span className="downloads-label">Dateien</span>
-        <span className="tabular">· {count}</span>
+        <span className="tabular">
+          <span className="pill-sep">· </span>
+          {count}
+        </span>
         {fresh && <span className="downloads-new" aria-label="neu" />}
       </button>
       {open && (

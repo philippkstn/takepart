@@ -19,6 +19,8 @@ import { errorMessage } from '../lib/api.ts';
 import { joinRun } from '../lib/join.ts';
 import { brandStyle } from '../lib/brand.ts';
 import { useLive } from '../lib/live.ts';
+import { useHeaderFit } from '../lib/headerFit.ts';
+import { UsersRound } from 'lucide-react';
 import { usePreload } from '../lib/slideImage.ts';
 import './participant.css';
 
@@ -78,6 +80,7 @@ export default function ParticipantPage({ code }: { code: string }) {
     return () => document.removeEventListener('visibilitychange', report);
   }, [open, send]);
   const handoutUrl = endedHandout ?? view?.handoutUrl ?? null;
+  const headerRef = useHeaderFit<HTMLElement>();
   usePreload(view?.preload ?? []);
 
   if (joinError) {
@@ -129,7 +132,7 @@ export default function ParticipantPage({ code }: { code: string }) {
   return (
     <div className="p-shell takepart-scope" style={brandStyle(view.run.brand)}>
       <div className="p-top">
-        <header className="p-header">
+        <header className="p-header" ref={headerRef}>
           <span className="p-brand">
             {view.run.brand?.logoUrl ? (
               <img className="p-logo" src={view.run.brand.logoUrl} alt={view.run.brand.name} />
@@ -139,10 +142,15 @@ export default function ParticipantPage({ code }: { code: string }) {
             <span className="p-title">{view.run.title}</span>
           </span>
           <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-            {/* Eigene Gruppe auch auf späteren Folien im Blick */}
-            {view.team && view.slide?.id !== view.team.slideId && (
-              <span className="pill" title={view.team.members.length > 0 ? `mit ${view.team.members.join(', ')}` : undefined}>
-                {view.team.name}
+            {/* Eigene Gruppe auch auf späteren Folien im Blick – nicht, wo sie ohnehin groß steht */}
+            {view.team && view.slide?.type !== 'teams' && view.slide?.type !== 'tasks' && (
+              <span
+                className="pill team-pill"
+                title={view.team.members.length > 0 ? `${view.team.name} mit ${view.team.members.join(', ')}` : view.team.name}
+              >
+                <UsersRound aria-hidden />
+                <span className="team-label">{view.team.name}</span>
+                <span className="team-label-short tabular">{view.team.index + 1}</span>
               </span>
             )}
             <DownloadsButton view={view} token={token} />

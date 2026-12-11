@@ -375,73 +375,58 @@ function FileNames({ files, links }: { files: { name: string; size: number }[]; 
 }
 
 /**
- * Aufgaben: Beschreibung, Unteraufgaben (die laufende Phase hervorgehoben), daneben die
- * Gruppen mit ihrer Aufgabe und die Namen der Unterlagen.
+ * Aufgaben auf dem Beamer – bewusst knapp: Titel mit Beschreibung, links groß die
+ * Unteraufgaben (laufende hervorgehoben, Haken je Unteraufgabe), rechts schmal der
+ * Fortschritt: wer fertig ist bzw. je Gruppe „2 von 4 fertig“ mit ihrer Aufgabe.
+ * Unterlagen erscheinen nur auf den Handys.
  */
 function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract<PublicSlide, { type: 'tasks' }>; offset: number }) {
-  const { title, body, steps, files, links } = slide.config;
-  // Ohne Einteilung davor: die Aufgaben als „Gruppe 1 … n“ – die Gruppen finden sich im Raum
-  const groups = view.taskGroups ?? slide.config.groupTasks.map((task, i) => ({ name: `Gruppe ${i + 1}`, members: [], task }));
-  const withTasks = groups.some((g) => g.task !== null);
-  const released = view.downloadsReleased?.includes(slide.id) ?? false;
-  const hasFiles = files.length + links.length > 0;
+  const { title, body, steps, groupTasks } = slide.config;
   const progress = view.taskProgress ?? null;
-  const finished = new Set(progress?.finished ?? []);
+  // Ohne Einteilung davor: nur die Aufgaben „Gruppe 1 … n“ – die Gruppen finden sich im Raum
+  const groups =
+    view.taskGroups ??
+    groupTasks.map((task, i) => ({ name: `Gruppe ${i + 1}`, members: [], task, finished: 0, finishedNames: [] as string[] }));
+  const showGroups = groups.length > 0 && (groupTasks.length > 0 || view.taskGroups != null);
   return (
     <>
       <div className="row-between stage-head-row">
         <div className="stage-head">
           <span className="stage-kicker">Aufgabe</span>
           <StageText as="h1" className={`stage-title ${headlineSize(title)}`} field="title" value={title} placeholder="Titel eingeben" />
+          <StageText as="p" className="stage-task" field="body" value={body} multiline placeholder="Beschreibung (optional)" />
         </div>
-        {hasFiles && released && (
-          <span className="stage-pill">
-            <Download aria-hidden /> Unterlagen oben unter „Dateien“
-          </span>
-        )}
       </div>
-      <ScrollingResults key={slide.id} className="stage-results tasks-stage">
-        <StageText as="p" className="tasks-stage-body" field="body" value={body} multiline placeholder="Beschreibung (optional)" />
+      {/* Unteraufgaben stehen fest; nur die rechte Spalte (Gruppen, Namen) scrollt bei Überlänge */}
+      <div className="stage-results tasks-stage">
         <div className="tasks-stage-columns">
-          <div className="stack">
-            <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} counts={progress?.steps} />
-            {progress && <TaskFinished progress={progress} />}
-          </div>
-          {(withTasks || hasFiles) && (
-            <div className="stack-s">
-              {withTasks && (
-                <section>
-                  <h2 className="tasks-section-title">Aufgaben der Gruppen</h2>
-                  <ul className="task-groups">
-                    {groups.map((g) => (
-                      <li key={g.name}>
-                        <span className="task-group-name">{g.name}:</span> {g.task}
+          <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} counts={progress?.steps} />
+          {(showGroups || progress) && (
+            <ScrollingResults key={slide.id} className="tasks-stage-side">
+              {showGroups ? (
+                <ul className="task-groups">
+                  {groups.map((g) => (
+                    <li key={g.name}>
+                      <span className="row-between">
+                        <span className="task-group-name">{g.name}</span>
                         {g.members.length > 0 && (
-                          <span className="task-group-members">
-                            {g.members.map((m, i) => (
-                              <span key={i} className={finished.has(m) ? 'task-group-member-done' : undefined}>
-                                {i > 0 && ', '}
-                                {finished.has(m) && <Check aria-label="fertig" size="0.9em" />}
-                                {m}
-                              </span>
-                            ))}
+                          <span className={`task-group-done tabular ${g.finished === g.members.length ? 'is-all' : ''}`}>
+                            <Check aria-hidden /> {g.finished}/{g.members.length}
                           </span>
                         )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+                      </span>
+                      {g.task && <span className="task-group-task">{g.task}</span>}
+                      {g.finishedNames.length > 0 && <span className="task-group-members">Fertig: {g.finishedNames.join(', ')}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                progress && <TaskFinished progress={progress} limit={18} />
               )}
-              {hasFiles && (
-                <section>
-                  <h2 className="tasks-section-title">Unterlagen</h2>
-                  <FileNames files={files} links={links} />
-                </section>
-              )}
-            </div>
+            </ScrollingResults>
           )}
         </div>
-      </ScrollingResults>
+      </div>
     </>
   );
 }

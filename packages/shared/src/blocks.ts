@@ -361,6 +361,49 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     ],
   },
   {
+    id: 'assignment',
+    name: 'Gruppenarbeit mit Arbeitsauftrag',
+    description:
+      'Gruppen bilden, Arbeitsauftrag mit Unteraufgaben als Phasen und Abhaken auf dem Handy, danach Ergebnisse je Gruppe festhalten',
+    board: 'Ergebnisse',
+    slides: (board) => [
+      {
+        type: 'teams',
+        config: { title: 'Gruppen bilden' },
+        notes: 'Alle geben ihren Namen ein, dann im Steuerpult Gruppengröße wählen und einteilen.',
+        schedule: { plannedMinutes: 3 },
+      },
+      {
+        type: 'tasks',
+        config: {
+          title: 'Arbeitsauftrag',
+          body: 'Was ist das Ziel der Gruppenarbeit, und was soll am Ende vorliegen?',
+          steps: [
+            { label: 'Allein lesen und Notizen machen', minutes: 5 },
+            { label: 'In der Gruppe austauschen', minutes: 12 },
+            { label: 'Ergebnis festhalten', minutes: 5 },
+          ],
+        },
+        notes:
+          'Beschreibung, Unteraufgaben und ggf. „Aufgabe je Gruppe“ im Editor anpassen, Unterlagen anhängen. Die Phasen starten beim Öffnen der Folie, die laufende Unteraufgabe ist überall hervorgehoben. Teilnehmende haken auf dem Handy ab – Beamer und Steuerpult zeigen, wer fertig ist.',
+        schedule: { autoCountdown: true },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Was hat eure Gruppe herausgefunden?',
+          task: 'Ein Ergebnis pro Karte. Jede Gruppe sieht nur ihre eigenen Karten.',
+          maxCards: 6,
+          perTeam: true,
+        },
+        notes: 'Jede Gruppe stellt ihre Karten vor – die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
+        schedule: { phases: [{ label: 'Ergebnisse vorstellen', minutes: 10 }] },
+      },
+    ],
+  },
+  {
     id: 'retro',
     name: 'Retro',
     description: 'Schneller Rückblick: Pinnwand Gut / Verbessern / Ideen, daraus Maßnahmen ableiten, punkten und festhalten',

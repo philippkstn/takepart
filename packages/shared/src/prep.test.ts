@@ -13,6 +13,7 @@ import {
   uniqueBoardName,
 } from './blocks.ts';
 import { schedulePhases, slidePlannedMinutes } from './schedule.ts';
+import { taskSchedule } from './tasks.ts';
 import { BLANK_TEMPLATE_ID, DEFAULT_TEMPLATE_ID, resolveTemplate, templateSlides, TEMPLATES } from './templates.ts';
 import { fakePostText, fakeResponse } from './rehearsal.ts';
 import { isResponseType, validateResponse } from './responses.ts';
@@ -30,7 +31,9 @@ function expectPrepared(slides: BlockSlide[], name: string) {
     const config = parseConfig(s.type, s.config) as Record<string, unknown>;
     for (const key of Object.keys(s.config)) expect(key in config, `${where}: ${s.type} kennt „${key}“ nicht`).toBe(true);
     expect(s.notes?.trim(), `${where}: Moderationshinweis fehlt`).toBeTruthy();
-    expect(slidePlannedMinutes(parsed[i]!.schedule), `${where}: Soll-Dauer fehlt`).toBeGreaterThan(0);
+    // Aufgaben-Folie: Die Unteraufgaben sind der Ablaufplan
+    const schedule = s.type === 'tasks' ? taskSchedule(config as SlideConfigs['tasks'], parsed[i]!.schedule) : parsed[i]!.schedule;
+    expect(slidePlannedMinutes(schedule), `${where}: Soll-Dauer fehlt`).toBeGreaterThan(0);
   }
 }
 

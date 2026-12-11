@@ -657,6 +657,10 @@ export interface TaskGroupView {
   members: string[];
   /** Aufgabe dieser Gruppe (reihum aus `groupTasks`), null = alle dasselbe */
   task: string | null;
+  /** Mitglieder, die alle Unteraufgaben abgehakt haben */
+  finished: number;
+  /** Namen der fertigen Mitglieder (Teilmenge von `members`) */
+  finishedNames: string[];
 }
 
 export interface ParticipantTeam {

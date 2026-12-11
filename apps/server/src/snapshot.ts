@@ -1,3 +1,4 @@
+import { hasDownloads } from '@slides/shared';
 import {
   boardResults,
   buildSentence,
@@ -244,7 +245,7 @@ export async function loadSnapshot(db: Conn, runId: number): Promise<Snapshot | 
     ? new Set((await query<{ id: number }>(db, 'SELECT id FROM participants WHERE run_id = ? AND fake = 1', [runId])).map((r) => r.id))
     : new Set<number>();
   const fakes = fakeIds.size;
-  const downloadRows = slides.some((s) => s.type === 'download')
+  const downloadRows = slides.some(hasDownloads)
     ? (
         await query<{ participant_id: number; slide_id: number; item: string }>(
           db,

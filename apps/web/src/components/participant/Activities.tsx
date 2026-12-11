@@ -9,7 +9,7 @@ import {
   type ResponsePayloads,
 } from '@slides/shared';
 import { Check, ChevronUp, Clock, Download, Hourglass, Lock, MessageCircleQuestion, RotateCcw, Send, Star, Trophy } from 'lucide-react';
-import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
 import { useCountdown, type InkState } from '../../lib/live.ts';
 import { useDecodedSlide } from '../../lib/slideImage.ts';
@@ -269,7 +269,10 @@ function Teams({ view, slide, token }: Props<'teams'>) {
   );
 }
 
-/** Aufgabe: eigene Gruppe mit ihrer Aufgabe, Unteraufgaben (laufende hervorgehoben), Unterlagen nach der Freigabe */
+/**
+ * Aufgabe auf dem Handy: zuerst die eigene Gruppe (mit ihrer Aufgabe), dann Titel und
+ * Beschreibung, die Unteraufgaben zum Abhaken (laufende hervorgehoben) und die Unterlagen.
+ */
 function Tasks({ view, slide, token }: Props<'tasks'>) {
   const [offset] = useState(() => view.serverTime - Date.now());
   const { title, body, steps, files, links, groupTasks } = slide.config;
@@ -278,10 +281,9 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
   const released = view.downloads.find((d) => d.slideId === slide.id);
   const hasFiles = files.length + links.length > 0;
   const { done, toggle } = useTaskChecks(view, slide.id, token);
-  const allDone = done.length >= steps.length;
+  const allDone = done.filter((i) => i < steps.length).length >= steps.length;
   return (
     <div className="stack">
-      <Question kicker="Aufgabe" text={title} task={body} />
       {team && (
         <div className="card card-pad stack-s team-card anim-rise">
           <span className="p-kicker">Deine Gruppe</span>
@@ -290,8 +292,9 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
           {own && <p className="task-own">{own}</p>}
         </div>
       )}
+      <Question kicker="Aufgabe" text={title} task={body} />
       {!team && groupTasks.length > 0 && (
-        <div className="card card-pad stack-s anim-rise">
+        <div className="card card-pad stack-s">
           <span className="p-kicker">Aufgaben der Gruppen</span>
           <ul className="task-groups">
             {groupTasks.map((task, i) => (
@@ -302,24 +305,32 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
           </ul>
         </div>
       )}
-      <TaskSteps
-        slideId={slide.id}
-        steps={steps}
-        countdown={view.countdown}
-        offset={offset}
-        checked={done}
-        onToggle={toggle}
-        disabled={view.locked}
-      />
-      {allDone ? (
-        <Done>
-          <strong>Fertig!</strong> <span className="muted">Die Moderation sieht, dass du alles erledigt hast.</span>
-        </Done>
-      ) : (
-        <p className="small faint">Hake ab, was erledigt ist – die Moderation sieht, wer fertig ist.</p>
-      )}
+      <div className="stack-s">
+        <TaskSteps
+          slideId={slide.id}
+          steps={steps}
+          countdown={view.countdown}
+          offset={offset}
+          checked={done}
+          onToggle={toggle}
+          disabled={view.locked}
+        />
+        {/* Immer an derselben Stelle, damit nichts springt */}
+        <p className={`task-status small ${allDone ? 'is-done' : 'faint'}`} aria-live="polite">
+          {allDone ? (
+            <>
+              <Check aria-hidden /> Alles erledigt – die Moderation sieht, dass du fertig bist.
+            </>
+          ) : (
+            'Hake ab, was erledigt ist.'
+          )}
+        </p>
+      </div>
       {released ? (
-        <DownloadList item={released} token={token} />
+        <div className="stack-s">
+          <span className="p-kicker">Unterlagen</span>
+          <DownloadList item={released} token={token} />
+        </div>
       ) : (
         hasFiles && (
           <Info icon={<Download size={20} />}>Die Unterlagen kommen gleich – sobald sie freigegeben sind, hier und oben unter „Dateien“.</Info>
@@ -330,8 +341,10 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
 }
 
 /**
- * Eigene Haken: sofort angezeigt, nacheinander gesendet (immer der ganze Stand – so gewinnt
- * der letzte Klick); kommt vom Server ein anderer Stand, gilt er, sobald nichts mehr aussteht.
+ * Eigene Haken: sofort angezeigt und nacheinander gesendet (immer der ganze Stand, so
+ * gewinnt der letzte Klick). Der eigene Stand bleibt maßgeblich, bis der Server ihn
+ * bestätigt – sonst spränge die Anzeige kurz auf den alten Stand zurück. Bei einem Fehler
+ * gilt wieder der Stand des Servers.
  */
 function useTaskChecks(view: ParticipantView, slideId: number, token: string) {
   const server = (view.response as ResponsePayloads['tasks'] | null)?.done ?? [];
@@ -339,6 +352,13 @@ function useTaskChecks(view: ParticipantView, slideId: number, token: string) {
   const queue = useRef(Promise.resolve());
   const pending = useRef(0);
   const toast = useToast();
+  const serverKey = server.join(',');
+  const latest = useRef(serverKey);
+  latest.current = serverKey;
+  // Bestätigt: Server zeigt unseren Stand, nichts steht mehr aus
+  useEffect(() => {
+    if (local && pending.current === 0 && local.join(',') === serverKey) setLocal(null);
+  }, [serverKey, local]);
   const done = local ?? server;
   const toggle = (i: number) => {
     const next = done.includes(i) ? done.filter((x) => x !== i) : [...done, i].sort((a, b) => a - b);
@@ -352,7 +372,8 @@ function useTaskChecks(view: ParticipantView, slideId: number, token: string) {
         setLocal(null);
       })
       .finally(() => {
-        if (--pending.current === 0) setLocal(null);
+        // Kam die Bestätigung schon vor dem Ende der Anfrage, gilt ab jetzt der Server
+        if (--pending.current === 0) setLocal((l) => (l && l.join(',') === latest.current ? null : l));
       });
   };
   return { done, toggle };

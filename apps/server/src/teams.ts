@@ -1,5 +1,6 @@
 import {
   assignmentAt,
+  finishedIds,
   groupTask,
   type TaskGroupView,
   fillTeams,
@@ -166,13 +167,18 @@ export function taskGroupsView(snap: Snapshot): TaskGroupView[] | null {
   if (slide?.type !== 'tasks') return null;
   const assignment = assignmentAt(snap.slides, snap.index, snap.run.state.teams);
   if (!assignment) return null;
-  return assignment.teams.map((ids, i) => ({
-    name: teamName(i),
-    members: ids
+  const done = finishedIds(slide.config, snap.responses);
+  const named = (ids: number[]) =>
+    ids
       .filter((id) => snap.names.has(id))
       .map((id) => snap.names.get(id)!)
-      .sort((a, b) => a.localeCompare(b, 'de')),
+      .sort((a, b) => a.localeCompare(b, 'de'));
+  return assignment.teams.map((ids, i) => ({
+    name: teamName(i),
+    members: named(ids),
     task: groupTask(slide.config, i),
+    finished: ids.filter((id) => done.has(id)).length,
+    finishedNames: named(ids.filter((id) => done.has(id))),
   }));
 }
 

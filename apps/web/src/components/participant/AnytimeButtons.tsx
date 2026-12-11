@@ -29,7 +29,12 @@ export function AnytimeButtons({ view, token }: { view: ParticipantView; token: 
           {p.kind === 'qa' ? <MessageCircleQuestion /> : <Plus />}
           <span className="parking-label">{p.title}</span>
           <span className="parking-label-short">{p.kind === 'qa' ? 'Fragen' : 'Parken'}</span>
-          {p.mine.length > 0 && <span className="tabular">· {p.mine.length}</span>}
+          {p.mine.length > 0 && (
+            <span className="tabular">
+              <span className="pill-sep">· </span>
+              {p.mine.length}
+            </span>
+          )}
         </button>
       ))}
       {current && (

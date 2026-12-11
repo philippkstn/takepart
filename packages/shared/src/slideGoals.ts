@@ -73,6 +73,7 @@ export const SLIDE_GOALS: SlideGoal[] = [
     items: [t('teams'), b('collect'), b('cluster'), b('place'), b('dots'), b('rate'), b('choose'), b('table'), t('tasks'), t('download'), t('pause')],
     blocks: [
       'groupwork',
+      'assignment',
       'one-two-four-all',
       'obstacles',
       'obstacles-v3',

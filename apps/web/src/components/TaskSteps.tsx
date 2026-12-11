@@ -70,8 +70,11 @@ export function TaskSteps({
 }
 
 /** Wer alle Unteraufgaben abgehakt hat – Namen, ohne Namen nur gezählt */
-export function TaskFinished({ progress, title = 'Fertig' }: { progress: TaskProgress; title?: string }) {
+export function TaskFinished({ progress, title = 'Fertig', limit }: { progress: TaskProgress; title?: string; limit?: number }) {
   const count = progress.finished.length + progress.finishedUnnamed;
+  // Auf dem Beamer nur die ersten Namen – bei 300 Teilnehmenden zählt die Zahl
+  const names = limit === undefined ? progress.finished : progress.finished.slice(0, limit);
+  const more = progress.finished.length - names.length + progress.finishedUnnamed;
   return (
     <section className="task-finished" aria-live="polite">
       <h2 className="tasks-section-title">
@@ -84,14 +87,14 @@ export function TaskFinished({ progress, title = 'Fertig' }: { progress: TaskPro
         </p>
       ) : (
         <ul className="task-finished-names">
-          {progress.finished.map((name, i) => (
+          {names.map((name, i) => (
             <li key={`${name}-${i}`}>
               <Check aria-hidden /> {name}
             </li>
           ))}
-          {progress.finishedUnnamed > 0 && (
-            <li>
-              <Check aria-hidden /> {progress.finishedUnnamed} ohne Namen
+          {more > 0 && (
+            <li className="is-more">
+              {names.length > 0 ? `+ ${more} weitere` : `${more} ohne Namen`}
             </li>
           )}
         </ul>
