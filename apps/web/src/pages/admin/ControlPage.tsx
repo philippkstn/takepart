@@ -12,9 +12,12 @@ import {
   openGroupsFirst,
   type HostView,
   type Slide,
+  groupTask,
+  type TaskGroupView,
   usesGroups,
   isCheckable,
 } from '@slides/shared';
+import { TaskPlace } from '../../components/TaskGroupParts.tsx';
 import {
   ArrowLeft,
   PanelLeftClose,
@@ -1094,22 +1097,31 @@ function TasksPanel({
           </ul>
         </section>
       )}
-      {groupTasks.length > 0 &&
+      {(groupTasks.length > 0 || groups?.some((g) => g.place || g.memberRoles?.some((r) => r.length > 0))) &&
         (groups ? (
           <div className="stack-s">
-            <span className="label">Aufgaben der Gruppen</span>
+            <span className="label">{groupTasks.length > 0 ? 'Aufgaben der Gruppen' : 'Gruppen'}</span>
             <ul className="task-groups">
               {openGroupsFirst(groups).map((g) => (
                 <li key={g.name}>
-                  <span className="task-group-name">{g.name}:</span> {g.task}
+                  <span className="task-group-name">
+                    {g.name}
+                    {g.task ? ':' : ''}
+                  </span>{' '}
+                  {g.index === undefined ? g.task : groupTask({ ...slide.config, groupTasks }, g.index, step?.index ?? 0)}
+                  {g.place && (
+                    <span className="task-group-place">
+                      <TaskPlace place={g.place} />
+                    </span>
+                  )}
                   <span className="task-group-members">
                     {g.members.length === 0
                       ? 'noch niemand'
                       : !isCheckable(slide.config)
-                        ? g.members.join(', ')
+                        ? withRoles(g)
                         : g.stepsDone !== undefined
-                          ? `${g.stepsDone} von ${slide.config.steps.length} Unteraufgaben · ${g.members.join(', ')}`
-                          : `${g.finished} von ${g.members.length} fertig${g.finishedNames.length > 0 ? `: ${g.finishedNames.join(', ')}` : ''} · ${g.members.join(', ')}`}
+                          ? `${g.stepsDone} von ${slide.config.steps.length} Unteraufgaben · ${withRoles(g)}`
+                          : `${g.finished} von ${g.members.length} fertig${g.finishedNames.length > 0 ? `: ${g.finishedNames.join(', ')}` : ''} · ${withRoles(g)}`}
                   </span>
                 </li>
               ))}
@@ -1119,9 +1131,9 @@ function TasksPanel({
           <div className="stack-s">
             <span className="label">Aufgaben der Gruppen</span>
             <ul className="task-groups">
-              {groupTasks.map((task, i) => (
+              {groupTasks.map((_, i) => (
                 <li key={i}>
-                  <span className="task-group-name">Gruppe {i + 1}:</span> {task}
+                  <span className="task-group-name">Gruppe {i + 1}:</span> {groupTask({ ...slide.config, groupTasks }, i, step?.index ?? 0)}
                 </li>
               ))}
             </ul>
@@ -1137,6 +1149,16 @@ function TasksPanel({
       )}
     </div>
   );
+}
+
+/** Mitglieder mit ihren Rollen: „Anna (Moderation), Ben“ */
+const withRoles = (g: TaskGroupView) =>
+  g.members.map((m, i) => (g.memberRoles?.[i]?.length ? `${m} (${g.memberRoles[i]!.join(', ')})` : m)).join(', ');
+
+/** Ziel einer Unterlage der Aufgaben-Folie, kurz: „G2 · ab Unteraufgabe 3“ */
+function targetLabel(item: { group: number | null; step: number | null }): string | null {
+  const parts = [item.group !== null && `G${item.group + 1}`, item.step !== null && `ab Unteraufgabe ${item.step + 1}`].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 function DownloadOpened({ view, slideId }: { view: HostView; slideId: number }) {
@@ -1165,6 +1187,7 @@ function DownloadOpened({ view, slideId }: { view: HostView; slideId: number }) 
             {item.kind === 'file' ? <FileText aria-hidden /> : <Link2 aria-hidden />}
             <span className="grow" title={item.label}>
               {item.label}
+              {targetLabel(item) && <span className="small faint"> · {targetLabel(item)}</span>}
             </span>
             <span className="tabular">{item.count}</span>
           </li>

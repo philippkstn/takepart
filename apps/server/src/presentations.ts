@@ -20,7 +20,7 @@ import { accessOf, ownsBrand, requireAccess, type Role } from './access.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
 import { exec, json, one, query, transaction, type Conn, type Db } from './db.ts';
-import { sameValue, mergeConfig, TRASH_DAYS } from '@slides/shared';
+import { sameValue, mergeConfig, pruneTaskTargets, TRASH_DAYS } from '@slides/shared';
 import { DEMO_TITLE, insertDemoSlides } from './demo.ts';
 import type { LiveHub } from './live.ts';
 import { touchOf, touchPresentation, type EditHub } from './editing.ts';
@@ -561,6 +561,8 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
           const files = await checkedDownloadFiles(conn, row.presentation_id, (config as SlideConfigs['download']).files);
           if (!files) return { kind: 'invalid', message: 'Diese Datei gibt es nicht (mehr) – bitte erneut hochladen' };
           config = { ...config, files };
+          // Aufgaben-Folie: Ziele nur für vorhandene Dateien/Links (sonst gälte ein später gleicher Schlüssel)
+          if (row.type === 'tasks') config = { ...config, targets: pruneTaskTargets(config as SlideConfigs['tasks']) };
         }
       }
 

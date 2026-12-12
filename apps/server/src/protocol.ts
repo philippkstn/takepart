@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { anonymousTaskSummary, publicDownloadConfig, type BoardSummary, type SlideConfigs, type SlideResults } from '@slides/shared';
+import { anonymousTaskSummary, publicDownloadConfig, publicTasksConfig, type BoardSummary, type SlideConfigs, type SlideResults } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
@@ -85,26 +85,13 @@ function publicBoard(
 export function publicSlideConfig(slide: Pick<ResultSlide, 'type' | 'config'>, withSlides: boolean): ResultSlide['config'] {
   // Dateikennungen sind Zugriffsrechte – nie im geteilten Link
   if (slide.type === 'download') return publicDownloadConfig(slide.config as SlideConfigs['download']) as unknown as ResultSlide['config'];
-  if (slide.type === 'tasks') {
-    // Aufgabe: nur ausgewählte Felder – `targets` trägt Datei-Kennungen in seinen Schlüsseln
-    const c = slide.config as Partial<SlideConfigs['tasks']>;
-    const { files, links } = publicDownloadConfig({ files: c.files ?? [], links: c.links ?? [] });
-    const { title, body, steps, groups, groupTasks, rotate, roles, places, checkable, doneBy } = c;
-    return {
-      title,
-      body,
-      steps,
-      groups,
-      groupTasks,
-      rotate,
-      roles,
-      places,
-      checkable,
-      doneBy,
-      files,
-      links,
-    } as unknown as ResultSlide['config'];
-  }
+  // Aufgaben-Folie: auch ohne Ziele (Schlüssel = Dateikennungen) und Treffpunkte (Links)
+  if (slide.type === 'tasks')
+    return publicTasksConfig(slide.config as SlideConfigs['tasks'], {
+      groups: false,
+      team: null,
+      step: Number.POSITIVE_INFINITY,
+    }) as unknown as ResultSlide['config'];
   if (slide.type !== 'image') return slide.config;
   const { asset, width, height, title } = slide.config as SlideConfigs['image'];
   return (withSlides ? { asset, width, height, title } : { title }) as ResultSlide['config'];

@@ -98,13 +98,22 @@ export function finishedIds(
   return out;
 }
 
-/** Aufgabe einer Gruppe (reihum); `null` ohne Gruppenaufgaben oder ohne Gruppe */
 /** Gruppeneinteilung gilt auf dieser Folie – fehlt das Feld (ältere Folien, Configs ungeparst aus der DB), ja */
 export const usesGroups = (config: Pick<SlideConfigs['tasks'], 'groups'>) => config.groups !== false;
 
-export function groupTask(config: Pick<SlideConfigs['tasks'], 'groupTasks'>, teamIndex: number | null): string | null {
-  if (teamIndex === null || config.groupTasks.length === 0) return null;
-  return config.groupTasks[teamIndex % config.groupTasks.length] ?? null;
+/**
+ * Aufgabe einer Gruppe (reihum); `null` ohne Gruppenaufgaben oder ohne Gruppe. Mit `rotate`
+ * (Stationen) wechselt sie mit jeder Unteraufgabe: Gruppe i hat in Unteraufgabe s
+ * `groupTasks[(i + s) % n]` – vor dem Start der Phasen gilt Unteraufgabe 0.
+ */
+export function groupTask(
+  config: Pick<SlideConfigs['tasks'], 'groupTasks'> & { rotate?: boolean },
+  teamIndex: number | null,
+  step = 0,
+): string | null {
+  const n = config.groupTasks.length;
+  if (teamIndex === null || n === 0) return null;
+  return config.groupTasks[(teamIndex + (config.rotate === true ? step : 0)) % n] ?? null;
 }
 
 /** Gruppe, in der alle (mit Namen) fertig sind */

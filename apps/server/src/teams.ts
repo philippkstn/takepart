@@ -1,8 +1,14 @@
 import {
   assignmentAt,
+  currentTaskStep,
   finishedIds,
+  groupPlace,
   groupTask,
+  roleSeed,
+  taskRoles,
+  teamIndexOf,
   type TaskGroupView,
+  type TaskTeamView,
   fillTeams,
   makeTeams,
   type HostCommand,
@@ -163,7 +169,7 @@ export function teamsView(snap: Snapshot, withIds: boolean): TeamsView | null {
  * Aufgaben-Folie: Gruppen der letzten Einteilung davor, jede mit ihrer Aufgabe (reihum).
  * Ohne Einteilung `null` – dann gilt die Aufgabe für alle.
  */
-export function taskGroupsView(snap: Snapshot): TaskGroupView[] | null {
+export function taskGroupsView(snap: Snapshot, host = true): TaskGroupView[] | null {
   const slide = snap.current;
   if (slide?.type !== 'tasks' || !usesGroups(slide.config)) return null;
   const assignment = assignmentAt(snap.slides, snap.index, snap.run.state.teams);
@@ -174,13 +180,51 @@ export function taskGroupsView(snap: Snapshot): TaskGroupView[] | null {
       .filter((id) => snap.names.has(id))
       .map((id) => snap.names.get(id)!)
       .sort((a, b) => a.localeCompare(b, 'de'));
-  return assignment.teams.map((ids, i) => ({
-    name: teamName(i),
-    members: named(ids),
-    task: groupTask(slide.config, i),
-    finished: ids.filter((id) => done.has(id)).length,
-    finishedNames: named(ids.filter((id) => done.has(id))),
-  }));
+  const step = currentTaskStep(slide.id, snap.run.state.countdown, snap.now)?.index ?? 0;
+  const roles = slide.config.roles ?? [];
+  return assignment.teams.map((ids, i) => {
+    const place = groupPlace(slide.config, i);
+    const people = namedIds(snap, ids)
+      .map((id) => ({ id, name: snap.names.get(id)! }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    const byId = host && roles.length > 0 ? taskRoles(roles, namedIds(snap, ids), roleSeed(slide.id, i)) : null;
+    return {
+      name: teamName(i),
+      members: people.map((p) => p.name),
+      task: groupTask(slide.config, i, step),
+      finished: ids.filter((id) => done.has(id)).length,
+      finishedNames: named(ids.filter((id) => done.has(id))),
+      index: i,
+      // Beamer: Räume ja, Links nicht (sinnlos auf der Leinwand, und Zugangsdaten gehören nicht an die Wand)
+      place: place !== null && (host || !/https?:\/\//i.test(place)) ? place : null,
+      ...(byId && { memberRoles: people.map((p) => byId.get(p.id) ?? []) }),
+    };
+  });
+}
+
+/** Mitglieder mit Namen – nur sie bekommen Rollen */
+const namedIds = (snap: Snapshot, ids: readonly number[]) => ids.filter((id) => snap.names.has(id));
+
+/**
+ * Aufgaben-Folie: eigener Treffpunkt und Rollen der eigenen Gruppe für ein Handy. Treffpunkte
+ * und Rollen anderer Gruppen erfährt es nie. `null` ohne Gruppen oder ohne eigene Gruppe.
+ */
+export function participantTaskTeam(snap: Snapshot, participantId: number): TaskTeamView | null {
+  const slide = snap.current;
+  if (slide?.type !== 'tasks' || !usesGroups(slide.config)) return null;
+  const assignment = assignmentAt(snap.slides, snap.index, snap.run.state.teams);
+  const index = teamIndexOf(assignment, participantId);
+  if (assignment === null || index === null) return null;
+  const ids = namedIds(snap, assignment.teams[index]!);
+  const roles = taskRoles(slide.config.roles ?? [], ids, roleSeed(slide.id, index));
+  return {
+    place: groupPlace(slide.config, index),
+    roles: roles.get(participantId) ?? [],
+    members: ids
+      .filter((id) => id !== participantId)
+      .map((id) => ({ name: snap.names.get(id)!, roles: roles.get(id) ?? [] }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'de')),
+  };
 }
 
 /**

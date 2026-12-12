@@ -31,7 +31,8 @@ import { FeedbackResults, SlideResultsView } from './Results.tsx';
 import { SentenceStage } from './SentenceStage.tsx';
 import { StageText, useStageEdit } from './stageEdit.tsx';
 import { TaskFinished, TaskSteps } from './TaskSteps.tsx';
-import { isGroupDone, openGroupsFirst } from '@slides/shared';
+import { groupTask, isGroupDone, openGroupsFirst } from '@slides/shared';
+import { TaskPlace, useTaskStep } from './TaskGroupParts.tsx';
 import { formatCode, joinHost, joinUrl, QrCode } from './ui.tsx';
 import './stage.css';
 
@@ -390,7 +391,17 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
   // Ohne Einteilung davor: nur die Aufgaben „Gruppe 1 … n“ – die Gruppen finden sich im Raum
   const groups =
     view.taskGroups ??
-    groupTasks.map((task, i) => ({ name: `Gruppe ${i + 1}`, members: [], task, finished: 0, finishedNames: [] as string[] }));
+    groupTasks.map((task, i) => ({
+      name: `Gruppe ${i + 1}`,
+      members: [],
+      task,
+      finished: 0,
+      finishedNames: [] as string[],
+      index: i,
+      place: null,
+    }));
+  // Rotation: Die Station wechselt mit der Unteraufgabe (abgeleitet aus dem Countdown)
+  const step = useTaskStep(slide.id, view.countdown, offset);
   const showGroups = groups.length > 0 && (groupTasks.length > 0 || view.taskGroups != null);
   return (
     <>
@@ -421,7 +432,16 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
                           </span>
                         )}
                       </span>
-                      {g.task && <span className="task-group-task">{g.task}</span>}
+                      {g.task && (
+                        <span className="task-group-task">
+                          {g.index === undefined ? g.task : groupTask({ ...slide.config, groupTasks }, g.index, step)}
+                        </span>
+                      )}
+                      {g.place && (
+                        <span className="task-group-place">
+                          <TaskPlace place={g.place} link={false} />
+                        </span>
+                      )}
                       {g.finishedNames.length > 0 && <span className="task-group-members">Fertig: {g.finishedNames.join(', ')}</span>}
                     </li>
                   ))}

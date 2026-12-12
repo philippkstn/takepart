@@ -6,6 +6,7 @@ import {
   rejoinWanted,
   emptyPendingInk,
   inkEvent,
+  nextTaskStepAt,
   takeInk,
   type InkEvent,
   type InkStroke,
@@ -68,6 +69,8 @@ interface Room {
   running: boolean;
   again: boolean;
   quizTimer: NodeJS.Timeout | null;
+  /** Weckt beim Wechsel der Unteraufgabe einer Aufgaben-Folie mit Unterlagen ab einer Unteraufgabe */
+  stepTimer: NodeJS.Timeout | null;
   /**
    * Teilnehmende ohne offene Verbindung → Zeitpunkt der Trennung (nur im Speicher,
    * wie die Verbindungen selbst). Daraus entsteht der Beitritts-Hinweis auf dem Beamer.
@@ -147,6 +150,7 @@ export class LiveHub {
     for (const room of this.rooms.values()) {
       if (room.timer) clearTimeout(room.timer);
       if (room.quizTimer) clearTimeout(room.quizTimer);
+      if (room.stepTimer) clearTimeout(room.stepTimer);
       if (room.ink.flushTimer) clearTimeout(room.ink.flushTimer);
       for (const c of room.clients) c.ws.close(1001, 'Server startet neu');
     }
@@ -162,6 +166,7 @@ export class LiveHub {
         running: false,
         again: false,
         quizTimer: null,
+        stepTimer: null,
         left: new Map(),
         rejoinTimer: null,
         ink: emptyInk(null),
@@ -188,6 +193,7 @@ export class LiveHub {
       if (client.role === 'participant') this.markLeft(runId, room, client.participantId);
       if (room.clients.size === 0 && !room.timer) {
         if (room.quizTimer) clearTimeout(room.quizTimer);
+        if (room.stepTimer) clearTimeout(room.stepTimer);
         if (room.ink.flushTimer) clearTimeout(room.ink.flushTimer);
         if (room.rejoinTimer) clearTimeout(room.rejoinTimer);
         this.rooms.delete(runId);
@@ -421,6 +427,7 @@ export class LiveHub {
         c.ws.send(msg);
       }
       this.scheduleQuizClose(runId, room, snap);
+      this.scheduleTaskStep(runId, room, snap);
     } catch (err) {
       this.log.error({ err, runId }, 'Broadcast fehlgeschlagen');
     } finally {
@@ -428,6 +435,23 @@ export class LiveHub {
       room.running = false;
       if (room.again) this.notify(runId);
     }
+  }
+
+  /**
+   * Unterlagen ab einer Unteraufgabe: Die Unteraufgabe ist aus dem Countdown abgeleitet (kein
+   * gespeicherter Wechsel), also beim Wechsel neu senden – sonst kämen sie erst mit der
+   * nächsten Änderung. Maßgeblich ist die Folie, die den Countdown gestartet hat.
+   */
+  private scheduleTaskStep(runId: number, room: Room, snap: Snapshot) {
+    if (room.stepTimer) {
+      clearTimeout(room.stepTimer);
+      room.stepTimer = null;
+    }
+    const countdown = snap.run.state.countdown;
+    const slide = snap.slides.find((s) => s.id === countdown?.slideId);
+    if (slide?.type !== 'tasks' || !(slide.config.targets ?? []).some((t) => t.step !== null)) return;
+    const at = nextTaskStepAt(countdown, Date.now());
+    if (at !== null) room.stepTimer = setTimeout(() => this.notify(runId, true), at - Date.now() + 50);
   }
 
   /** Wenn bei einer Quizfrage die Zeit abläuft, allen den geschlossenen Zustand schicken. */

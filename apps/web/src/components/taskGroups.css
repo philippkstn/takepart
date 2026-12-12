@@ -1,0 +1,44 @@
+/* Aufgaben-Folie mit Gruppen: Treffpunkt, Rollen, Station danach */
+.task-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  max-width: 100%;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.task-place svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+a.task-place {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.task-place-host {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.task-my-role {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.task-role-note {
+  color: var(--ink-3);
+  font-size: 0.85em;
+}
+.task-own-next {
+  display: block;
+  margin-top: 0.2em;
+  color: var(--ink-3);
+  font-size: 0.85em;
+  font-weight: 400;
+}
+.task-group-place {
+  display: block;
+  margin-top: 0.15em;
+  font-size: 0.85em;
+}

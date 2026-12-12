@@ -2286,6 +2286,23 @@ ol.addin-howto {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+/* Aufgaben-Folie: für wen / ab wann – zweite Zeile unter dem Eintrag */
+.download-edit-list li.has-target {
+  flex-wrap: wrap;
+}
+.download-target {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-left: 28px;
+}
+.download-target .select {
+  width: auto;
+  min-height: 0;
+  padding-block: 3px;
+  font-size: 0.85rem;
+}
 .download-edit-list li > svg {
   flex: none;
   width: 18px;
