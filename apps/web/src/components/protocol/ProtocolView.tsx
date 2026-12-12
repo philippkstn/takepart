@@ -9,6 +9,7 @@ import {
   type SlideResults,
   type SlideConfigs,
   type SlideType,
+  type TaskSummary,
   assetTextUrl,
   assetUrl,
   cleanTextRuns,
@@ -25,6 +26,7 @@ import { BrandMark, BusyIcon } from '../ui.tsx';
 import { cardsByGroup, finalRatingScore, finalRatingText, itemsByCell, labelOf, voteCounts } from '../../lib/board.ts';
 import { cardsByTeam } from '../board/Breakout.tsx';
 import { ChooseProtocol } from '../board/BoardProtocol.tsx';
+import { TaskProtocol } from './TaskProtocol.tsx';
 import { brandStyle } from '../../lib/brand.ts';
 import '../../pages/admin/protocol.css';
 import './protocol-extra.css';
@@ -50,6 +52,8 @@ export interface ProtocolSlide {
   sentence: string | null;
   board: BoardSummary | null;
   teams: ProtocolTeam[] | null;
+  /** Aufgaben-Folie: Unteraufgaben, Gruppen, Stand des Abhakens */
+  tasks: TaskSummary | null;
 }
 
 export interface ProtocolData {
@@ -66,7 +70,9 @@ export interface ProtocolData {
 /** Folien ohne Mitmach-Inhalt gehören nicht ins Protokoll – außer mit Notiz der Moderation */
 export function hasContent(s: ProtocolSlide): boolean {
   if (s.note) return true;
-  if (s.type === 'content' || s.type === 'image' || s.type === 'download' || s.type === 'tasks') return false;
+  // Aufgabe: sobald abgehakt wurde, Gruppen eingeteilt waren oder es nichts abzuhaken gab
+  if (s.type === 'tasks') return !!s.tasks && (s.responses > 0 || !!s.tasks.groups || !s.tasks.checkable);
+  if (s.type === 'content' || s.type === 'image' || s.type === 'download') return false;
   if (s.type === 'teams') return (s.teams?.length ?? 0) > 0;
   if (s.board) {
     const { view, cards } = s.board;
@@ -301,6 +307,7 @@ function SlidePage({ slide: s, position, hires }: { slide: ProtocolSlide; positi
 
 function SlideBody({ slide: s, index }: { slide: ProtocolSlide; index: number }) {
   if (s.teams) return <Teams teams={s.teams} />;
+  if (s.tasks) return <TaskProtocol summary={s.tasks} />;
   if (s.board) return <Board config={s.config as BoardConfig} summary={s.board} results={s.results} />;
   if (s.sentence) return <p className="protocol-sentence">{s.sentence}</p>;
   const results =

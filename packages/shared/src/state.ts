@@ -825,7 +825,15 @@ export type HandoutSlide =
   | { type: 'content'; title: string; body: string }
   | { type: 'results'; slide: PublicSlide; results: SlideResults }
   | { type: 'sentence'; headline: string; sentence: string }
-  | { type: 'board'; headline: string; mode: BoardMode; columns: string[]; entries: HandoutBoardEntry[] };
+  | { type: 'board'; headline: string; mode: BoardMode; columns: string[]; entries: HandoutBoardEntry[] }
+  /** Aufgabe: Unteraufgaben mit Zahl der Haken (`null` ohne Abhaken), Fertige nur gezählt – keine Gruppen, keine Namen */
+  | {
+      type: 'tasks';
+      title: string;
+      body: string;
+      steps: { label: string; minutes: number; done: number | null }[];
+      finished: number | null;
+    };
 
 /** Zusammengefasster Eintrag einer Kartenwand – Gruppen, nie einzelne Karten */
 export interface HandoutBoardEntry {

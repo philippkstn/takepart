@@ -64,7 +64,7 @@ export const SLIDE_GOALS: SlideGoal[] = [
     label: 'Fragen & Feedback',
     description: 'Fragen aus dem Publikum sammeln und beantworten, Rückmeldung einholen',
     items: [t('qa'), t('feedback'), t('open'), t('scale')],
-    blocks: ['closing', 'feedback', 'lean-coffee'],
+    blocks: ['closing', 'feedback', 'lean-coffee', 'reflection'],
   },
   {
     id: 'workshop',
@@ -74,6 +74,11 @@ export const SLIDE_GOALS: SlideGoal[] = [
     blocks: [
       'groupwork',
       'assignment',
+      'think-pair-share',
+      'case-work',
+      'stations',
+      'reflection',
+      'self-study',
       'one-two-four-all',
       'obstacles',
       'obstacles-v3',
@@ -90,7 +95,7 @@ export const SLIDE_GOALS: SlideGoal[] = [
     label: 'Inhalt zeigen',
     description: 'Text, Beitritts-Code, Unterlagen zum Herunterladen oder eine Pause – ohne Beteiligung',
     items: [t('content'), t('download'), t('pause')],
-    blocks: ['closing'],
+    blocks: ['closing', 'self-study'],
   },
 ];
 

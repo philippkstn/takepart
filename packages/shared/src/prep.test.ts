@@ -38,6 +38,7 @@ function expectPrepared(slides: BlockSlide[], name: string) {
 }
 
 /**
+ * Aufgaben-Folien mit Gruppenarbeit haben eine Einteilung davor, Stationen so viele Runden wie Stationen.
  * Wände hängen zusammen: jeder Schritt hat vorher Karten, Top N und „nach Punkten
  * übernehmen“ vorher Punkte – auf derselben Art Einträge (Karten oder Gruppen), sonst
  * zählen keine Punkte –, Rückblicke eine Sammelwand. `elsewhere`: Wände außerhalb der
@@ -67,6 +68,20 @@ function expectChained(slides: BlockSlide[], name: string, elsewhere: string[] =
         if (config.mode === 'dots' && !dotsOn.has(board)) dotsOn.set(board, kind);
         else if (fromDots) expect(kind, `${where}: Punkte liegen auf anderen Einträgen`).toBe(dotsOn.get(board));
       }
+    }
+    if (s.type === 'tasks') {
+      // Aufgaben je Gruppe, Stationen und Rollen brauchen eine Einteilung davor
+      const perGroup =
+        config.groups !== false &&
+        ((config.groupTasks as unknown[]).length > 0 || !!config.rotate || (config.roles as unknown[]).length > 0);
+      if (perGroup)
+        expect(
+          seen.some((p) => p.type === 'teams'),
+          `${where}: Gruppenaufgaben ohne Gruppen`,
+        ).toBe(true);
+      // Stationen: jede Gruppe kommt genau einmal an jede Station
+      if (config.rotate)
+        expect((config.steps as unknown[]).length, `${where}: Runden ≠ Stationen`).toBe((config.groupTasks as unknown[]).length);
     }
     if (s.type === 'feedback' && config.recall && !elsewhere.includes(config.recall as string))
       expect(earlier('collect', config.recall), `${where}: Rückblick ins Leere`).toBe(true);
