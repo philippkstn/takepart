@@ -1,5 +1,5 @@
 import type { HostCommand, HostView, InboxView } from '@slides/shared';
-import { ArrowRight, Inbox } from 'lucide-react';
+import { Inbox } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ModItem } from './ModItem.tsx';
 
@@ -84,18 +84,7 @@ function InboxSection({ box, view, command }: { box: InboxView; view: HostView; 
     <section className="stack-s">
       <div className="inbox-head">
         <strong className="grow">{box.title}</strong>
-        {box.here ? (
-          <span className="small faint">wird gezeigt</span>
-        ) : (
-          <button
-            className="btn btn-small"
-            title="Diese Folie jetzt zeigen"
-            disabled={view.run.ended}
-            onClick={() => void command({ action: 'goto', slideId: box.slideId })}
-          >
-            Zur Folie <ArrowRight />
-          </button>
-        )}
+        {box.here && <span className="small faint">wird gezeigt</span>}
       </div>
       {posts.length === 0 ? (
         <p className="small faint">{box.kind === 'qa' ? 'Noch keine Fragen.' : 'Noch keine Karten.'}</p>
@@ -109,7 +98,6 @@ function InboxSection({ box, view, command }: { box: InboxView; view: HostView; 
               spotlight={view.state.spotlight}
               columns={box.tags.length > 0 ? box.tags : null}
               qa={box.kind === 'qa'}
-              canSpotlight={box.here}
             />
           ))}
         </ul>

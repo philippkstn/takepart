@@ -188,6 +188,22 @@ function parkingViews(snap: Snapshot, participantId: number): ParkingView[] {
     });
 }
 
+/**
+ * Groß gezeigter Beitrag: von der aktuellen Folie oder aus dem Eingang – dort lassen sich Fragen
+ * und Parkplatz-Karten von jeder Folie aus einblenden. Nur freigegebene Beiträge.
+ */
+function spotlightOf(snap: Snapshot, current: readonly PostView[]): { spotlight: PostView | null; spotlightQuestion: boolean } {
+  const id = snap.run.state.spotlight;
+  if (id === null) return { spotlight: null, spotlightQuestion: false };
+  const here = current.find((p) => p.id === id);
+  if (here) return { spotlight: here, spotlightQuestion: snap.current?.type === 'qa' };
+  for (const { slide, posts } of snap.parking) {
+    const post = posts.find((p) => p.id === id && p.status === 'visible');
+    if (post) return { spotlight: stripPost(post), spotlightQuestion: slide.type === 'qa' };
+  }
+  return { spotlight: null, spotlightQuestion: false };
+}
+
 /** Eingang im Steuerpult – alle Beiträge, auch nicht freigegebene, mit Namen */
 function inboxViews(snap: Snapshot): InboxView[] {
   return snap.parking.map(({ slide, here, posts }) => ({
@@ -324,7 +340,7 @@ export function displayView(snap: Snapshot, participants: number, rejoin = false
   // Kartenwand: Karten sind die Beschriftung der Wand und bleiben sichtbar – außer beim Sammeln.
   const boardLabels = slide?.type === 'board' && slide.config.mode !== 'collect';
   const posts = state.resultsVisible || slide?.type === 'qa' || boardLabels ? publicPosts(snap).map(stripPost) : [];
-  const spotlight = posts.find((p) => p.id === state.spotlight) ?? null;
+  const spotlight = spotlightOf(snap, posts);
 
   return {
     kind: 'display',
@@ -342,7 +358,7 @@ export function displayView(snap: Snapshot, participants: number, rejoin = false
     quiz,
     sentence,
     posts,
-    spotlight,
+    ...spotlight,
     leaderboard: state.leaderboard ? snap.leaderboard.slice(0, 10) : null,
     showJoin: state.showJoin,
     preload: preloadFor(snap),
@@ -397,7 +413,7 @@ export function hostView(
       slide?.type === 'qa' || slide?.type === 'brainstorm'
         ? [...posts].sort((a, b) => b.votes - a.votes || a.createdAt - b.createdAt)
         : posts,
-    spotlight: visible.find((p) => p.id === state.spotlight) ?? null,
+    ...spotlightOf(snap, visible),
     leaderboard: snap.leaderboard,
     showJoin: state.showJoin,
     preload: [],

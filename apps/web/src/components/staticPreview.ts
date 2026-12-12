@@ -34,6 +34,7 @@ export function staticPreview(
         : null,
     posts: [],
     spotlight: null,
+    spotlightQuestion: false,
     leaderboard: null,
     showJoin: false,
     preload: [],

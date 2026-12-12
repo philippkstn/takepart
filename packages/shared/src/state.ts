@@ -690,7 +690,10 @@ export interface DisplayView {
   quiz: QuizView | null;
   sentence: SentenceView | null;
   posts: PostView[];
+  /** Groß gezeigter Beitrag – von der aktuellen Folie oder aus dem Eingang (Parkplatz, jederzeit offene Fragen) */
   spotlight: PostView | null;
+  /** Der groß gezeigte Beitrag ist eine Frage (Kennzeichnung „Frage“ auf dem Beamer, auch außerhalb der Q&A-Folie) */
+  spotlightQuestion: boolean;
   leaderboard: LeaderboardEntry[] | null;
   showJoin: boolean;
   /** Bilder der nächsten Folie vorab laden, damit der Wechsel nicht flackert */

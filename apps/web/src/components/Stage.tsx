@@ -122,7 +122,7 @@ export function Stage({
                   animate={{ scale: 1, y: 0 }}
                   transition={{ duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
                 >
-                  {slide?.type === 'qa' && (
+                  {view.spotlightQuestion && (
                     <span className="spotlight-kicker">
                       <MessageCircleQuestion /> Frage
                     </span>

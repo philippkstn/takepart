@@ -17,7 +17,7 @@ export function ModItem({
   spotlight: number | null;
   columns: string[] | null;
   qa?: boolean;
-  /** „Groß zeigen“ geht nur mit Beiträgen der aktuellen Folie */
+  /** „Groß zeigen“ anbieten (auch für Beiträge aus dem Eingang, unabhängig von der Folie) */
   canSpotlight?: boolean;
 }) {
   const isSpot = spotlight === post.id;
