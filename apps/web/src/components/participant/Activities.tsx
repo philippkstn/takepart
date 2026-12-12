@@ -850,7 +850,7 @@ function Brainstorm({ view, slide, token }: Props<'brainstorm'>) {
 function Pinboard({ view, slide, token }: Props<'pinboard'>) {
   const { columns } = slide.config;
   return (
-    <div className="stack">
+    <div className="stack pinboard">
       <Question kicker="Pinnwand" text={slide.config.title} task={slideTask(slide)} />
       {view.locked ? (
         <LockedNote />

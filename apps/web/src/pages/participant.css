@@ -1356,8 +1356,10 @@ button.board-group-name:hover {
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     align-items: start;
   }
-  .p-main.is-wide .compose {
-    max-width: 640px;
+  /* Frage und Eingabe mittig wie auf allen anderen Folien, nur die Spalten nutzen die volle Breite */
+  .p-main.is-wide .pinboard > :not(.pin-columns) {
+    width: min(640px, 100%);
+    justify-self: center;
   }
 }
 
