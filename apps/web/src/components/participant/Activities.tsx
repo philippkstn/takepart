@@ -983,7 +983,7 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
           {released ? (
             <>
               <DownloadList item={released} token={token} />
-              <p className="small faint">Auch später oben unter „Dateien“.</p>
+              <p className="small faint">Auch später oben in der Kopfzeile.</p>
             </>
           ) : (
             <Info icon={<Download size={20} />}>

@@ -933,6 +933,9 @@ button.board-group-name:hover {
 .p-shell .btn-small {
   min-height: 40px;
 }
+.p-shell .segmented button {
+  min-height: 36px;
+}
 
 .p-countdown.is-done {
   color: var(--danger);
@@ -1337,12 +1340,12 @@ button.board-group-name:hover {
     padding-inline: 40px;
   }
   .p-main.is-slide .p-slide {
-    width: min(100%, calc((100dvh - 150px) * var(--slide-ratio, 1.7778)));
+    width: min(100%, calc((100dvh - 180px) * var(--slide-ratio, 1.7778)));
     justify-self: center;
   }
   /* Mit Phasen-Leiste unter der Kopfzeile entsprechend weniger Höhe */
   .p-shell:has(.phase-banner) .p-main.is-slide .p-slide {
-    width: min(100%, calc((100dvh - 250px) * var(--slide-ratio, 1.7778)));
+    width: min(100%, calc((100dvh - 280px) * var(--slide-ratio, 1.7778)));
   }
   .p-main.is-medium {
     width: min(960px, 100%);
