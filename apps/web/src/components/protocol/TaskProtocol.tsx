@@ -36,7 +36,7 @@ export function TaskStepTable({ steps }: { steps: TaskSummary['steps'] }) {
 
 function finishedText(summary: TaskSummary): string {
   const { finished, finishedUnnamed } = summary;
-  if (finished.length === 0 && finishedUnnamed === 0) return 'Noch niemand hat alles abgehakt.';
+  if (finished.length === 0 && finishedUnnamed === 0) return 'Niemand hat alles abgehakt.';
   if (finished.length === 0) return `${finishedUnnamed} ${finishedUnnamed === 1 ? 'Person' : 'Personen'}`;
   return finishedUnnamed > 0 ? `${finished.join(', ')} und ${finishedUnnamed} ohne Namen` : finished.join(', ');
 }

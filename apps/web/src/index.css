@@ -748,6 +748,7 @@ a.pill:hover {
   border-radius: var(--radius);
   background: var(--surface-2);
   border: 1px solid var(--border);
+  break-inside: avoid;
 }
 .protocol-group.is-unsorted {
   background: transparent;
