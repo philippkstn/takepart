@@ -18,7 +18,6 @@ export function useTaskChecks(view: ParticipantView, slideId: number, token: str
   const pending = useRef(new Map<number, number>());
   const queue = useRef(Promise.resolve());
   const toast = useToast();
-  const serverKey = server.join(',');
   const latest = useRef(server);
   latest.current = server;
 
@@ -33,10 +32,11 @@ export function useTaskChecks(view: ParticipantView, slideId: number, token: str
     }
     return Object.keys(next).length === Object.keys(o).length ? o : next;
   };
+  // Jeder neue Stand vom Server zählt – auch einer, der gleich aussieht wie vorher (ein anderes
+  // Mitglied hat denselben Haken gesetzt und wieder aufgehoben)
   useEffect(() => {
     setOverrides((o) => settle(o, false));
-    // `server` steckt in `serverKey`
-  }, [serverKey]);
+  }, [view.serverTime]);
 
   const done = [
     ...new Set([

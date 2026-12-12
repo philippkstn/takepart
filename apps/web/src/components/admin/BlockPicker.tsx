@@ -258,7 +258,9 @@ export function SaveBlockDialog({
         body: {
           name,
           slides: usable.map((s): BatchSlide => {
-            const plan = schedule[s.id];
+            const stored = schedule[s.id];
+            // Aufgaben-Folie: Phasen ergeben sich aus den Unteraufgaben (0 Min. = offen wäre als Phase ungültig)
+            const plan = s.type === 'tasks' && stored ? { ...stored, plannedMinutes: null, phases: [] } : stored;
             return {
               type: s.type,
               config: s.config,
