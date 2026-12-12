@@ -12,7 +12,8 @@
 
 import {
   fitBuildBox,
-  rotatedBounds,
+  shapeBounds,
+  trimToKept,
   textRuns,
   buildEffectOf,
   buildExitEffectOf,
@@ -123,6 +124,7 @@ type PageRegion = Box & {
   paragraph?: [number, number];
   paragraphTexts?: string[];
   avoid?: Box[];
+  keep?: Box[];
 };
 
 /**
@@ -210,7 +212,8 @@ export async function* renderPdfPages(
         });
         fills = samples.map((x) => (x.fill && x.spread <= MAX_FILL_SPREAD ? x.fill : null));
         spreads = samples.map((x) => x.spread);
-        fitted = samples.map((x) => x.box);
+        // Pfeile: die verbundenen Formen bleiben unangetastet
+        fitted = samples.map((x, k) => (regions[k]!.keep ? trimToKept(x.box, regions[k]!.keep!) : x.box));
       }
 
       const [full, hires, thumb, start, title] = await Promise.all([
@@ -590,6 +593,8 @@ interface ShapeBox extends Box {
   paragraphs: string[];
   /** IDs der Kinder (nur Gruppen) */
   children: string[];
+  /** Verbinder: IDs der verbundenen Formen (`a:stCxn`, `a:endCxn`) */
+  connects: string[];
 }
 
 /** Text je Absatz eines Elements */
@@ -627,9 +632,23 @@ function shapeBoxes(slide: Element, slideW: number, slideH: number): Map<string,
       // Konturen liegen mittig auf der Kante und ragen halb über die Box hinaus
       const ln = kid(props, 'ln');
       const line = ln && !kid(ln, 'noFill') ? Number(ln.getAttribute('w') ?? 12700) : 0;
-      // Gedrehte Elemente (rot in 1/60000 Grad): umschließendes Rechteck abdecken
+      // Gedrehte Elemente (rot in 1/60000 Grad): umschließendes Rechteck abdecken;
+      // gebogene/geknickte Verbinder samt ihrer Wölbung über den Rahmen hinaus
       const rot = Number(xfrm?.getAttribute('rot') ?? 0) / 60000;
-      const b = rotatedBounds(ax, ay, cx * sx, cy * sy, Number.isFinite(rot) ? rot : 0);
+      const geom = kid(props, 'prstGeom');
+      const adj = kids(kid(geom, 'avLst'), 'gd').reduce<(number | undefined)[]>((list, gd) => {
+        const i = Number(/^adj(\d*)$/.exec(gd.getAttribute('name') ?? '')?.[1] || 1) - 1;
+        const v = Number(/^val (-?\d+)$/.exec(gd.getAttribute('fmla') ?? '')?.[1]);
+        if (i >= 0 && Number.isFinite(v)) list[i] = v;
+        return list;
+      }, []);
+      const b = shapeBounds(ax, ay, cx * sx, cy * sy, {
+        rot: Number.isFinite(rot) ? rot : 0,
+        flipH: xfrm?.getAttribute('flipH') === '1',
+        flipV: xfrm?.getAttribute('flipV') === '1',
+        prst: geom?.getAttribute('prst'),
+        adj,
+      });
       if (id) {
         if (parent) boxes.get(parent)?.children.push(id);
         boxes.set(id, {
@@ -642,6 +661,10 @@ function shapeBoxes(slide: Element, slideW: number, slideH: number): Map<string,
           picture: el.localName === 'pic',
           paragraphs: el.localName === 'sp' ? paragraphTexts(el) : [],
           children: [],
+          connects:
+            el.localName === 'cxnSp'
+              ? (['stCxn', 'endCxn'] as const).flatMap((n) => kid(kid(nv, 'cNvCxnSpPr'), n)?.getAttribute('id') ?? [])
+              : [],
         });
       }
       if (el.localName === 'grpSp') {
@@ -754,6 +777,13 @@ function parseBuilds(slide: Element, slideW: number, slideH: number): { regions:
         const near = neighbors.filter(
           (n) => n.x < box.x + box.w + NEAR && n.x + n.w > box.x - NEAR && n.y < box.y + box.h + NEAR && n.y + n.h > box.y - NEAR,
         );
+        // Verbundene Formen samt halber Kontur – die Abdeckung des Pfeils schneidet sie nicht an
+        const keep = box.connects.flatMap((cid) => {
+          const k = boxes.get(cid);
+          if (!k) return [];
+          const [kx, ky] = [k.line / 2 / slideW, k.line / 2 / slideH];
+          return [{ x: k.x - kx, y: k.y - ky, w: k.w + 2 * kx, h: k.h + 2 * ky }];
+        });
         // Halbe Konturbreite plus ~1,5 px (bei 1920 px) gegen Kantenglättung
         const padX = box.line / 2 / slideW + 0.0008;
         const padY = box.line / 2 / slideH + 0.0014;
@@ -779,6 +809,7 @@ function parseBuilds(slide: Element, slideW: number, slideH: number): { regions:
           ...(exit && !box.cover ? { exit: true, shapeText: box.paragraphs.join(''), picture: box.picture } : {}),
           ...(paragraph ? { paragraph, paragraphTexts: box.paragraphs } : {}),
           ...(near.length > 0 ? { avoid: near } : {}),
+          ...(keep.length > 0 ? { keep } : {}),
         });
       }
       stepEnd = Math.max(stepEnd, at + dur);

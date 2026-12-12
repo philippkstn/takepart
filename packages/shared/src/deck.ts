@@ -26,6 +26,8 @@ export type RawBuildRegion = Omit<import('./slides.ts').BuildRegion, 'fill'> & {
   paragraphTexts?: string[];
   /** Andere Elemente dicht daneben: An ihnen vorbei wird die Abdeckfarbe gemessen (`fitBuildBox`) */
   avoid?: { x: number; y: number; w: number; h: number }[];
+  /** Verbinder: die verbundenen Formen – die Abdeckung wird an ihnen zurückgeschnitten (`trimToKept`) */
+  keep?: { x: number; y: number; w: number; h: number }[];
 };
 
 export interface PptxSlideInfo {

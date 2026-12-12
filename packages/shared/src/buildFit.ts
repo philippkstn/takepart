@@ -186,3 +186,77 @@ export function rotatedBounds(x: number, y: number, w: number, h: number, rot: n
   const bh = w * sin + h * cos;
   return { x: x + w / 2 - bw / 2, y: y + h / 2 - bh / 2, w: bw, h: bh };
 }
+
+/** Geometrie eines Elements aus `a:xfrm` und `a:prstGeom` (Anpassungswerte in 1/100 000) */
+export interface ShapeGeometry {
+  /** Drehung in Grad (im Uhrzeigersinn) */
+  rot?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+  /** `prstGeom@prst`, z. B. `curvedConnector3` */
+  prst?: string | null;
+  /** `adj1`, `adj2`, … – fehlende gelten als 50 000 */
+  adj?: (number | undefined)[];
+}
+
+/**
+ * Umschließendes Rechteck eines Elements auf der Folie. Gebogene und geknickte
+ * Verbinder (`bentConnector3–5`, `curvedConnector3–5`) wölben sich über ihre
+ * Anpassungswerte weit aus dem Rahmen hinaus – Google Slides speichert einen Bogen
+ * zwischen zwei Boxen als 600 EMU schmalen, gedrehten Rahmen mit `adj1` = -39 687 500.
+ * Gedreht wird wie in PowerPoint um die Mitte des Rahmens, gespiegelt davor.
+ */
+export function shapeBounds(x: number, y: number, w: number, h: number, g: ShapeGeometry): { x: number; y: number; w: number; h: number } {
+  const adj = (i: number) => (g.adj?.[i] ?? 50000) / 100000;
+  let [x0, x1, y0, y1] = [0, w, 0, h];
+  const m = /^(bent|curved)Connector([345])$/.exec(g.prst ?? '');
+  if (m) {
+    const n = Number(m[2]);
+    const xs = n === 5 ? [adj(0) * w, adj(2) * w] : [adj(0) * w];
+    const ys = n >= 4 ? [adj(1) * h] : [];
+    x0 = Math.min(x0, ...xs);
+    x1 = Math.max(x1, ...xs);
+    y0 = Math.min(y0, ...ys);
+    y1 = Math.max(y1, ...ys);
+  }
+  if (g.flipH) [x0, x1] = [w - x1, w - x0];
+  if (g.flipV) [y0, y1] = [h - y1, h - y0];
+  const a = ((g.rot ?? 0) * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const [cx, cy] = [w / 2, h / 2];
+  const pts = [
+    [x0, y0],
+    [x1, y0],
+    [x0, y1],
+    [x1, y1],
+  ].map(([px, py]) => {
+    const [dx, dy] = [px! - cx, py! - cy];
+    return [x + cx + dx * cos - dy * sin, y + cy + dx * sin + dy * cos] as const;
+  });
+  const left = Math.min(...pts.map((p) => p[0]));
+  const top = Math.min(...pts.map((p) => p[1]));
+  return { x: left, y: top, w: Math.max(...pts.map((p) => p[0])) - left, h: Math.max(...pts.map((p) => p[1])) - top };
+}
+
+/**
+ * Abdeckung an Formen zurückschneiden, die sichtbar bleiben sollen – etwa die
+ * Boxen, die ein Pfeil verbindet: Seine Spitze endet auf ihrer Kante, die Zugabe
+ * gegen Kantenglättung würde sonst ihre Kontur bis zum Klick abdecken. Je Form
+ * wird an der Seite mit dem schmalsten Überlapp gekürzt; liegt die Form ganz
+ * innerhalb oder bliebe weniger als die Hälfte übrig, bleibt die Abdeckung.
+ */
+export function trimToKept(region: FitBox, kept: readonly FitBox[]): FitBox {
+  let { x, y, w, h } = region;
+  for (const k of kept) {
+    const [r, b, kr, kb] = [x + w, y + h, k.x + k.w, k.y + k.h];
+    if (k.x >= r || kr <= x || k.y >= b || kb <= y) continue;
+    const cuts: { cost: number; apply: () => void; rest: number; full: number }[] = [];
+    if (k.y <= y && kb < b) cuts.push({ cost: kb - y, rest: b - kb, full: h, apply: () => ((h = b - kb), (y = kb)) });
+    if (k.y > y && kb >= b) cuts.push({ cost: b - k.y, rest: k.y - y, full: h, apply: () => (h = k.y - y) });
+    if (k.x <= x && kr < r) cuts.push({ cost: kr - x, rest: r - kr, full: w, apply: () => ((w = r - kr), (x = kr)) });
+    if (k.x > x && kr >= r) cuts.push({ cost: r - k.x, rest: k.x - x, full: w, apply: () => (w = k.x - x) });
+    const best = cuts.filter((c) => c.rest >= c.full / 2).sort((a, c) => a.cost - c.cost)[0];
+    best?.apply();
+  }
+  return { x, y, w, h };
+}
