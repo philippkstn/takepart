@@ -74,7 +74,12 @@ export function TaskSteps({
                 <Check aria-hidden /> {counts[i] ?? 0}
               </span>
             )}
-            <span className="task-step-minutes tabular">{s.minutes} Min.</span>
+            <span
+              className="task-step-minutes tabular"
+              title={s.minutes > 0 ? undefined : 'Ohne feste Zeit – läuft, bis die Moderation weiterschaltet'}
+            >
+              {s.minutes > 0 ? `${s.minutes} Min.` : 'offen'}
+            </span>
           </li>
         );
       })}

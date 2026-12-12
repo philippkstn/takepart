@@ -1,7 +1,7 @@
-import { currentPhase, type Countdown } from '@slides/shared';
+import { countdownStatus, type Countdown } from '@slides/shared';
 import { Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useCountdown } from '../../lib/live.ts';
+import { useServerNow } from '../../lib/serverNow.ts';
 import { unlockAudio } from '../../lib/countdownSound.ts';
 import { formatMinutes, formatRemaining } from '../Countdown.tsx';
 
@@ -13,14 +13,13 @@ import { formatMinutes, formatRemaining } from '../Countdown.tsx';
  * stimmt der Stand sofort wieder.
  */
 export function PhaseBanner({ countdown, offset }: { countdown: Countdown | null; offset: number }) {
-  const remaining = useCountdown(countdown?.endsAt ?? null, offset);
+  const now = useServerNow(offset, !!countdown, 200);
   const sound = useAudioUnlock(!!countdown?.phases?.length);
-  if (!countdown || remaining === null) return null;
-  const now = countdown.endsAt - remaining;
-  const phase = currentPhase(countdown, now);
+  if (!countdown) return null;
+  // Offene Phase (ohne feste Zeit): keine Restzeit, kein Fortschritt – sie läuft, bis die Moderation weiterschaltet
+  const { phase, left } = countdownStatus(countdown, now);
   if (!phase) return null;
-  const left = Math.max(0, phase.endsAt - now);
-  const progress = phase.done ? 1 : 1 - left / (phase.seconds * 1000);
+  const progress = phase.done ? 1 : left === null ? 0 : 1 - left / (phase.seconds * 1000);
 
   return (
     <section className={`phase-banner ${phase.done ? 'is-done' : ''}`} role="timer" aria-label="Phasen-Countdown">
@@ -31,7 +30,7 @@ export function PhaseBanner({ countdown, offset }: { countdown: Countdown | null
           </span>
           <strong className="phase-banner-label">{phase.done ? 'Die Zeit ist um' : phase.label}</strong>
         </div>
-        {!phase.done && <span className="phase-banner-time tabular">{formatRemaining(left)}</span>}
+        {!phase.done && <span className="phase-banner-time tabular">{left === null ? 'offen' : formatRemaining(left)}</span>}
       </div>
       <div
         className="phase-banner-progress"
@@ -45,7 +44,9 @@ export function PhaseBanner({ countdown, offset }: { countdown: Countdown | null
       </div>
       {(phase.next && !phase.done) || sound.locked ? (
         <div className="phase-banner-foot small">
-          <span className="grow">{phase.next && !phase.done && `Danach: ${formatMinutes(phase.next.seconds)} ${phase.next.label}`}</span>
+          <span className="grow">
+            {phase.next && !phase.done && `Danach: ${phase.next.open ? '' : `${formatMinutes(phase.next.seconds)} `}${phase.next.label}`}
+          </span>
           {sound.locked && !phase.done && (
             <button className="phase-banner-sound" onClick={sound.unlock}>
               <Volume2 aria-hidden size={14} /> Ton beim Wechsel

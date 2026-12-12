@@ -1,4 +1,4 @@
-import { currentPhase, type Countdown, type PhaseInfo } from '@slides/shared';
+import { COUNTDOWN_WARNING_MS as WARNING_MS, countdownStatus, type Countdown, type PhaseInfo } from '@slides/shared';
 import { useEffect, useRef, useState } from 'react';
 
 /**
@@ -7,8 +7,6 @@ import { useEffect, useRef, useState } from 'react';
  * auf den Geräten der Teilnehmenden, sobald sie Ton freigegeben haben. Per Web Audio erzeugt (keine Dateien, kein CDN).
  * Browser geben Ton erst nach einer Interaktion frei; bis dahin ist `locked` wahr.
  */
-
-const WARNING_MS = 60_000;
 
 let ctx: AudioContext | null = null;
 function audio(): AudioContext | null {
@@ -117,16 +115,11 @@ export function useCountdownMoments(countdown: Countdown | null, offset: number,
       const cd = cdRef.current;
       if (!cd) return;
       const now = Date.now() + offsetRef.current;
-      const phase = currentPhase(cd, now);
-      const phaseEnds = phase ? phase.endsAt : cd.endsAt;
-      const phaseSeconds = phase ? phase.seconds : cd.seconds;
-      const left = phaseEnds - now;
-      const next: Observed = {
-        key,
-        index: phase?.index ?? 0,
-        done: now >= cd.endsAt,
-        warn: now < cd.endsAt && phaseSeconds * 1000 > WARNING_MS && left <= WARNING_MS,
-      };
+      // Offene Phase (ohne feste Zeit): weder Warnung noch Ablauf, nur der Wechsel hinein und heraus
+      const status = countdownStatus(cd, now);
+      const { phase } = status;
+      const left = status.left ?? Infinity;
+      const next: Observed = { key, index: status.index, done: status.done, warn: status.warn };
       const prev = observed.current;
       observed.current = next;
       if (!prev || prev.key !== key) return;

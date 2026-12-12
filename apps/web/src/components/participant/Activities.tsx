@@ -2,6 +2,7 @@ import {
   assetUrl,
   groupTask,
   headlineSize,
+  isCheckable,
   slideTask,
   type ParticipantView,
   type PostView,
@@ -10,7 +11,7 @@ import {
   usesGroups,
 } from '@slides/shared';
 import { Check, ChevronUp, Clock, Download, Hourglass, Lock, MessageCircleQuestion, RotateCcw, Send, Star, Trophy } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
 import { useCountdown, type InkState } from '../../lib/live.ts';
 import { useDecodedSlide } from '../../lib/slideImage.ts';
@@ -20,6 +21,7 @@ import { usePageVisible } from '../Stage.tsx';
 import { BoardActivity } from './BoardActivity.tsx';
 import { DownloadList } from './Downloads.tsx';
 import { TaskSteps } from '../TaskSteps.tsx';
+import { TaskCheckStatus, TaskHelpButton, useTaskChecks } from './TaskChecks.tsx';
 import { useToast } from '../ui.tsx';
 
 type Slide<T extends PublicSlide['type']> = Extract<PublicSlide, { type: T }>;
@@ -284,6 +286,8 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
   const hasFiles = files.length + links.length > 0;
   const { done, toggle } = useTaskChecks(view, slide.id, token);
   const allDone = done.filter((i) => i < steps.length).length >= steps.length;
+  // „Nur anzeigen“: keine Kästchen, kein Status (Feld fehlt bei älteren Folien → an)
+  const checkable = isCheckable(slide.config);
   return (
     <div className="stack">
       {team && (
@@ -313,21 +317,13 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
           steps={steps}
           countdown={view.countdown}
           offset={offset}
-          checked={done}
-          onToggle={toggle}
+          checked={checkable ? done : undefined}
+          onToggle={checkable ? toggle : undefined}
           disabled={view.locked}
         />
-        {/* Immer an derselben Stelle, damit nichts springt */}
-        <p className={`task-status small ${allDone ? 'is-done' : 'faint'}`} aria-live="polite">
-          {allDone ? (
-            <>
-              <Check aria-hidden /> Alles erledigt – die Moderation sieht, dass du fertig bist.
-            </>
-          ) : (
-            'Hake ab, was erledigt ist.'
-          )}
-        </p>
+        {checkable && <TaskCheckStatus allDone={allDone} byGroup={view.task?.byGroup ?? false} />}
       </div>
+      <TaskHelpButton view={view} slideId={slide.id} token={token} />
       {released ? (
         <div className="stack-s">
           <span className="p-kicker">Unterlagen</span>
@@ -342,45 +338,6 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
       )}
     </div>
   );
-}
-
-/**
- * Eigene Haken: sofort angezeigt und nacheinander gesendet (immer der ganze Stand, so
- * gewinnt der letzte Klick). Der eigene Stand bleibt maßgeblich, bis der Server ihn
- * bestätigt – sonst spränge die Anzeige kurz auf den alten Stand zurück. Bei einem Fehler
- * gilt wieder der Stand des Servers.
- */
-function useTaskChecks(view: ParticipantView, slideId: number, token: string) {
-  const server = (view.response as ResponsePayloads['tasks'] | null)?.done ?? [];
-  const [local, setLocal] = useState<number[] | null>(null);
-  const queue = useRef(Promise.resolve());
-  const pending = useRef(0);
-  const toast = useToast();
-  const serverKey = server.join(',');
-  const latest = useRef(serverKey);
-  latest.current = serverKey;
-  // Bestätigt: Server zeigt unseren Stand, nichts steht mehr aus
-  useEffect(() => {
-    if (local && pending.current === 0 && local.join(',') === serverKey) setLocal(null);
-  }, [serverKey, local]);
-  const done = local ?? server;
-  const toggle = (i: number) => {
-    const next = done.includes(i) ? done.filter((x) => x !== i) : [...done, i].sort((a, b) => a - b);
-    setLocal(next);
-    pending.current++;
-    queue.current = queue.current
-      .then(() => api('/api/p/respond', { body: { slideId, payload: { done: next } }, participant: token }))
-      .then(() => undefined)
-      .catch((err) => {
-        toast(errorMessage(err), 'error');
-        setLocal(null);
-      })
-      .finally(() => {
-        // Kam die Bestätigung schon vor dem Ende der Anfrage, gilt ab jetzt der Server
-        if (--pending.current === 0) setLocal((l) => (l && l.join(',') === latest.current ? null : l));
-      });
-  };
-  return { done, toggle };
 }
 
 export function TeamCard({ team }: { team: NonNullable<ParticipantView['team']> }) {

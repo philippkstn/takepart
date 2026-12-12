@@ -55,6 +55,8 @@ export function validateResponse<T extends ResponseSlideType>(
   switch (type) {
     case 'tasks': {
       const c = config as SlideConfigs['tasks'];
+      // „Nur anzeigen“: nichts abzuhaken (Feld fehlt bei älteren Folien → an)
+      if (c.checkable === false) return { ok: false, error: 'Hier wird nichts abgehakt' };
       const done = [...new Set((value as ResponsePayloads['tasks']).done)].sort((a, b) => a - b);
       if (done.some((i) => i >= c.steps.length)) return { ok: false, error: 'Unbekannte Unteraufgabe' };
       return { ok: true, value: { done } as ResponsePayloads[T] };

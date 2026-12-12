@@ -10,6 +10,7 @@ import {
   type PublicSlide,
   formatBytes,
   usesGroups,
+  isCheckable,
 } from '@slides/shared';
 import { Check, ChevronUp, Download, EyeOff, FileText, Link2, MessageCircleQuestion, Trophy, Users } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
@@ -412,9 +413,11 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
                     <li key={g.name} className={isGroupDone(g) ? 'is-done' : undefined}>
                       <span className="row-between">
                         <span className="task-group-name">{g.name}</span>
-                        {g.members.length > 0 && (
+                        {g.members.length > 0 && isCheckable(slide.config) && (
                           <span className={`task-group-done tabular ${g.finished === g.members.length ? 'is-all' : ''}`}>
-                            <Check aria-hidden /> {g.finished}/{g.members.length}
+                            {/* Gruppe meldet gemeinsam fertig: Unteraufgaben statt Personen */}
+                            <Check aria-hidden />{' '}
+                            {g.stepsDone !== undefined ? `${g.stepsDone}/${steps.length}` : `${g.finished}/${g.members.length}`}
                           </span>
                         )}
                       </span>

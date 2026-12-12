@@ -57,7 +57,12 @@ export function scheduleCountdown(schedule: SlideSchedule | undefined, now: numb
   if (!schedule) return null;
   const origin = slideId === undefined ? {} : { slideId };
   if (schedule.phases.length > 0) {
-    const phases: CountdownPhase[] = schedule.phases.map((p, i) => ({ label: phaseLabel(p.label, i), seconds: p.minutes * 60 }));
+    // 0 Minuten gibt es nur bei Aufgaben-Folien: Phase ohne feste Zeit
+    const phases: CountdownPhase[] = schedule.phases.map((p, i) =>
+      p.minutes > 0
+        ? { label: phaseLabel(p.label, i), seconds: p.minutes * 60 }
+        : { label: phaseLabel(p.label, i), seconds: 0, open: true },
+    );
     const seconds = Math.min(
       MAX_COUNTDOWN_SECONDS,
       phases.reduce((sum, p) => sum + p.seconds, 0),
@@ -76,11 +81,13 @@ export interface PhaseInfo {
   index: number;
   count: number;
   label: string;
-  /** Ende der aktuellen Phase (Serverzeit, ms) */
+  /** Ende der aktuellen Phase (Serverzeit, ms); bei einer offenen Phase `Infinity` */
   endsAt: number;
-  /** Dauer der aktuellen Phase in Sekunden – für den Fortschritt */
+  /** Dauer der aktuellen Phase in Sekunden – für den Fortschritt (offen: 0) */
   seconds: number;
   next: CountdownPhase | null;
+  /** Ohne feste Zeit: läuft, bis die Moderation weiterschaltet */
+  open: boolean;
   /** Alle Phasen sind abgelaufen */
   done: boolean;
 }
@@ -88,23 +95,24 @@ export interface PhaseInfo {
 /**
  * Aktuelle Phase eines Countdowns – rein aus Startzeit (`endsAt - seconds`) und
  * Phasendauern berechnet, damit kein Server-Timer laufen muss. An einer Grenze
- * gilt schon die nächste Phase. Ohne Phasen: null.
+ * gilt schon die nächste Phase. Eine erreichte offene Phase bleibt aktuell, egal wie
+ * spät es ist (die Phasen danach haben noch keinen Zeitpunkt). Ohne Phasen: null.
  */
 export function currentPhase(countdown: Countdown | null | undefined, now: number): PhaseInfo | null {
   const phases = countdown?.phases;
   if (!countdown || !phases || phases.length === 0) return null;
   let end = countdown.endsAt - countdown.seconds * 1000;
   for (const [index, phase] of phases.entries()) {
+    const base = { index, count: phases.length, label: phase.label, next: phases[index + 1] ?? null };
+    if (phase.open) return { ...base, endsAt: Infinity, seconds: 0, open: true, done: false };
     end += phase.seconds * 1000;
     const last = index === phases.length - 1;
     if (now < end || last) {
       return {
-        index,
-        count: phases.length,
-        label: phase.label,
+        ...base,
         endsAt: last ? countdown.endsAt : end,
         seconds: phase.seconds,
-        next: phases[index + 1] ?? null,
+        open: false,
         done: now >= countdown.endsAt,
       };
     }
@@ -112,16 +120,50 @@ export function currentPhase(countdown: Countdown | null | undefined, now: numbe
   return null;
 }
 
+/** Ab einer Minute Restzeit warnen (nur bei Phasen bzw. Countdowns, die länger dauern) */
+export const COUNTDOWN_WARNING_MS = 60_000;
+
+export interface CountdownStatus {
+  phase: PhaseInfo | null;
+  /** Index der aktuellen Phase (ohne Phasen 0) */
+  index: number;
+  /** Restzeit der aktuellen Phase bzw. des Countdowns; null in einer offenen Phase */
+  left: number | null;
+  /** Abgelaufen – in einer offenen Phase nie */
+  done: boolean;
+  /** Letzte Minute der aktuellen Phase bzw. des Countdowns */
+  warn: boolean;
+}
+
+/** Stand eines Countdowns für Anzeige, Hinweise und Töne – ein offener Abschnitt läuft nie ab */
+export function countdownStatus(countdown: Countdown, now: number): CountdownStatus {
+  const phase = currentPhase(countdown, now);
+  if (phase?.open) return { phase, index: phase.index, left: null, done: false, warn: false };
+  const done = phase ? phase.done : now >= countdown.endsAt;
+  const left = done ? 0 : Math.max(0, (phase ? phase.endsAt : countdown.endsAt) - now);
+  const seconds = phase ? phase.seconds : countdown.seconds;
+  return {
+    phase,
+    index: phase?.index ?? 0,
+    left,
+    done,
+    warn: !done && seconds * 1000 > COUNTDOWN_WARNING_MS && left <= COUNTDOWN_WARNING_MS,
+  };
+}
+
 /**
  * Countdown um `seconds` verlängern – bei Phasen die aktuelle Phase. Ist er schon
- * abgelaufen, endet er `seconds` nach jetzt.
+ * abgelaufen, endet er `seconds` nach jetzt. Eine offene Phase hat kein Ende zum
+ * Verlängern – dann bleibt alles, wie es ist.
  */
 export function extendCountdown(countdown: Countdown, seconds: number, now: number): Countdown {
+  const current = currentPhase(countdown, now);
+  if (current?.open) return countdown;
   const overdue = Math.max(0, Math.ceil((now - countdown.endsAt) / 1000));
   const delta = Math.min(seconds + overdue, Math.max(0, MAX_COUNTDOWN_SECONDS - countdown.seconds));
   const next: Countdown = { ...countdown, endsAt: countdown.endsAt + delta * 1000, seconds: countdown.seconds + delta };
   if (countdown.phases && countdown.phases.length > 0) {
-    const index = currentPhase(countdown, now)!.index;
+    const index = current!.index;
     next.phases = countdown.phases.map((p, i) => (i === index ? { ...p, seconds: p.seconds + delta } : p));
   }
   return next;
@@ -131,9 +173,25 @@ export function extendCountdown(countdown: Countdown, seconds: number, now: numb
  * Zur nächsten Phase springen: die ganze Zeitleiste rückt um die Restzeit der
  * aktuellen Phase vor (Phasen bleiben gleich, abgeleitet wird wie immer aus
  * Startzeit und Dauern). In der letzten Phase endet der Countdown jetzt.
+ * Eine offene Phase wird geschlossen: Die verstrichene Zeit wird ihre feste Dauer,
+ * die nächste Phase beginnt genau jetzt (Start + Dauern bleibt die einzige Quelle).
  */
 export function skipPhase(countdown: Countdown, now: number): Countdown {
   const info = currentPhase(countdown, now);
+  if (info?.open) {
+    const phases = countdown.phases!;
+    const start = countdown.endsAt - countdown.seconds * 1000;
+    const phaseStart = start + phases.slice(0, info.index).reduce((sum, p) => sum + p.seconds * 1000, 0);
+    const elapsed = Math.max(0, Math.floor((now - phaseStart) / 1000));
+    const after = phases.slice(info.index + 1).reduce((sum, p) => sum + p.seconds, 0);
+    return {
+      ...countdown,
+      phases: phases.map((p, i) => (i === info.index ? { label: p.label, seconds: elapsed } : p)),
+      seconds: countdown.seconds + elapsed,
+      // Die nächste Phase beginnt jetzt; offene Phasen danach zählen (noch) mit 0
+      endsAt: now + after * 1000,
+    };
+  }
   if (!info || info.done) return { ...countdown, endsAt: Math.min(countdown.endsAt, now) };
   const remaining = Math.max(0, info.endsAt - now);
   return { ...countdown, endsAt: countdown.endsAt - remaining };

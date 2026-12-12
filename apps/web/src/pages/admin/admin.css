@@ -1827,6 +1827,12 @@ fieldset.schedule-fields {
   align-items: center;
   gap: 8px;
 }
+/* Unteraufgabe ohne feste Zeit: gleiche Breite wie Minutenfeld + „Min.“ */
+.phase-edit .step-open {
+  width: calc(72px + 8px + 2.2em);
+  text-align: right;
+  white-space: nowrap;
+}
 .phase-edit li > .input:not(.minutes-input) {
   flex: 1;
   min-width: 0;

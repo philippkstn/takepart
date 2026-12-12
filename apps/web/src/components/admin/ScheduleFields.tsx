@@ -101,7 +101,8 @@ export function ScheduleFields({
     if (next.auto !== undefined) setAuto(a);
     window.clearTimeout(timer.current);
     timer.current = undefined;
-    const parsed = toBody(p, ph, a);
+    // Aufgaben-Folie: Die Phasen kommen aus den Unteraufgaben (0 Min. = offen, als Phase sonst ungültig) – nur den Autostart prüfen
+    const parsed = toBody(p, fromSteps ? [] : ph, a);
     if (!parsed.success) {
       pending.current = null;
       setState('invalid');
@@ -111,7 +112,7 @@ export function ScheduleFields({
     setMessage(null);
     const body: SlideSchedule = {
       plannedMinutes: parsed.data.plannedMinutes ?? null,
-      phases: parsed.data.phases ?? [],
+      phases: fromSteps ? ph.map((x) => ({ label: x.label, minutes: Number(x.minutes) })) : (parsed.data.phases ?? []),
       autoCountdown: parsed.data.autoCountdown ?? false,
     };
     pending.current = body;

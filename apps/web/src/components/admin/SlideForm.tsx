@@ -18,8 +18,9 @@ import {
   type SlideConfigs,
   type SlideType,
   usesGroups,
+  isCheckable,
 } from '@slides/shared';
-import { Check, FileText, GripVertical, Link2, Plus, Upload, X } from 'lucide-react';
+import { Check, FileText, GripVertical, Link2, Plus, TimerOff, Upload, X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from '../../lib/api.ts';
 import { uploadFile } from '../../lib/uploadPage.ts';
@@ -798,18 +799,35 @@ function StepList({ value, onChange }: { value: SlideConfigs['tasks']['steps']; 
                 if (e.altKey && e.key === 'ArrowDown' && i < value.length - 1) move(i, 1);
               }}
             />
-            <input
-              className="input minutes-input"
-              type="number"
-              min={1}
-              max={120}
-              step={1}
-              inputMode="numeric"
-              value={Number.isFinite(step.minutes) ? step.minutes : ''}
-              aria-label={`Minuten Unteraufgabe ${i + 1}`}
-              onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, minutes: e.target.valueAsNumber } : x)))}
-            />
-            <span className="small muted">Min.</span>
+            {step.minutes === 0 ? (
+              <span className="small muted step-open">ohne feste Zeit</span>
+            ) : (
+              <>
+                <input
+                  className="input minutes-input"
+                  type="number"
+                  min={1}
+                  max={120}
+                  step={1}
+                  inputMode="numeric"
+                  value={Number.isFinite(step.minutes) ? step.minutes : ''}
+                  aria-label={`Minuten Unteraufgabe ${i + 1}`}
+                  onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, minutes: e.target.valueAsNumber } : x)))}
+                />
+                <span className="small muted">Min.</span>
+              </>
+            )}
+            {/* Offen: läuft im Countdown, bis die Moderation „Nächste Unteraufgabe“ drückt */}
+            <button
+              type="button"
+              className={`icon-btn ${step.minutes === 0 ? 'btn-on' : ''}`}
+              aria-pressed={step.minutes === 0}
+              aria-label={`Unteraufgabe ${i + 1} ohne feste Zeit`}
+              title="Ohne feste Zeit – läuft, bis du im Steuerpult weiterschaltest"
+              onClick={() => onChange(value.map((x, j) => (j === i ? { ...x, minutes: x.minutes === 0 ? 5 : 0 } : x)))}
+            >
+              <TimerOff />
+            </button>
             <button
               type="button"
               className="icon-btn"
@@ -828,7 +846,10 @@ function StepList({ value, onChange }: { value: SlideConfigs['tasks']['steps']; 
             <Plus /> Unteraufgabe
           </button>
         )}
-        <span>Zusammen {total} Min. – laufen als Phasen im Countdown nacheinander ab, die aktuelle ist hervorgehoben.</span>
+        <span>
+          Zusammen {total} Min.{value.some((x) => x.minutes === 0) && ' plus offene Zeit'} – laufen als Phasen im Countdown nacheinander ab,
+          die aktuelle ist hervorgehoben.
+        </span>
       </div>
     </div>
   );
@@ -847,6 +868,7 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
         onChange={(body) => onChange({ ...value, body })}
       />
       <StepList value={value.steps} onChange={(steps) => onChange({ ...value, steps })} />
+      <TaskCheckFields value={value} onChange={onChange} />
       <Toggle
         label="Gruppeneinteilung nutzen"
         hint={
@@ -883,6 +905,51 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
           onChange={(releaseOnShow) => onChange({ ...value, releaseOnShow })}
         />,
         [value.releaseOnShow && 'Unterlagen automatisch freigeben'],
+      )}
+    </>
+  );
+}
+
+/**
+ * Abhaken an/aus und wer fertig meldet. Felder fehlen bei älteren Folien (Configs kommen
+ * ungeparst) – deshalb mit Rückfall lesen: an, jede Person.
+ */
+function TaskCheckFields({ value, onChange }: { value: SlideConfigs['tasks']; onChange: (v: SlideConfigs['tasks']) => void }) {
+  const checkable = isCheckable(value);
+  const doneBy = value.doneBy ?? 'person';
+  return (
+    <>
+      <Toggle
+        label="Unteraufgaben auf dem Handy abhaken"
+        hint={
+          checkable
+            ? 'Beamer und Steuerpult zeigen, wer fertig ist.'
+            : 'Nur anzeigen: Aufgabe, Zeitleiste und Unterlagen, ohne Kästchen und ohne Fertig-Zählung.'
+        }
+        checked={checkable}
+        onChange={(on) => onChange({ ...value, checkable: on })}
+      />
+      {checkable && usesGroups(value) && (
+        <div className="field">
+          <span>Fertig meldet</span>
+          <div className="segmented" style={{ justifySelf: 'start' }}>
+            {(
+              [
+                ['person', 'jede Person'],
+                ['group', 'die Gruppe'],
+              ] as const
+            ).map(([v, label]) => (
+              <button type="button" key={v} aria-pressed={doneBy === v} onClick={() => onChange({ ...value, doneBy: v })}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="small faint">
+            {doneBy === 'group'
+              ? 'Ein Haken gilt für die ganze Gruppe – alle sehen denselben Stand. Ohne Einteilung davor hakt jede Person für sich ab.'
+              : 'Jede Person hakt für sich ab.'}
+          </span>
+        </div>
       )}
     </>
   );

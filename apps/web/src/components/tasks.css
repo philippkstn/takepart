@@ -315,3 +315,45 @@
   background: var(--surface);
   font-size: 0.85em;
 }
+
+/* „Wir brauchen Hilfe“: Knopf auf dem Handy, Liste im Steuerpult */
+.task-help {
+  display: grid;
+  justify-items: start;
+  gap: 0.35em;
+}
+.task-help .btn svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.task-help-list {
+  display: grid;
+  gap: 0.4em;
+  padding: 0.6em 0.75em;
+  border: 1px solid var(--warn);
+  border-radius: 0.45em;
+  background: var(--warn-soft);
+}
+.task-help-list .tasks-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0;
+  color: var(--ink);
+}
+.task-help-list .tasks-section-title svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.task-help-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3em;
+}
+.task-help-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}

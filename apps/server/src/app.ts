@@ -25,6 +25,7 @@ import { contentSecurityPolicy, isAddinPage, officeRoutes } from './office.ts';
 import { addinRoutes } from './addin.ts';
 import { participantByToken, participantRoutes } from './participants.ts';
 import { moderationRoutes } from './moderation.ts';
+import { taskRoutes } from './tasks.ts';
 import { breakoutRoutes } from './breakout.ts';
 import { presentationRoutes, purgeTrash } from './presentations.ts';
 import { sectionRoutes } from './sections.ts';
@@ -190,6 +191,7 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   participantRoutes(app, db, live);
   moderationRoutes(app, db, live);
   breakoutRoutes(app, db, live);
+  taskRoutes(app, db, live);
   rehearsalRoutes(app, db, live);
   blockRoutes(app, db);
   // Nach dem Workshop: Protokollnotizen, geteiltes Fotoprotokoll, Folgetermin, Vergleich
