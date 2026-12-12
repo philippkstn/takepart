@@ -350,6 +350,11 @@ export const tasksConfig = z.object({
       { label: 'In der Gruppe austauschen', minutes: 10 },
       { label: 'Ergebnis festhalten', minutes: 5 },
     ]),
+  /**
+   * Gruppeneinteilung gilt für diese Folie: aus, dann zeigen Handys, Beamer und Steuerpult
+   * keine Gruppen (auch keine Aufgaben je Gruppe) – z. B. Einzelarbeit nach einer Gruppenphase
+   */
+  groups: z.boolean().default(true),
   /** Aufgabe je Gruppe (reihum: Gruppe 1 → erste, Gruppe 2 → zweite …); leer = alle dasselbe */
   groupTasks: z.array(z.string().trim().min(1, 'Aufgabe darf nicht leer sein').max(120)).max(12).default([]),
   files: z.array(downloadFile).max(MAX_DOWNLOAD_FILES).default([]),

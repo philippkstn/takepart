@@ -9,6 +9,7 @@ import {
   type PostView,
   type PublicSlide,
   formatBytes,
+  usesGroups,
 } from '@slides/shared';
 import { Check, ChevronUp, Download, EyeOff, FileText, Link2, MessageCircleQuestion, Trophy, Users } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
@@ -382,7 +383,8 @@ function FileNames({ files, links }: { files: { name: string; size: number }[]; 
  * Unterlagen erscheinen nur auf den Handys.
  */
 function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract<PublicSlide, { type: 'tasks' }>; offset: number }) {
-  const { title, body, steps, groupTasks } = slide.config;
+  const { title, body, steps } = slide.config;
+  const groupTasks = usesGroups(slide.config) ? slide.config.groupTasks : [];
   const progress = view.taskProgress ?? null;
   // Ohne Einteilung davor: nur die Aufgaben „Gruppe 1 … n“ – die Gruppen finden sich im Raum
   const groups =

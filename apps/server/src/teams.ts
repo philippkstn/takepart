@@ -12,6 +12,7 @@ import {
   type TeamMember,
   type TeamPerson,
   type TeamsView,
+  usesGroups,
 } from '@slides/shared';
 import { randomBytes } from 'node:crypto';
 import { exec, json, query, type Conn } from './db.ts';
@@ -164,7 +165,7 @@ export function teamsView(snap: Snapshot, withIds: boolean): TeamsView | null {
  */
 export function taskGroupsView(snap: Snapshot): TaskGroupView[] | null {
   const slide = snap.current;
-  if (slide?.type !== 'tasks') return null;
+  if (slide?.type !== 'tasks' || !usesGroups(slide.config)) return null;
   const assignment = assignmentAt(snap.slides, snap.index, snap.run.state.teams);
   if (!assignment) return null;
   const done = finishedIds(slide.config, snap.responses);

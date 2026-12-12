@@ -7,6 +7,7 @@ import {
   type PostView,
   type PublicSlide,
   type ResponsePayloads,
+  usesGroups,
 } from '@slides/shared';
 import { Check, ChevronUp, Clock, Download, Hourglass, Lock, MessageCircleQuestion, RotateCcw, Send, Star, Trophy } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
@@ -275,8 +276,9 @@ function Teams({ view, slide, token }: Props<'teams'>) {
  */
 function Tasks({ view, slide, token }: Props<'tasks'>) {
   const [offset] = useState(() => view.serverTime - Date.now());
-  const { title, body, steps, files, links, groupTasks } = slide.config;
-  const team = view.team;
+  const { title, body, steps, files, links } = slide.config;
+  const groupTasks = usesGroups(slide.config) ? slide.config.groupTasks : [];
+  const team = usesGroups(slide.config) ? view.team : null;
   const own = groupTask({ groupTasks }, team?.index ?? null);
   const released = view.downloads.find((d) => d.slideId === slide.id);
   const hasFiles = files.length + links.length > 0;
@@ -333,7 +335,9 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
         </div>
       ) : (
         hasFiles && (
-          <Info icon={<Download size={20} />}>Die Unterlagen kommen gleich – sobald sie freigegeben sind, hier und oben unter „Dateien“.</Info>
+          <Info icon={<Download size={20} />}>
+            Die Unterlagen kommen gleich – sobald sie freigegeben sind, hier und oben unter „Dateien“.
+          </Info>
         )
       )}
     </div>

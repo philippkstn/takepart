@@ -17,6 +17,7 @@ import {
   type Slide,
   type SlideConfigs,
   type SlideType,
+  usesGroups,
 } from '@slides/shared';
 import { Check, FileText, GripVertical, Link2, Plus, Upload, X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
@@ -846,19 +847,33 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
         onChange={(body) => onChange({ ...value, body })}
       />
       <StepList value={value.steps} onChange={(steps) => onChange({ ...value, steps })} />
-      <OptionList
-        label="Aufgabe je Gruppe (optional)"
-        options={value.groupTasks}
-        min={0}
-        max={12}
-        placeholder="Gruppe"
-        marker={(i) => <span className="faint tabular small">G{i + 1}</span>}
-        onChange={(groupTasks) => onChange({ ...value, groupTasks })}
+      <Toggle
+        label="Gruppeneinteilung nutzen"
+        hint={
+          usesGroups(value)
+            ? 'Handys und Beamer zeigen die Gruppen aus der letzten „Gruppen bilden“-Folie davor.'
+            : 'Keine Gruppen auf Handys und Beamer – alle arbeiten für sich an derselben Aufgabe.'
+        }
+        checked={usesGroups(value)}
+        onChange={(groups) => onChange({ ...value, groups })}
       />
-      <p className="small faint">
-        Die Gruppen kommen aus der letzten „Gruppen bilden“-Folie davor. Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite – gibt es
-        mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle haben dieselbe Aufgabe.
-      </p>
+      {usesGroups(value) && (
+        <>
+          <OptionList
+            label="Aufgabe je Gruppe (optional)"
+            options={value.groupTasks}
+            min={0}
+            max={12}
+            placeholder="Gruppe"
+            marker={(i) => <span className="faint tabular small">G{i + 1}</span>}
+            onChange={(groupTasks) => onChange({ ...value, groupTasks })}
+          />
+          <p className="small faint">
+            Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite – gibt es mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle
+            haben dieselbe Aufgabe.
+          </p>
+        </>
+      )}
       <FilesFields value={value} onChange={onChange} presentationId={presentationId} />
       {more(
         <Toggle

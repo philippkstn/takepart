@@ -33,6 +33,7 @@ import {
   taskOpen,
   taskProgress,
   downloadStats,
+  usesGroups,
 } from '@slides/shared';
 import { buildBoardView } from './board.ts';
 import { breakoutPosts, breakoutView, myTeamView } from './breakout.ts';
@@ -287,7 +288,8 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     board,
     parking: parkingViews(snap, participantId),
     countdown: state.countdown ?? null,
-    team: participantTeam(snap, participantId),
+    // Aufgaben-Folie ohne Gruppen: die Gruppe erscheint dort nirgends
+    team: snap.current?.type === 'tasks' && !usesGroups(snap.current.config) ? null : participantTeam(snap, participantId),
     pause: participantPause(state, participantId),
     ...participantModeration(snap, participantId),
     myTurn: participantTurn(snap, participantId),

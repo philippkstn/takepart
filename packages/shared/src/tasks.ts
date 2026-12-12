@@ -68,7 +68,9 @@ export function taskProgress(
   let finishedUnnamed = 0;
   let working = 0;
   for (const r of rows) {
-    const done = new Set(((r.payload as { done?: unknown }).done as number[] | undefined)?.filter((i) => Number.isInteger(i) && i >= 0 && i < count));
+    const done = new Set(
+      ((r.payload as { done?: unknown }).done as number[] | undefined)?.filter((i) => Number.isInteger(i) && i >= 0 && i < count),
+    );
     for (const i of done) steps[i]!++;
     if (done.size === count) {
       const name = names.get(r.participantId);
@@ -81,17 +83,25 @@ export function taskProgress(
 }
 
 /** Wer alle Unteraufgaben abgehakt hat (Teilnehmer-IDs) */
-export function finishedIds(config: Pick<SlideConfigs['tasks'], 'steps'>, rows: readonly { participantId: number; payload: unknown }[]): Set<number> {
+export function finishedIds(
+  config: Pick<SlideConfigs['tasks'], 'steps'>,
+  rows: readonly { participantId: number; payload: unknown }[],
+): Set<number> {
   const count = config.steps.length;
   const out = new Set<number>();
   for (const r of rows) {
-    const done = new Set(((r.payload as { done?: unknown }).done as number[] | undefined)?.filter((i) => Number.isInteger(i) && i >= 0 && i < count));
+    const done = new Set(
+      ((r.payload as { done?: unknown }).done as number[] | undefined)?.filter((i) => Number.isInteger(i) && i >= 0 && i < count),
+    );
     if (done.size === count) out.add(r.participantId);
   }
   return out;
 }
 
 /** Aufgabe einer Gruppe (reihum); `null` ohne Gruppenaufgaben oder ohne Gruppe */
+/** Gruppeneinteilung gilt auf dieser Folie – fehlt das Feld (ältere Folien, Configs ungeparst aus der DB), ja */
+export const usesGroups = (config: Pick<SlideConfigs['tasks'], 'groups'>) => config.groups !== false;
+
 export function groupTask(config: Pick<SlideConfigs['tasks'], 'groupTasks'>, teamIndex: number | null): string | null {
   if (teamIndex === null || config.groupTasks.length === 0) return null;
   return config.groupTasks[teamIndex % config.groupTasks.length] ?? null;
@@ -121,7 +131,9 @@ export function taskOpen(
   const count = config.steps.length;
   const doneOf = new Map<number, number>();
   for (const r of rows) {
-    const done = new Set(((r.payload as { done?: unknown }).done as number[] | undefined)?.filter((i) => Number.isInteger(i) && i >= 0 && i < count));
+    const done = new Set(
+      ((r.payload as { done?: unknown }).done as number[] | undefined)?.filter((i) => Number.isInteger(i) && i >= 0 && i < count),
+    );
     doneOf.set(r.participantId, done.size);
   }
   const out: TaskOpenPerson[] = [];

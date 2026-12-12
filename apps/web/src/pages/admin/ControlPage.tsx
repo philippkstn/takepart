@@ -12,6 +12,7 @@ import {
   openGroupsFirst,
   type HostView,
   type Slide,
+  usesGroups,
 } from '@slides/shared';
 import {
   ArrowLeft,
@@ -974,54 +975,54 @@ function DownloadRelease({
   /** Freigeben als Hauptschritt der Folie (bei Aufgaben ist es „Phasen starten“) */
   primary?: boolean;
 }) {
-    const released = view.state.downloads?.includes(slide.id) ?? false;
-    const count = slide.config.files.length + slide.config.links.length;
-    const toggle = (next: boolean) => command({ action: 'downloads', slideId: slide.id, released: next });
-    return (
-      <div className="stack download-panel">
-        <div className="row-between">
-          <h3>Unterlagen</h3>
-          {count > 0 && (
-            <span className={`pill download-state ${released ? 'is-released' : ''}`}>
-              {released ? (
-                <>
-                  <Check aria-hidden /> freigegeben
-                </>
-              ) : (
-                'nicht freigegeben'
-              )}
-            </span>
-          )}
-        </div>
-        {count === 0 ? (
-          <p className="small muted">Diese Folie hat noch keine Dateien oder Links – im Editor hinzufügen.</p>
-        ) : released ? (
-          <>
-            <p className="small muted">Bei allen Teilnehmenden oben unter „Dateien“ – auch auf den folgenden Folien.</p>
-            <div className="row">
-              <button
-                className="btn btn-small btn-ghost"
-                disabled={busy}
-                title="Blendet „Dateien“ bei den Teilnehmenden aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
-                onClick={() => toggle(false)}
-              >
-                <Undo2 /> Freigabe zurücknehmen
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="small muted">
-              {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe bei allen Teilnehmenden oben unter „Dateien“.
-            </p>
-            <button className={`btn ${primary ? 'btn-primary' : ''}`} disabled={busy} onClick={() => toggle(true)}>
-              <Download /> Freigeben
-            </button>
-          </>
+  const released = view.state.downloads?.includes(slide.id) ?? false;
+  const count = slide.config.files.length + slide.config.links.length;
+  const toggle = (next: boolean) => command({ action: 'downloads', slideId: slide.id, released: next });
+  return (
+    <div className="stack download-panel">
+      <div className="row-between">
+        <h3>Unterlagen</h3>
+        {count > 0 && (
+          <span className={`pill download-state ${released ? 'is-released' : ''}`}>
+            {released ? (
+              <>
+                <Check aria-hidden /> freigegeben
+              </>
+            ) : (
+              'nicht freigegeben'
+            )}
+          </span>
         )}
-        <DownloadOpened view={view} slideId={slide.id} />
       </div>
-    );
+      {count === 0 ? (
+        <p className="small muted">Diese Folie hat noch keine Dateien oder Links – im Editor hinzufügen.</p>
+      ) : released ? (
+        <>
+          <p className="small muted">Bei allen Teilnehmenden oben unter „Dateien“ – auch auf den folgenden Folien.</p>
+          <div className="row">
+            <button
+              className="btn btn-small btn-ghost"
+              disabled={busy}
+              title="Blendet „Dateien“ bei den Teilnehmenden aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
+              onClick={() => toggle(false)}
+            >
+              <Undo2 /> Freigabe zurücknehmen
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="small muted">
+            {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe bei allen Teilnehmenden oben unter „Dateien“.
+          </p>
+          <button className={`btn ${primary ? 'btn-primary' : ''}`} disabled={busy} onClick={() => toggle(true)}>
+            <Download /> Freigeben
+          </button>
+        </>
+      )}
+      <DownloadOpened view={view} slideId={slide.id} />
+    </div>
+  );
 }
 
 /**
@@ -1045,7 +1046,8 @@ function TasksPanel({
   const step = currentTaskStep(slide.id, view.countdown, now);
   const running = !!step && !step.done;
   const groups = view.taskGroups ?? null;
-  const { groupTasks, files, links } = slide.config;
+  const { files, links } = slide.config;
+  const groupTasks = usesGroups(slide.config) ? slide.config.groupTasks : [];
   return (
     <div className="stack">
       <div className="row-between">
@@ -1055,12 +1057,22 @@ function TasksPanel({
             <SkipForward /> Nächste Unteraufgabe
           </button>
         ) : (
-          <button className="btn btn-primary btn-small" disabled={busy} onClick={() => command({ action: 'countdown-slide', slideId: slide.id })}>
+          <button
+            className="btn btn-primary btn-small"
+            disabled={busy}
+            onClick={() => command({ action: 'countdown-slide', slideId: slide.id })}
+          >
             <Play /> Phasen starten
           </button>
         )}
       </div>
-      <TaskSteps slideId={slide.id} steps={slide.config.steps} countdown={view.countdown} offset={offset} counts={view.taskProgress?.steps} />
+      <TaskSteps
+        slideId={slide.id}
+        steps={slide.config.steps}
+        countdown={view.countdown}
+        offset={offset}
+        counts={view.taskProgress?.steps}
+      />
       {view.taskProgress && <TaskFinished progress={view.taskProgress} />}
       {view.taskOpen && view.taskOpen.length > 0 && (
         <section className="task-finished">
@@ -1109,9 +1121,7 @@ function TasksPanel({
             <p className="small muted">Ohne Einteilung davor sehen alle diese Liste – die Gruppen finden sich im Raum.</p>
           </div>
         ))}
-      {files.length + links.length > 0 && (
-        <DownloadRelease view={view} slide={slide} command={command} busy={busy} primary={false} />
-      )}
+      {files.length + links.length > 0 && <DownloadRelease view={view} slide={slide} command={command} busy={busy} primary={false} />}
     </div>
   );
 }
