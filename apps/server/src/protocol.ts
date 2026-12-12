@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { publicDownloadConfig, type BoardSummary, type SlideConfigs, type SlideResults } from '@slides/shared';
+import { publicDownloadConfig, publicTasksConfig, type BoardSummary, type SlideConfigs, type SlideResults } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
@@ -84,8 +84,14 @@ function publicBoard(
  */
 export function publicSlideConfig(slide: Pick<ResultSlide, 'type' | 'config'>, withSlides: boolean): ResultSlide['config'] {
   // Dateikennungen sind Zugriffsrechte – nie im geteilten Link
-  if (slide.type === 'download' || slide.type === 'tasks')
-    return publicDownloadConfig(slide.config as SlideConfigs['download']) as unknown as ResultSlide['config'];
+  if (slide.type === 'download') return publicDownloadConfig(slide.config as SlideConfigs['download']) as unknown as ResultSlide['config'];
+  // Aufgaben-Folie: auch ohne Ziele (Schlüssel = Dateikennungen) und Treffpunkte (Links)
+  if (slide.type === 'tasks')
+    return publicTasksConfig(slide.config as SlideConfigs['tasks'], {
+      groups: false,
+      team: null,
+      step: Number.POSITIVE_INFINITY,
+    }) as unknown as ResultSlide['config'];
   if (slide.type !== 'image') return slide.config;
   const { asset, width, height, title } = slide.config as SlideConfigs['image'];
   return (withSlides ? { asset, width, height, title } : { title }) as ResultSlide['config'];

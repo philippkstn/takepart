@@ -9,10 +9,14 @@ import {
   type RatingSource,
   type BoardMode,
   defaultConfig,
+  DEFAULT_TASK_ROLES,
+  downloadItemKey,
   downloadLink,
   formatBytes,
   MAX_DOWNLOAD_FILES,
+  MAX_TASK_ROLES,
   MAX_TASK_STEPS,
+  pruneTaskTargets,
   renamedFile,
   type Slide,
   type SlideConfigs,
@@ -141,6 +145,7 @@ function OptionList({
   max,
   marker,
   placeholder = 'Option',
+  maxLength = 120,
 }: {
   label: string;
   options: string[];
@@ -149,6 +154,7 @@ function OptionList({
   max: number;
   marker?: (i: number) => ReactNode;
   placeholder?: string;
+  maxLength?: number;
 }) {
   const move = (i: number, d: number) => {
     const next = [...options];
@@ -166,7 +172,7 @@ function OptionList({
             <input
               className="input"
               value={o}
-              maxLength={120}
+              maxLength={maxLength}
               placeholder={`${placeholder} ${i + 1}`}
               onChange={(e) => onChange(options.map((x, j) => (j === i ? e.target.value : x)))}
               onKeyDown={(e) => {
@@ -564,10 +570,13 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
   value,
   onChange,
   presentationId,
+  target,
 }: {
   value: T;
   onChange: (v: T) => void;
   presentationId: number;
+  /** Aufgaben-Folie: Auswahl „für wen / ab wann“ je Eintrag (Schlüssel = `downloadItemKey`) */
+  target?: (key: string) => ReactNode;
 }) {
   // Immer der neueste Stand – Hochladen dauert, in der Zwischenzeit kann sich die Überschrift ändern
   const latest = useRef(value);
@@ -616,7 +625,7 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
         {value.files.length > 0 && (
           <ul className="download-edit-list">
             {value.files.map((f) => (
-              <li key={f.id}>
+              <li key={f.id} className={target ? 'has-target' : undefined}>
                 <FileText aria-hidden />
                 <FileNameInput
                   name={f.name}
@@ -633,6 +642,7 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
                 >
                   <X />
                 </button>
+                {target?.(downloadItemKey(f))}
               </li>
             ))}
           </ul>
@@ -686,7 +696,7 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
         {value.links.length > 0 && (
           <ul className="download-edit-list">
             {value.links.map((l, i) => (
-              <li key={`${l.url}-${i}`}>
+              <li key={`${l.url}-${i}`} className={target ? 'has-target' : undefined}>
                 <Link2 aria-hidden />
                 <span className="grow download-edit-name" title={l.url}>
                   {l.label}
@@ -700,6 +710,7 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
                 >
                   <X />
                 </button>
+                {target?.(downloadItemKey(l))}
               </li>
             ))}
           </ul>
@@ -834,6 +845,113 @@ function StepList({ value, onChange }: { value: SlideConfigs['tasks']['steps']; 
   );
 }
 
+/** Aufgaben-Folie mit Gruppen: Rotation, Rollen, Treffpunkte (Felder fehlen bei älteren Folien) */
+function TaskGroupFields({ value, onChange }: { value: SlideConfigs['tasks']; onChange: (v: SlideConfigs['tasks']) => void }) {
+  const roles = value.roles ?? [];
+  const places = value.places ?? [];
+  return (
+    <>
+      {value.groupTasks.length >= 2 && (
+        <Toggle
+          label="Aufgaben rotieren (Stationen)"
+          hint="Mit jeder Unteraufgabe wechselt jede Gruppe zur nächsten Aufgabe."
+          checked={value.rotate === true}
+          onChange={(rotate) => onChange({ ...value, rotate })}
+        />
+      )}
+      <OptionList
+        label="Rollen in der Gruppe (optional)"
+        options={roles}
+        min={0}
+        max={MAX_TASK_ROLES}
+        placeholder="Rolle"
+        onChange={(next) => onChange({ ...value, roles: next })}
+      />
+      {roles.length === 0 && (
+        <button
+          type="button"
+          className="btn btn-small btn-ghost"
+          style={{ justifySelf: 'start' }}
+          onClick={() => onChange({ ...value, roles: [...DEFAULT_TASK_ROLES] })}
+        >
+          Standardrollen vorschlagen
+        </button>
+      )}
+      {roles.length > 0 && (
+        <p className="small faint">
+          Jede Gruppe verteilt die Rollen automatisch, auf jeder Folie anders. Kleine Gruppen übernehmen mehrere.
+        </p>
+      )}
+      <OptionList
+        label="Treffpunkt je Gruppe (optional)"
+        options={places}
+        min={0}
+        max={12}
+        maxLength={300}
+        placeholder="Raum oder Link für Gruppe"
+        marker={(i) => <span className="faint tabular small">G{i + 1}</span>}
+        onChange={(next) => onChange({ ...value, places: next })}
+      />
+      {places.length > 0 && (
+        <p className="small faint">Ein Teams- oder Zoom-Link sieht nur die eigene Gruppe auf dem Handy, der Beamer zeigt nur Räume.</p>
+      )}
+    </>
+  );
+}
+
+/** Für wen und ab wann eine Unterlage der Aufgaben-Folie gilt – klein unter dem Eintrag */
+function TaskTargetSelects({
+  value,
+  itemKey,
+  onChange,
+}: {
+  value: SlideConfigs['tasks'];
+  itemKey: string;
+  onChange: (v: SlideConfigs['tasks']) => void;
+}) {
+  const targets = value.targets ?? [];
+  const current = targets.find((t) => t.key === itemKey);
+  const groupCount = Math.min(12, Math.max(6, value.groupTasks.length, (value.places ?? []).length, (current?.group ?? -1) + 1));
+  const set = (group: number | null, step: number | null) =>
+    onChange({
+      ...value,
+      targets: pruneTaskTargets({ ...value, targets: [...targets.filter((t) => t.key !== itemKey), { key: itemKey, group, step }] }),
+    });
+  const num = (v: string) => (v === '' ? null : Number(v));
+  return (
+    <span className="download-target">
+      {usesGroups(value) && (
+        <select
+          className="select"
+          aria-label="Für wen"
+          value={current?.group ?? ''}
+          onChange={(e) => set(num(e.target.value), current?.step ?? null)}
+        >
+          <option value="">Für alle</option>
+          {Array.from({ length: groupCount }, (_, i) => (
+            <option key={i} value={i}>
+              Nur Gruppe {i + 1}
+            </option>
+          ))}
+        </select>
+      )}
+      <select
+        className="select"
+        aria-label="Ab wann"
+        value={current?.step ?? ''}
+        onChange={(e) => set(current?.group ?? null, num(e.target.value))}
+      >
+        <option value="">Sofort</option>
+        {value.steps.map((_, i) => (
+          <option key={i} value={i}>
+            Ab Unteraufgabe {i + 1}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
 function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'> & { presentationId: number }) {
   return (
     <>
@@ -872,9 +990,15 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
             Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite – gibt es mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle
             haben dieselbe Aufgabe.
           </p>
+          <TaskGroupFields value={value} onChange={onChange} />
         </>
       )}
-      <FilesFields value={value} onChange={onChange} presentationId={presentationId} />
+      <FilesFields
+        value={value}
+        onChange={(v) => onChange({ ...v, targets: pruneTaskTargets(v) })}
+        presentationId={presentationId}
+        target={(key) => <TaskTargetSelects value={value} itemKey={key} onChange={onChange} />}
+      />
       {more(
         <Toggle
           label="Unterlagen beim Zeigen der Folie freigeben"

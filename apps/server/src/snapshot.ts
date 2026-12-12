@@ -30,6 +30,8 @@ import {
   type SlideType,
   type SlideSchedule,
   publicDownloadConfig,
+  publicTasksConfig,
+  type TaskAudience,
   type DownloadRow,
 } from '@slides/shared';
 import { boardSlides, collectSlideIds, loadBoard, loadCards, type BoardData } from './board.ts';
@@ -399,11 +401,14 @@ export function computeResults(slide: Slide, payloads: unknown[]): SlideResults 
   }
 }
 
-/** Quizlösung erst nach dem Auflösen mitschicken. */
-export function publicSlide(slide: Slide, state: RunState): PublicSlide {
+/**
+ * Quizlösung erst nach dem Auflösen mitschicken. `audience`: wer schaut auf eine Aufgaben-Folie
+ * (Unterlagen je Gruppe/Unteraufgabe) – ohne Angabe nur die Unterlagen für alle.
+ */
+export function publicSlide(slide: Slide, state: RunState, audience?: TaskAudience): PublicSlide {
   // Dateikennungen sind Zugriffsrechte – sie gehen nur nach der Freigabe als Link hinaus
   if (slide.type === 'download') return { ...slide, config: publicDownloadConfig(slide.config) };
-  if (slide.type === 'tasks') return { ...slide, config: publicDownloadConfig(slide.config) };
+  if (slide.type === 'tasks') return { ...slide, config: publicTasksConfig(slide.config, audience) };
   if (slide.type !== 'quiz') return slide;
   if (quizState(state, slide.id).revealed) return slide;
   const { correct: _hidden, ...config } = slide.config;

@@ -3,8 +3,12 @@ import {
   contentDisposition,
   downloadItemKey,
   downloadMime,
+  remapTaskTargets,
   renamedFile,
+  taskAudienceAt,
+  visibleTaskItems,
   type RunState,
+  type Slide,
   type SlideConfigs,
 } from '@slides/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -48,10 +52,18 @@ export function downloadFileIds(config: Record<string, unknown>): string[] {
   return Array.isArray(files) ? files.map((f) => f.id).filter((id): id is string => typeof id === 'string') : [];
 }
 
-/** Kennungen umschreiben (Kopie, Import); unbekannte fallen weg */
+/**
+ * Kennungen umschreiben (Kopie, Import); unbekannte fallen weg. Ziele der Aufgaben-Folie
+ * (`targets`, Schlüssel `f:<Kennung>`) folgen mit – sonst gälten Gruppen-Unterlagen danach für alle.
+ */
 export function withFileIds(config: Record<string, unknown>, map: (id: string) => string | undefined): Record<string, unknown> {
   const files = (config as Partial<SlideConfigs['download']>).files ?? [];
-  return { ...config, files: files.flatMap((f) => (map(f.id) ? [{ ...f, id: map(f.id)! }] : [])) };
+  const targets = (config as Partial<SlideConfigs['tasks']>).targets;
+  return {
+    ...config,
+    files: files.flatMap((f) => (map(f.id) ? [{ ...f, id: map(f.id)! }] : [])),
+    ...(targets && { targets: remapTaskTargets(targets, map) }),
+  };
 }
 
 /**
@@ -203,8 +215,26 @@ export function fileRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
         [slideId, p.runId],
       );
       if (!row || row.ended_at) return reply.code(404).send({ error: 'Nicht gefunden' });
-      if (!json<RunState>(row.state).downloads?.includes(slideId)) return reply.code(404).send({ error: 'Nicht freigegeben' });
-      const config = json<SlideConfigs['download']>(row.config);
+      const state = json<RunState>(row.state);
+      if (!state.downloads?.includes(slideId)) return reply.code(404).send({ error: 'Nicht freigegeben' });
+      let config = json<SlideConfigs['download']>(row.config);
+      // Aufgaben-Folie mit Unterlagen je Gruppe/Unteraufgabe: nur, was diese Person sehen darf
+      if ((config as Partial<SlideConfigs['tasks']>).targets?.length) {
+        const slides = await query<{ id: number; type: Slide['type'] }>(
+          db,
+          'SELECT s.id, s.type FROM slides s JOIN runs r ON r.presentation_id = s.presentation_id WHERE r.id = ? ORDER BY s.position',
+          [p.runId],
+        );
+        const list = slides.map((s) => ({ id: s.id, type: s.type, config: s.id === slideId ? config : {} }) as Slide);
+        const audience = taskAudienceAt(
+          list,
+          list.findIndex((s) => s.id === slideId),
+          state,
+          p.id,
+          Date.now(),
+        );
+        config = { ...config, ...visibleTaskItems(config, audience) };
+      }
       const keys = [...config.files.map(downloadItemKey), ...(config.links ?? []).map(downloadItemKey)];
       if (!keys.includes(item)) return reply.code(404).send({ error: 'Nicht gefunden' });
       const result = await exec(db, 'INSERT IGNORE INTO downloads (run_id, participant_id, slide_id, item) VALUES (?, ?, ?, ?)', [

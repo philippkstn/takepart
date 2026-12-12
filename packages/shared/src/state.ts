@@ -596,6 +596,8 @@ export interface ParticipantView {
   countdown: Countdown | null;
   /** Eigene Gruppe aus der letzten Einteilung bis zur aktuellen Folie */
   team: ParticipantTeam | null;
+  /** Aufgaben-Folie mit Gruppen: eigener Treffpunkt und Rollen in der Gruppe (nie die anderer Gruppen) */
+  taskTeam?: TaskTeamView | null;
   /** Laufende Pause mit der eigenen Rückmeldung */
   pause?: ParticipantPause | null;
   /** Eigene aktive Handzeichen mit Ablaufzeitpunkt (Serverzeit) */
@@ -661,6 +663,21 @@ export interface TaskGroupView {
   finished: number;
   /** Namen der fertigen Mitglieder (Teilmenge von `members`) */
   finishedNames: string[];
+  /** Index der Gruppe in der Einteilung – die Aufgabe bei Rotation leiten Clients mit `groupTask` ab */
+  index?: number;
+  /** Treffpunkt (Steuerpult vollständig, Beamer nur Räume – keine Links) */
+  place?: string | null;
+  /** Nur Steuerpult: Rollen je Mitglied, in der Reihenfolge von `members` */
+  memberRoles?: string[][];
+}
+
+/** Aufgaben-Folie: was ein Handy über die eigene Gruppe zusätzlich erfährt */
+export interface TaskTeamView {
+  place: string | null;
+  /** Eigene Rollen (gebündelt, wenn die Gruppe kleiner ist als die Zahl der Rollen) */
+  roles: string[];
+  /** Die anderen mit Namen und ihren Rollen */
+  members: { name: string; roles: string[] }[];
 }
 
 export interface ParticipantTeam {

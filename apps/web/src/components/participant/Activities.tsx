@@ -1,6 +1,5 @@
 import {
   assetUrl,
-  groupTask,
   headlineSize,
   slideTask,
   type ParticipantView,
@@ -20,6 +19,7 @@ import { usePageVisible } from '../Stage.tsx';
 import { BoardActivity } from './BoardActivity.tsx';
 import { DownloadList } from './Downloads.tsx';
 import { TaskSteps } from '../TaskSteps.tsx';
+import { TaskGroupCard } from '../TaskGroupParts.tsx';
 import { useToast } from '../ui.tsx';
 
 type Slide<T extends PublicSlide['type']> = Extract<PublicSlide, { type: T }>;
@@ -279,34 +279,15 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
   const { title, body, steps, files, links } = slide.config;
   const groupTasks = usesGroups(slide.config) ? slide.config.groupTasks : [];
   const team = usesGroups(slide.config) ? view.team : null;
-  const own = groupTask({ groupTasks }, team?.index ?? null);
   const released = view.downloads.find((d) => d.slideId === slide.id);
   const hasFiles = files.length + links.length > 0;
   const { done, toggle } = useTaskChecks(view, slide.id, token);
   const allDone = done.filter((i) => i < steps.length).length >= steps.length;
   return (
     <div className="stack">
-      {team && (
-        <div className="card card-pad stack-s team-card anim-rise">
-          <span className="p-kicker">Deine Gruppe</span>
-          <strong className="team-card-name">{team.name}</strong>
-          {team.members.length > 0 && <span className="muted">mit {team.members.join(', ')}</span>}
-          {own && <p className="task-own">{own}</p>}
-        </div>
-      )}
+      {team && <TaskGroupCard view={view} slideId={slide.id} config={{ ...slide.config, groupTasks }} team={team} offset={offset} />}
       <Question kicker="Aufgabe" text={title} task={body} />
-      {!team && groupTasks.length > 0 && (
-        <div className="card card-pad stack-s">
-          <span className="p-kicker">Aufgaben der Gruppen</span>
-          <ul className="task-groups">
-            {groupTasks.map((task, i) => (
-              <li key={i}>
-                <span className="task-group-name">Gruppe {i + 1}:</span> {task}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {!team && <TaskGroupCard view={view} slideId={slide.id} config={{ ...slide.config, groupTasks }} team={null} offset={offset} />}
       <div className="stack-s">
         <TaskSteps
           slideId={slide.id}

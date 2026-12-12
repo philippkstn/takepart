@@ -30,6 +30,7 @@ import {
   type AnytimeSlide,
   stepSlide,
   releasedDownloads,
+  taskAudienceAt,
   taskOpen,
   taskProgress,
   downloadStats,
@@ -37,7 +38,7 @@ import {
 } from '@slides/shared';
 import { buildBoardView } from './board.ts';
 import { breakoutPosts, breakoutView, myTeamView } from './breakout.ts';
-import { participantTeam, taskGroupsView, teamsView } from './teams.ts';
+import { participantTaskTeam, participantTeam, taskGroupsView, teamsView } from './teams.ts';
 import { displayTurns, participantTurn, turnsHostView } from './turns.ts';
 import { displayPause, participantPause, pauseStats } from './pause.ts';
 import { displayPicked, hostSignals, participantModeration, pickerView, presenceView, type PresenceConnections } from './moderation.ts';
@@ -53,12 +54,22 @@ const buildStepOf = (snap: Snapshot) => {
 const handoutUrl = (snap: Snapshot) => (snap.run.handoutToken ? `/h/${snap.run.handoutToken}` : null);
 
 /** Ist „Folien auf Handys zeigen“ aus, bekommt das Publikum die Bildkennung gar nicht erst. */
-function participantSlide(snap: Snapshot, slide: Slide): PublicSlide {
+function participantSlide(snap: Snapshot, slide: Slide, participantId: number): PublicSlide {
   if (slide.type === 'image' && !snap.run.shareSlides) {
     return { ...slide, config: { ...slide.config, asset: '', title: '' } };
   }
-  return publicSlide(slide, snap.run.state);
+  return publicSlide(slide, snap.run.state, slide.type === 'tasks' ? audienceOf(snap, slide, participantId) : undefined);
 }
+
+/** Wer schaut auf eine Aufgaben-Folie (Unterlagen nur für die eigene Gruppe bzw. ab der erreichten Unteraufgabe) */
+const audienceOf = (snap: Snapshot, slide: Slide, participantId: number | null) =>
+  taskAudienceAt(
+    snap.slides,
+    snap.slides.findIndex((s) => s.id === slide.id),
+    snap.run.state,
+    participantId,
+    snap.now,
+  );
 
 /** Bild der nächsten Folie vorab laden, damit der Wechsel auf dem Beamer nicht flackert. */
 function preloadFor(snap: Snapshot): string[] {
@@ -268,10 +279,10 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     kind: 'participant',
     run: runInfo(snap),
     serverTime: snap.now,
-    downloads: releasedDownloads(snap.slides, snap.run.state.downloads),
+    downloads: releasedDownloads(snap.slides, snap.run.state.downloads, (s) => audienceOf(snap, s, participantId)),
     name,
     nameUses: name ? [] : [...new Set(snap.slides.map(nameUse).filter((u): u is NameUse => u !== null))],
-    slide: slide ? participantSlide(snap, slide) : null,
+    slide: slide ? participantSlide(snap, slide, participantId) : null,
     slideIndex: snap.index,
     slideCount: snap.slides.length,
     locked: isLocked(snap),
@@ -290,6 +301,7 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     countdown: state.countdown ?? null,
     // Aufgaben-Folie ohne Gruppen: die Gruppe erscheint dort nirgends
     team: snap.current?.type === 'tasks' && !usesGroups(snap.current.config) ? null : participantTeam(snap, participantId),
+    taskTeam: participantTaskTeam(snap, participantId),
     pause: participantPause(state, participantId),
     ...participantModeration(snap, participantId),
     myTurn: participantTurn(snap, participantId),
@@ -351,7 +363,7 @@ export function displayView(snap: Snapshot, participants: number, rejoin = false
     board: boardViewOf(snap),
     countdown: state.countdown ?? null,
     teams: teamsView(snap, false),
-    taskGroups: taskGroupsView(snap),
+    taskGroups: taskGroupsView(snap, false),
     taskProgress: snap.current?.type === 'tasks' ? taskProgress(snap.current.config, snap.responses, snap.names) : null,
     pause: displayPause(snap),
     picked: displayPicked(snap),
