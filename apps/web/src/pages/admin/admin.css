@@ -1566,6 +1566,9 @@ fieldset.schedule-fields {
 }
 .countdown-control {
   gap: 4px;
+}
+/* Knöpfe brechen in schmalen Karten um, nur Symbol und Auswahl bleiben zusammen */
+.countdown-control > label {
   flex-wrap: nowrap;
 }
 .countdown-control .countdown-badge svg {
@@ -1837,12 +1840,12 @@ fieldset.schedule-fields {
   height: 15px;
 }
 
-/* Kompakte Formulare in den Steuergruppen: alles in einer Zeile, soweit Platz ist */
+/* Kompakte Formulare in den Steuergruppen: in einer Zeile, soweit Platz ist – sonst umbrechen statt über die Karte hinausragen */
 .control-group .pause-control,
-.control-group .pause-control > label {
-  flex-wrap: nowrap;
-}
 .control-group .callback-control {
+  row-gap: 6px;
+}
+.control-group .pause-control > label {
   flex-wrap: nowrap;
 }
 .control-group .callback-control .input {
