@@ -243,9 +243,11 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
         { label: 'Die größte Hürde markieren', minutes: 2 },
       ],
       groupTasks: ['Neukunde', 'Bestandskunde', 'Kunde mit Reklamation'],
+      roles: ['Moderation', 'Zeit', 'Präsentation'],
+      places: ['Tisch am Fenster', 'Besprechungsraum 2', 'Foyer'],
     },
     notes:
-      'Gruppen kommen von der Folie davor. Im Steuerpult „Phasen starten“ – Beamer und Handys heben die laufende Unteraufgabe hervor, jede Gruppe sieht ihre eigene Aufgabe.',
+      'Gruppen kommen von der Folie davor. Im Steuerpult „Phasen starten“ – Beamer und Handys heben die laufende Unteraufgabe hervor, jede Gruppe sieht ihre eigene Aufgabe, ihren Treffpunkt und wer welche Rolle hat. Nach dem Ende steht alles im Fotoprotokoll.',
   },
   {
     type: 'pause',

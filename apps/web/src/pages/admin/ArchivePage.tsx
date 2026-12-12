@@ -1,4 +1,12 @@
-import { isInteractive, type BoardConfig, type BoardSummary, type PublicSlide, type SlideResults, type SlideType } from '@slides/shared';
+import {
+  isInteractive,
+  type BoardConfig,
+  type BoardSummary,
+  type PublicSlide,
+  type SlideResults,
+  type SlideType,
+  type TaskSummary,
+} from '@slides/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CalendarPlus, ChevronUp, FileText, MoreHorizontal, Radio, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
@@ -9,6 +17,7 @@ import { BoardProtocol } from '../../components/board/BoardProtocol.tsx';
 import { ProtocolShare, useFollowup, type ProtocolShareState } from '../../components/protocol/ProtocolShare.tsx';
 import { RunNoteEditor } from '../../components/protocol/RunNoteEditor.tsx';
 import { RunTimes } from '../../components/protocol/RunTimes.tsx';
+import { TaskProtocol } from '../../components/protocol/TaskProtocol.tsx';
 import { SlideResultsView } from '../../components/Results.tsx';
 import { SlideIcon } from '../../components/slideIcons.tsx';
 import { BusyIcon, FullScreenSpinner, useToast } from '../../components/ui.tsx';
@@ -27,6 +36,7 @@ interface ArchiveSlide {
   sentence: string | null;
   board: BoardSummary | null;
   teams: { name: string; members: string[] }[] | null;
+  tasks: TaskSummary | null;
   /** Protokollnotiz der Moderation */
   note: string | null;
 }
@@ -157,6 +167,7 @@ export default function ArchivePage() {
           </div>
           {s.headline && <h2>{s.headline}</h2>}
           {s.sentence && <p className="sentence-preview">{s.sentence}</p>}
+          {s.tasks && <TaskProtocol summary={s.tasks} />}
           {s.board && <BoardProtocol config={s.config as BoardConfig} summary={s.board} results={s.results} />}
           {s.teams && s.teams.length > 0 && (
             <div className="protocol-groups">

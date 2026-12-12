@@ -300,7 +300,7 @@ export const TEMPLATES: PresentationTemplate[] = [
   {
     id: 'training',
     name: 'Schulung mit Wissensquiz',
-    description: 'Zwei Lernblöcke mit Quizfragen und Rangliste, Pause, offene Fragen und Vorher-Nachher-Vergleich.',
+    description: 'Zwei Lernblöcke mit Quizfragen und Rangliste, eine Übung, Pause, offene Fragen und Vorher-Nachher-Vergleich.',
     audience: 'Trainings, Einführungen und Unterweisungen',
     slides: [
       join,
@@ -355,7 +355,23 @@ export const TEMPLATES: PresentationTemplate[] = [
           body: 'Typische Fehler und wie man sie vermeidet\nSchritt für Schritt zum Ergebnis\nTipps für den Alltag',
         },
         notes: 'Inhalte des zweiten Blocks einfügen. Auf die Fragen eingehen, die im Quiz oft falsch beantwortet wurden.',
-        schedule: { plannedMinutes: 25 },
+        schedule: { plannedMinutes: 15 },
+      },
+      {
+        type: 'tasks',
+        config: {
+          title: 'Übung: Anwenden',
+          body: 'Wende das Gelernte an einem Beispiel aus deinem Alltag an.',
+          steps: [
+            { label: 'Aufgabe lesen', minutes: 2 },
+            { label: 'Allein lösen', minutes: 8 },
+            { label: 'Mit der Nachbarin, dem Nachbarn vergleichen', minutes: 3 },
+          ],
+          groups: false,
+        },
+        notes:
+          'Übungsaufgabe in der Beschreibung konkret machen, Arbeitsblatt gern als Unterlage anhängen. Die Phasen starten beim Öffnen der Folie; das Steuerpult zeigt, wer schon alles abgehakt hat.',
+        schedule: { autoCountdown: true },
       },
       {
         type: 'quiz',

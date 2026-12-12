@@ -404,6 +404,181 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     ],
   },
   {
+    id: 'think-pair-share',
+    name: 'Think-Pair-Share',
+    description: 'Erst allein überlegen, dann zu zweit austauschen, dann im Plenum teilen – mit Paaren und Phasen',
+    slides: () => [
+      {
+        type: 'teams',
+        config: { title: 'Paare bilden' },
+        notes:
+          'Alle geben ihren Namen ein, dann im Steuerpult Gruppengröße 2 wählen und einteilen – bei ungerader Zahl entsteht eine Dreiergruppe. Im Raum genügt auch „mit der Nachbarin, dem Nachbarn“.',
+        schedule: { plannedMinutes: 2 },
+      },
+      {
+        type: 'tasks',
+        config: {
+          title: 'Think – Pair – Share',
+          body: 'Wie könnten wir …? Erst jede Person für sich, dann zu zweit, zum Schluss teilen wir im Plenum.',
+          steps: [
+            { label: 'Think: allein überlegen und Stichpunkte notieren', minutes: 3 },
+            { label: 'Pair: zu zweit austauschen und eine Idee auswählen', minutes: 5 },
+            { label: 'Share: im Plenum teilen', minutes: 10 },
+          ],
+          checkable: false,
+        },
+        notes:
+          'Frage in der Beschreibung konkret formulieren. Die Phasen starten beim Öffnen der Folie, Handys vibrieren bei jedem Wechsel. Im Share-Teil nur einige Paare reihum vorstellen lassen – die Zufallsauswahl im Steuerpult hilft.',
+        schedule: { autoCountdown: true },
+      },
+    ],
+  },
+  {
+    id: 'case-work',
+    name: 'Fallarbeit in Gruppen',
+    description: 'Jede Gruppe bearbeitet einen eigenen Fall mit festen Rollen, hält ihre Lösung fest und stellt sie vor',
+    board: 'Fallarbeit',
+    slides: (board) => [
+      {
+        type: 'teams',
+        config: { title: 'Gruppen bilden' },
+        notes: 'Alle geben ihren Namen ein, dann im Steuerpult Gruppengröße 4 wählen und einteilen – vier Rollen, vier Personen.',
+        schedule: { plannedMinutes: 3 },
+      },
+      {
+        type: 'tasks',
+        config: {
+          title: 'Fallarbeit',
+          body: 'Lest euren Fall, findet den Kern des Problems und erarbeitet eine Lösung. Am Ende stellt ihr sie in drei Minuten vor.',
+          steps: [
+            { label: 'Fall lesen', minutes: 5 },
+            { label: 'Problem benennen: Worum geht es wirklich?', minutes: 10 },
+            { label: 'Lösung erarbeiten', minutes: 15 },
+            { label: 'Vorstellung vorbereiten', minutes: 5 },
+          ],
+          groupTasks: ['Fall 1', 'Fall 2', 'Fall 3'],
+          roles: ['Moderation', 'Zeit', 'Protokoll', 'Präsentation'],
+        },
+        notes:
+          'Die Fälle unter „Aufgabe je Gruppe“ kurz benennen und als Unterlagen anhängen. Die Rollen werden in jeder Gruppe verteilt: Moderation hält das Gespräch am Laufen, Zeit achtet auf die Phasen, Protokoll schreibt mit, Präsentation stellt vor.',
+        schedule: { autoCountdown: true },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Eure Lösung in Stichpunkten',
+          task: 'Die Protokoll-Rolle hält die Lösung fest, ein Punkt pro Karte.',
+          maxCards: 5,
+          perTeam: true,
+        },
+        notes:
+          'Danach stellt jede Gruppe ihren Fall und ihre Lösung vor – die Präsentations-Rolle spricht. Die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
+        schedule: {
+          phases: [
+            { label: 'Lösung festhalten', minutes: 5 },
+            { label: 'Ergebnisse vorstellen', minutes: 15 },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: 'stations',
+    name: 'Stationen / World Café',
+    description: 'Gruppen wandern von Station zu Station, jede Runde eine neue Frage – danach sammeln alle ihre Erkenntnisse',
+    board: 'Stationen',
+    slides: (board) => [
+      {
+        type: 'teams',
+        config: { title: 'Gruppen für die Stationen' },
+        notes:
+          'Alle geben ihren Namen ein, dann im Steuerpult drei Gruppen bilden – so viele wie Stationen. Jede Station bekommt einen Tisch oder ein Flipchart, online einen eigenen Breakout-Raum.',
+        schedule: { plannedMinutes: 3 },
+      },
+      {
+        type: 'tasks',
+        config: {
+          title: 'Stationen',
+          body: 'Jede Gruppe beginnt an ihrer Station und wechselt mit jeder Runde zur nächsten. Lest, was die Gruppen vor euch notiert haben, und baut darauf auf.',
+          steps: [
+            { label: 'Runde 1', minutes: 10 },
+            { label: 'Runde 2', minutes: 10 },
+            { label: 'Runde 3', minutes: 10 },
+          ],
+          groupTasks: ['Was läuft gut?', 'Was hindert uns?', 'Was probieren wir aus?'],
+          rotate: true,
+          checkable: false,
+        },
+        notes:
+          'Fragen der Stationen unter „Aufgabe je Gruppe“ anpassen – genauso viele Runden wie Stationen. Jede Gruppe sieht auf dem Handy, wo sie gerade dran ist; mit jeder Phase wechselt die Station. Optional bleibt je Station eine Person als Gastgeberin und fasst für die nächste Gruppe zusammen.',
+        schedule: { autoCountdown: true },
+      },
+      {
+        type: 'board',
+        config: {
+          board,
+          mode: 'collect',
+          prompt: 'Was nehmt ihr aus den Stationen mit?',
+          task: 'Eine Erkenntnis pro Karte.',
+          maxCards: 3,
+        },
+        notes: 'Zurück im Plenum: Jede Person schreibt bis zu drei Erkenntnisse. Karten gemeinsam durchgehen, Muster benennen.',
+        schedule: { plannedMinutes: 10 },
+      },
+    ],
+  },
+  {
+    id: 'reflection',
+    name: 'Einzelreflexion',
+    description: 'Jede Person beantwortet still für sich ein paar Leitfragen und hakt sie ab – ohne Gruppen',
+    slides: () => [
+      {
+        type: 'tasks',
+        config: {
+          title: 'Einzelreflexion',
+          body: 'Nimm dir ein paar Minuten für dich und schreib deine Gedanken auf – auf Papier oder in dein Notizbuch. Niemand sammelt sie ein.',
+          steps: [
+            { label: 'Was habe ich heute gelernt?', minutes: 3 },
+            { label: 'Was hat mich überrascht?', minutes: 2 },
+            { label: 'Was probiere ich als Erstes aus?', minutes: 3 },
+          ],
+          groups: false,
+        },
+        notes:
+          'Ruhe lassen, nicht kommentieren. Die Antworten bleiben bei den Teilnehmenden – das Abhaken zeigt nur, wer schon durch ist. Danach können zwei, drei Freiwillige einen Gedanken teilen.',
+        schedule: { autoCountdown: true },
+      },
+    ],
+  },
+  {
+    id: 'self-study',
+    name: 'Selbstlernphase',
+    description: 'Unterlagen im eigenen Tempo durcharbeiten und abhaken, was erledigt ist – auch als Hausaufgabe',
+    slides: () => [
+      {
+        type: 'tasks',
+        config: {
+          title: 'Selbstlernphase',
+          body: 'Arbeite die Unterlagen in deinem Tempo durch und hake ab, was du erledigt hast. Fragen notierst du für die gemeinsame Runde danach.',
+          steps: [
+            { label: 'Unterlagen lesen', minutes: 15 },
+            { label: 'Übung bearbeiten', minutes: 20 },
+            { label: 'Offene Fragen notieren', minutes: 0 },
+          ],
+          groups: false,
+          checkable: true,
+          doneBy: 'person',
+          releaseOnShow: true,
+        },
+        notes:
+          'Unterlagen (Dateien oder Links) im Editor anhängen – sie werden beim Erreichen der Folie freigegeben. Die letzte Unteraufgabe hat keine feste Zeit: weiterschalten, wenn die meisten fertig sind. Das Steuerpult zeigt, wer noch arbeitet. Als Hausaufgabe: Folie am Ende zeigen, abgehakt wird bis zum nächsten Termin.',
+        schedule: { autoCountdown: true },
+      },
+    ],
+  },
+  {
     id: 'retro',
     name: 'Retro',
     description: 'Schneller Rückblick: Pinnwand Gut / Verbessern / Ideen, daraus Maßnahmen ableiten, punkten und festhalten',

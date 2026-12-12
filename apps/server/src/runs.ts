@@ -35,6 +35,8 @@ import {
   edgeSlide,
   releaseOnShow,
   stepSlide,
+  assignmentAt,
+  taskSummary,
 } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -714,9 +716,9 @@ export async function runResults(db: Db, runId: number) {
   if (!run) return null;
   const state = json<RunState>(run.state);
   const slides = await loadSlides(db, run.presentation_id);
-  const responses = await query<{ slide_id: number; payload: string; round: number }>(
+  const responses = await query<{ slide_id: number; participant_id: number; payload: string; round: number }>(
     db,
-    'SELECT slide_id, payload, round FROM responses WHERE run_id = ?',
+    'SELECT slide_id, participant_id, payload, round FROM responses WHERE run_id = ?',
     [runId],
   );
   const posts = await query<{
@@ -807,6 +809,16 @@ export async function runResults(db: Db, runId: number) {
                   members: ids.flatMap((id) => names.get(id) ?? []).sort((a, b) => a.localeCompare(b, 'de')),
                 }))
               : null,
+          // Aufgabe mit Gruppen der Einteilung davor und Stand des Abhakens
+          tasks:
+            slide.type === 'tasks'
+              ? taskSummary(
+                  slide.config,
+                  assignmentAt(slides, slides.indexOf(slide), state.teams)?.teams ?? null,
+                  own.map((r) => ({ participantId: r.participant_id, payload: json(r.payload) })),
+                  names,
+                )
+              : null,
         };
       }),
     ),
@@ -845,6 +857,19 @@ export async function handoutData(db: Db, token: string) {
       // Nur Sätze, an die wirklich Wörter angehängt wurden
       const start = sentenceStart((s.config as SlideConfigs['sentence']).start);
       return s.sentence && s.sentence !== start ? [{ type: 'sentence', headline: s.headline, sentence: s.sentence }] : [];
+    }
+    if (s.type === 'tasks' && s.tasks) {
+      // Nur die Aufgabe und Zahlen – Gruppen, Namen, Treffpunkte und Unterlagen bleiben draußen
+      const t = s.tasks;
+      return [
+        {
+          type: 'tasks',
+          title: t.title,
+          body: t.body,
+          steps: t.steps,
+          finished: t.checkable ? t.finished.length + t.finishedUnnamed : null,
+        },
+      ];
     }
     if (s.type === 'board') return s.board ? handoutBoard(s.config as SlideConfigs['board'], s.board, s.results, s.headline) : [];
     if (!s.results || s.results.voters === 0) return [];

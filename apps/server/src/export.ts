@@ -216,7 +216,9 @@ function describe(slide: Slide, payload: unknown, label: (key: string) => string
     case 'tasks': {
       const done = (payload as ResponsePayloads['tasks']).done;
       const steps = slide.config.steps;
-      return [done.map((i) => steps[i]?.label ?? `#${i + 1}`).join(' | ') || '–', done.length >= steps.length ? 'Fertig' : 'Abgehakt'];
+      // Haken auf später gelöschten Unteraufgaben zählen nicht zum Fertig-Sein
+      const valid = new Set(done.filter((i) => i >= 0 && i < steps.length));
+      return [done.map((i) => steps[i]?.label ?? `#${i + 1}`).join(' | ') || '–', valid.size >= steps.length ? 'Fertig' : 'Abgehakt'];
     }
     case 'teams': {
       const tag = (payload as ResponsePayloads['teams']).tag;

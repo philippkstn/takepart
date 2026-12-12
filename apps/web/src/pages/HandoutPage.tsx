@@ -4,6 +4,7 @@ import { Printer } from 'lucide-react';
 import { useParams } from 'react-router';
 import { LegalLinks } from '../components/LegalLinks.tsx';
 import { SlideResultsView } from '../components/Results.tsx';
+import { TaskStepTable } from '../components/protocol/TaskProtocol.tsx';
 import { BrandMark, FullScreenSpinner } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { brandStyle } from '../lib/brand.ts';
@@ -107,6 +108,21 @@ export default function HandoutPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+            {s.type === 'tasks' && (
+              <div className="handout-card">
+                <span className="label">
+                  Aufgabe
+                  {s.finished !== null && ` · ${s.finished} ${s.finished === 1 ? 'Person' : 'Personen'} fertig`}
+                </span>
+                {s.title && <h2>{s.title}</h2>}
+                {s.body && (
+                  <p className="muted" style={{ whiteSpace: 'pre-wrap' }}>
+                    {s.body}
+                  </p>
+                )}
+                <TaskStepTable steps={s.steps} />
               </div>
             )}
             {s.type === 'results' && (
