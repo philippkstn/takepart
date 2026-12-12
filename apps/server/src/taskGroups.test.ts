@@ -54,7 +54,7 @@ const names = new Map([
   [21, 'Dora'],
 ]);
 
-function snap(state: Partial<RunState> = {}, at = now): Snapshot {
+function snap(state: Partial<RunState> = {}, at = now, list: Slide[] = slides): Snapshot {
   const runState: RunState = {
     ...initialRunState(3),
     teams: {
@@ -66,7 +66,7 @@ function snap(state: Partial<RunState> = {}, at = now): Snapshot {
     downloads: [3],
     ...state,
   };
-  const index = slides.findIndex((s) => s.id === runState.slideId);
+  const index = list.findIndex((s) => s.id === runState.slideId);
   return {
     run: {
       id: 1,
@@ -84,10 +84,10 @@ function snap(state: Partial<RunState> = {}, at = now): Snapshot {
       rehearsal: false,
       fakeParticipants: 0,
     },
-    slides,
+    slides: list,
     notes: '',
     schedule: new Map(),
-    current: slides[index] ?? null,
+    current: list[index] ?? null,
     index,
     responses: [],
     posts: [],
@@ -152,6 +152,13 @@ describe('Aufgaben-Folie: Gruppen sehen nur das Eigene', () => {
     for (const secret of [FILE_A, FILE_B, FILE_LATER, ZOOM_A]) expect(json).not.toContain(secret);
     expect(view.taskGroups?.map((g) => g.place)).toEqual([null, ROOM_B]);
     expect(view.taskGroups?.some((g) => g.memberRoles)).toBe(false);
+  });
+
+  it('Beamer: auch Text mit eingebettetem Link bleibt weg', () => {
+    const mixed = { ...tasksSlide, config: { ...tasksSlide.config, places: ['Zoom: https://zoom.us/j/9?pwd=x', ROOM_B] } } as Slide;
+    const view = displayView(snap({}, now, [slides[0]!, mixed, slides[2]!]), 5);
+    expect(JSON.stringify(view)).not.toContain('zoom.us');
+    expect(view.taskGroups?.map((g) => g.place)).toEqual([null, ROOM_B]);
   });
 
   it('Steuerpult: Treffpunkte vollständig, Rollen je Mitglied', () => {

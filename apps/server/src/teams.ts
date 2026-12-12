@@ -4,7 +4,6 @@ import {
   finishedIds,
   groupPlace,
   groupTask,
-  placeUrl,
   roleSeed,
   taskRoles,
   teamIndexOf,
@@ -197,7 +196,7 @@ export function taskGroupsView(snap: Snapshot, host = true): TaskGroupView[] | n
       finishedNames: named(ids.filter((id) => done.has(id))),
       index: i,
       // Beamer: Räume ja, Links nicht (sinnlos auf der Leinwand, und Zugangsdaten gehören nicht an die Wand)
-      place: place !== null && (host || placeUrl(place) === null) ? place : null,
+      place: place !== null && (host || !/https?:\/\//i.test(place)) ? place : null,
       ...(byId && { memberRoles: people.map((p) => byId.get(p.id) ?? []) }),
     };
   });

@@ -864,6 +864,7 @@ function TaskGroupFields({ value, onChange }: { value: SlideConfigs['tasks']; on
         options={roles}
         min={0}
         max={MAX_TASK_ROLES}
+        maxLength={40}
         placeholder="Rolle"
         onChange={(next) => onChange({ ...value, roles: next })}
       />
@@ -938,7 +939,7 @@ function TaskTargetSelects({
       <select
         className="select"
         aria-label="Ab wann"
-        value={current?.step ?? ''}
+        value={current?.step == null ? '' : Math.min(current.step, value.steps.length - 1)}
         onChange={(e) => set(current?.group ?? null, num(e.target.value))}
       >
         <option value="">Sofort</option>
