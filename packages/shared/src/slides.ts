@@ -334,7 +334,18 @@ export const downloadConfig = z.object({
 export const MAX_TASK_STEPS = 8;
 export const taskStep = z.object({
   label: z.string().trim().min(1, 'Unteraufgabe darf nicht leer sein').max(120),
-  minutes: z.number().int().min(1).max(120).default(5),
+  /** 0 = ohne feste Zeit: die Phase läuft, bis die Moderation weiterschaltet */
+  minutes: z.number().int().min(0).max(120).default(5),
+});
+export const MAX_TASK_ROLES = 6;
+/**
+ * Unterlage nur für eine Gruppe und/oder ab einer Unteraufgabe. `key` = `downloadItemKey`
+ * (Datei `f:<Kennung>`, Link `l:<Prüfsumme der Adresse>`); `group`/`step` = Index, null = alle.
+ */
+export const taskDownloadTarget = z.object({
+  key: z.string().min(3).max(40),
+  group: z.number().int().min(0).max(11).nullable().default(null),
+  step: z.number().int().min(0).max(MAX_TASK_STEPS - 1).nullable().default(null),
 });
 export const tasksConfig = z.object({
   title: text(200).default('Aufgabe'),
@@ -357,8 +368,20 @@ export const tasksConfig = z.object({
   groups: z.boolean().default(true),
   /** Aufgabe je Gruppe (reihum: Gruppe 1 → erste, Gruppe 2 → zweite …); leer = alle dasselbe */
   groupTasks: z.array(z.string().trim().min(1, 'Aufgabe darf nicht leer sein').max(120)).max(12).default([]),
+  /** Aufgaben je Gruppe wechseln mit jeder Unteraufgabe reihum (Stationen, World Café) */
+  rotate: z.boolean().default(false),
+  /** Rollen in jeder Gruppe (Moderation, Zeit, Protokoll …), automatisch verteilt */
+  roles: z.array(shortLabel(40)).max(MAX_TASK_ROLES).default([]),
+  /** Treffpunkt je Gruppe (Raum oder Teams-/Zoom-Link), reihum wie `groupTasks` */
+  places: z.array(text(300)).max(12).default([]),
+  /** Abhaken: aus = nur anzeigen (Aufgabe, Zeitleiste, Unterlagen), keine Fertig-Zählung */
+  checkable: z.boolean().default(true),
+  /** Wer fertig meldet: jede Person für sich oder die Gruppe als Ganzes (nur mit Gruppen) */
+  doneBy: z.enum(['person', 'group']).default('person'),
   files: z.array(downloadFile).max(MAX_DOWNLOAD_FILES).default([]),
   links: z.array(downloadLink).max(MAX_DOWNLOAD_FILES).default([]),
+  /** Unterlagen nur für eine Gruppe bzw. ab einer Unteraufgabe; ohne Eintrag für alle */
+  targets: z.array(taskDownloadTarget).max(MAX_DOWNLOAD_FILES * 2).default([]),
   releaseOnShow: z.boolean().default(false),
 });
 
