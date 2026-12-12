@@ -132,3 +132,50 @@ describe('Protokoll ohne Namen', () => {
     expect(anon.steps).toEqual(full.steps);
   });
 });
+
+describe('Fertig je Gruppe (doneBy: group)', () => {
+  const byGroup = (): TaskSummaryConfig => ({ ...old(), doneBy: 'group' }) as TaskSummaryConfig;
+
+  it('zählt Gruppen statt Personen: eine Unteraufgabe ist erledigt, sobald ein Mitglied sie abgehakt hat', () => {
+    // Gruppe 1: Anna hat alles → fertig; Gruppe 2: Cem hat 0 und 1 → nicht fertig
+    const s = taskSummary(byGroup(), assignment, rows, names);
+    expect(s.byGroup).toBe(true);
+    expect(s.steps.map((x) => x.done)).toEqual([2, 2, 1]);
+    expect(s.groups!.map((g) => g.finished)).toEqual([3, 0]);
+    expect(s.finished).toEqual(['Gruppe 1']);
+    expect(s.finishedUnnamed).toBe(0);
+  });
+
+  it('eine Gruppe ist fertig, auch wenn jedes Mitglied nur einen Teil abgehakt hat', () => {
+    const split = [
+      { participantId: 3, payload: { done: [0, 1] } },
+      { participantId: 4, payload: { done: [2] } },
+    ];
+    const s = taskSummary(byGroup(), assignment, split, names);
+    expect(s.groups![1]!.finished).toBe(2);
+    expect(s.finished).toEqual(['Gruppe 2']);
+  });
+
+  it('ohne Einteilung oder bei Einzelarbeit zählt wieder jede Person', () => {
+    expect(taskSummary(byGroup(), null, rows, names)).toMatchObject({ byGroup: false, finished: ['Anna'] });
+    expect(taskSummary({ ...byGroup(), groups: false }, assignment, rows, names)).toMatchObject({ byGroup: false, finished: ['Anna'] });
+  });
+});
+
+describe('Rollen im Protokoll', () => {
+  const roles = ['Moderation', 'Zeit', 'Protokoll'];
+
+  it('jede Rolle genau einmal je Gruppe, passend zu den Mitgliedern', () => {
+    const s = taskSummary({ ...old(), roles } as TaskSummaryConfig, assignment, rows, names, { slideId: 7 });
+    for (const g of s.groups!) {
+      expect(g.memberRoles).toHaveLength(g.members.length);
+      expect(g.memberRoles!.flat().sort()).toEqual([...roles].sort());
+    }
+  });
+
+  it('ohne Rollen kein Feld; ohne Namen keine Rollen', () => {
+    expect(taskSummary(old(), assignment, rows, names).groups![0]!.memberRoles).toBeUndefined();
+    const anon = anonymousTaskSummary(taskSummary({ ...old(), roles } as TaskSummaryConfig, assignment, rows, names, { slideId: 7 }));
+    expect(anon.groups!.every((g) => g.memberRoles === undefined)).toBe(true);
+  });
+});

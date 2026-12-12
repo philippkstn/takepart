@@ -1,5 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { anonymousTaskSummary, publicDownloadConfig, publicTasksConfig, type BoardSummary, type SlideConfigs, type SlideResults } from '@slides/shared';
+import {
+  anonymousTaskSummary,
+  publicDownloadConfig,
+  publicTasksConfig,
+  type BoardSummary,
+  type SlideConfigs,
+  type SlideResults,
+  type TaskSummary,
+} from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
@@ -122,7 +130,7 @@ export function publicProtocol(data: RunResults, names: boolean, withSlides = fa
       teams: s.teams
         ? s.teams.map((t) => (names ? { name: t.name, members: t.members } : { name: t.name, members: [], size: t.members.length }))
         : null,
-      tasks: s.tasks && !names ? anonymousTaskSummary(s.tasks) : s.tasks,
+      tasks: s.tasks ? publicTaskSummary(names ? s.tasks : anonymousTaskSummary(s.tasks)) : s.tasks,
     };
   });
   return {
@@ -134,6 +142,14 @@ export function publicProtocol(data: RunResults, names: boolean, withSlides = fa
     names,
     withSlides,
     slides,
+  };
+}
+
+/** Geteilter Link: Treffpunkte mit Teams-/Zoom-Adresse sind Zugänge – nur Räume als Text bleiben */
+function publicTaskSummary(summary: TaskSummary): TaskSummary {
+  return {
+    ...summary,
+    groups: summary.groups?.map((g) => ({ ...g, place: g.place && /https?:\/\//i.test(g.place) ? null : g.place })) ?? null,
   };
 }
 

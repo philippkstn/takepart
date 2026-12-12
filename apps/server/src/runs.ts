@@ -822,6 +822,7 @@ export async function runResults(db: Db, runId: number) {
                   assignmentAt(slides, slides.indexOf(slide), state.teams)?.teams ?? null,
                   own.map((r) => ({ participantId: r.participant_id, payload: json(r.payload) })),
                   names,
+                  { slideId: slide.id },
                 )
               : null,
         };

@@ -111,6 +111,18 @@ describe('geteiltes Fotoprotokoll', () => {
     expect(text).toContain('Raum 2');
   });
 
+  it('Aufgabe: Treffpunkt mit Teams-/Zoom-Link geht nicht hinaus, Räume bleiben', () => {
+    const data = run();
+    const tasks = data.slides[2]!.tasks!;
+    data.slides[2]!.tasks = {
+      ...tasks,
+      groups: [...tasks.groups!, { ...tasks.groups![0]!, name: 'Gruppe 2', place: 'Online: https://teams.example/meet/geheim' }],
+    };
+    const text = JSON.stringify(publicProtocol(data, true, false));
+    expect(text).not.toContain('teams.example');
+    expect(text).toContain('Raum 2');
+  });
+
   it('Aufgabe mit „Namen weglassen“: keine Namen, Zahlen bleiben', () => {
     const data = publicProtocol(run(), false, false);
     const text = JSON.stringify(data);
