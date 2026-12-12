@@ -30,14 +30,13 @@ import {
   type AnytimeSlide,
   stepSlide,
   releasedDownloads,
-  taskOpen,
-  taskProgress,
   downloadStats,
   usesGroups,
 } from '@slides/shared';
 import { buildBoardView } from './board.ts';
 import { breakoutPosts, breakoutView, myTeamView } from './breakout.ts';
 import { participantTeam, taskGroupsView, teamsView } from './teams.ts';
+import { participantTaskView, taskHelpView, taskOpenView, taskProgressView, withTaskChecks } from './tasks.ts';
 import { displayTurns, participantTurn, turnsHostView } from './turns.ts';
 import { displayPause, participantPause, pauseStats } from './pause.ts';
 import { displayPicked, hostSignals, participantModeration, pickerView, presenceView, type PresenceConnections } from './moderation.ts';
@@ -296,6 +295,7 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     callback: activeCallback(state.callback, snap.now),
     announcement: activeAnnouncement(state.announcement, snap.now),
     recall: snap.recall ? snap.recall.filter((c) => c.participantId === participantId).map((c) => c.text) : null,
+    task: participantTaskView(snap, participantId),
   };
 }
 
@@ -351,8 +351,8 @@ export function displayView(snap: Snapshot, participants: number, rejoin = false
     board: boardViewOf(snap),
     countdown: state.countdown ?? null,
     teams: teamsView(snap, false),
-    taskGroups: taskGroupsView(snap),
-    taskProgress: snap.current?.type === 'tasks' ? taskProgress(snap.current.config, snap.responses, snap.names) : null,
+    taskGroups: withTaskChecks(snap, taskGroupsView(snap)),
+    taskProgress: taskProgressView(snap),
     pause: displayPause(snap),
     picked: displayPicked(snap),
     turns: displayTurns(snap),
@@ -405,10 +405,11 @@ export function hostView(
     blank: state.blank ?? null,
     board: boardViewOf(snap),
     countdown: state.countdown ?? null,
-    taskOpen: snap.current?.type === 'tasks' ? taskOpen(snap.current.config, snap.responses, snap.names) : null,
+    taskOpen: taskOpenView(snap),
+    taskHelp: taskHelpView(snap),
     teams: teamsView(snap, true),
-    taskGroups: taskGroupsView(snap),
-    taskProgress: snap.current?.type === 'tasks' ? taskProgress(snap.current.config, snap.responses, snap.names) : null,
+    taskGroups: withTaskChecks(snap, taskGroupsView(snap)),
+    taskProgress: taskProgressView(snap),
     pause: displayPause(snap),
     pauseStats: pauseStats(state, participants),
     callback: activeCallback(state.callback, snap.now),

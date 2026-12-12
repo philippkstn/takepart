@@ -46,6 +46,7 @@ import { applyPauseCommand, endPause, startSlidePause } from './pause.ts';
 import { applyModerationCommand, isModerationCommand } from './moderation.ts';
 import { applyTurnsCommand, isTurnsCommand } from './turns.ts';
 import { applyBreakoutCommand } from './breakout.ts';
+import { applyTaskHelpCommand } from './tasks.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
 import { applyBoardOp, boardSummary, clearBoardSlide } from './board.ts';
 import { exec, isDuplicateKey, json, one, query, transaction, type Db } from './db.ts';
@@ -264,6 +265,10 @@ export function applyCommand(
       break;
     case 'callback':
       applyBreakoutCommand(s, cmd, now);
+      break;
+    case 'task-help-clear':
+      assertSlide(cmd.slideId);
+      applyTaskHelpCommand(s, cmd, now);
       break;
     case 'announce':
       s.announcement = cmd.text ? { text: cmd.text, at: now } : null;

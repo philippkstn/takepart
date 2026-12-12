@@ -1,6 +1,6 @@
-import { currentPhase, type Countdown } from '@slides/shared';
+import { countdownStatus, type Countdown } from '@slides/shared';
 import { Timer } from 'lucide-react';
-import { useCountdown } from '../lib/live.ts';
+import { useServerNow } from '../lib/serverNow.ts';
 
 export function formatRemaining(ms: number): string {
   const total = Math.ceil(ms / 1000);
@@ -21,11 +21,10 @@ export function formatMinutes(seconds: number): string {
  * Phasen: Restzeit und Bezeichnung der aktuellen Phase.
  */
 export function CountdownBadge({ countdown, offset, className = '' }: { countdown: Countdown | null; offset: number; className?: string }) {
-  const remaining = useCountdown(countdown?.endsAt ?? null, offset);
-  if (!countdown || remaining === null) return null;
-  const done = remaining <= 0;
-  const phase = currentPhase(countdown, countdown.endsAt - remaining);
-  const phaseLeft = phase ? Math.max(0, phase.endsAt - (countdown.endsAt - remaining)) : remaining;
+  const now = useServerNow(offset, !!countdown, 200);
+  if (!countdown) return null;
+  // Aus Serverzeit statt aus `endsAt`: eine offene Phase (ohne feste Zeit) läuft nie ab
+  const { phase, done, left } = countdownStatus(countdown, now);
   return (
     <span
       className={`countdown-badge ${done ? 'is-done' : ''} ${className}`}
@@ -39,7 +38,7 @@ export function CountdownBadge({ countdown, offset, className = '' }: { countdow
           {phase.label} <span className="countdown-phase-count tabular">{`${phase.index + 1}/${phase.count}`}</span>
         </span>
       )}
-      <span className="tabular">{done ? 'Zeit ist um' : formatRemaining(phaseLeft)}</span>
+      <span className="tabular">{done ? 'Zeit ist um' : left === null ? 'offen' : formatRemaining(left)}</span>
     </span>
   );
 }

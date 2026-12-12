@@ -13,6 +13,7 @@ import {
   type HostView,
   type Slide,
   usesGroups,
+  isCheckable,
 } from '@slides/shared';
 import {
   ArrowLeft,
@@ -67,6 +68,7 @@ import { useRequireHost } from './AdminLayout.tsx';
 import { BoardPanel } from './BoardPanel.tsx';
 import { CallbackControl, hasTeams } from '../../components/board/Breakout.tsx';
 import { TeamsPanel } from './TeamsPanel.tsx';
+import { TaskHelpList } from './TaskHelp.tsx';
 import { HostToasts, PickerControl, PresenceButton, SignalsBar } from './ModerationTools.tsx';
 import { AnnounceControl } from './AnnounceControl.tsx';
 import { InboxButton } from './InboxButton.tsx';
@@ -1073,6 +1075,7 @@ function TasksPanel({
         offset={offset}
         counts={view.taskProgress?.steps}
       />
+      <TaskHelpList view={view} slideId={slide.id} command={command} offset={offset} />
       {view.taskProgress && <TaskFinished progress={view.taskProgress} />}
       {view.taskOpen && view.taskOpen.length > 0 && (
         <section className="task-finished">
@@ -1102,7 +1105,11 @@ function TasksPanel({
                   <span className="task-group-members">
                     {g.members.length === 0
                       ? 'noch niemand'
-                      : `${g.finished} von ${g.members.length} fertig${g.finishedNames.length > 0 ? `: ${g.finishedNames.join(', ')}` : ''} · ${g.members.join(', ')}`}
+                      : !isCheckable(slide.config)
+                        ? g.members.join(', ')
+                        : g.stepsDone !== undefined
+                          ? `${g.stepsDone} von ${slide.config.steps.length} Unteraufgaben · ${g.members.join(', ')}`
+                          : `${g.finished} von ${g.members.length} fertig${g.finishedNames.length > 0 ? `: ${g.finishedNames.join(', ')}` : ''} · ${g.members.join(', ')}`}
                   </span>
                 </li>
               ))}
@@ -1122,6 +1129,12 @@ function TasksPanel({
           </div>
         ))}
       {files.length + links.length > 0 && <DownloadRelease view={view} slide={slide} command={command} busy={busy} primary={false} />}
+      {usesGroups(slide.config) && hasTeams(view) && (
+        <div className="stack-s">
+          <span className="label">Sammelruf</span>
+          <CallbackControl view={view} command={command} offset={offset} />
+        </div>
+      )}
     </div>
   );
 }
@@ -1234,13 +1247,15 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
             <SkipForward /> {lastPhase ? 'Phase beenden' : 'Nächste Phase'}
           </button>
         )}
-        <button
-          className="btn btn-small"
-          onClick={() => void command({ action: 'countdown-extend', seconds: 60 })}
-          title={running.phases?.length ? 'Eine Minute mehr für die aktuelle Phase' : 'Eine Minute mehr'}
-        >
-          +1 Min.
-        </button>
+        {!phase?.open && (
+          <button
+            className="btn btn-small"
+            onClick={() => void command({ action: 'countdown-extend', seconds: 60 })}
+            title={running.phases?.length ? 'Eine Minute mehr für die aktuelle Phase' : 'Eine Minute mehr'}
+          >
+            +1 Min.
+          </button>
+        )}
         <button className="btn btn-small" onClick={() => void command({ action: 'countdown', seconds: null })}>
           <X /> Timer aus
         </button>

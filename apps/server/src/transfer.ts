@@ -220,6 +220,8 @@ export function remapState(state: RunState, slides: IdMap, posts: IdMap, partici
     blank: null,
     pause: null,
     pauseVotes: undefined,
+    // Hilferufe der Aufgaben-Folie gelten nur während der Durchführung (Schlüssel enthalten Teilnehmer-IDs)
+    taskHelp: undefined,
   };
 }
 

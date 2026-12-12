@@ -44,7 +44,7 @@ export function SlideCountdownButton({ view, command }: { view: HostView; comman
   const label = phases.length > 0 ? `Phasen starten (${phases.length})` : `${summary.plannedMinutes} Min. starten`;
   const title =
     phases.length > 0
-      ? phases.map((p, i) => `${i + 1}. ${p.label || `Phase ${i + 1}`} – ${p.minutes} Min.`).join('\n')
+      ? phases.map((p, i) => `${i + 1}. ${p.label || `Phase ${i + 1}`} – ${p.minutes > 0 ? `${p.minutes} Min.` : 'offen'}`).join('\n')
       : 'Geplante Dauer dieser Folie als Countdown';
   return (
     <button className="btn btn-small" title={title} onClick={() => void command({ action: 'countdown-slide', slideId: view.slide!.id })}>

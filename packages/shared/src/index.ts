@@ -36,3 +36,4 @@ export * from './syncEntries.ts';
 export * from './downloads.ts';
 export * from './presentationList.ts';
 export * from './tasks.ts';
+export * from './taskChecks.ts';

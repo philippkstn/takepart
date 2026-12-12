@@ -37,7 +37,7 @@ export function SignalsBar({ view, offset, command }: { view: HostView; offset: 
 
 /**
  * Stille Hinweise (ohne Ton) im Steuerpult, damit nichts übersehen wird: neue
- * Handzeichen, neue Fragen im Q&A und Gruppen, die sich fertig melden. Was beim
+ * Handzeichen, neue Fragen im Q&A, Hilferufe auf Aufgaben-Folien und Gruppen, die sich fertig melden. Was beim
  * Öffnen des Steuerpults oder einer Folie schon da ist, zählt nicht als neu.
  */
 export function HostToasts({ view }: { view: HostView }) {
@@ -72,6 +72,12 @@ export function HostToasts({ view }: { view: HostView }) {
     const { box, p } = quiet[0]!;
     const what = box.kind === 'qa' ? (p.status === 'pending' ? 'Neue Frage zur Freigabe' : 'Neue Frage') : 'Neu auf dem Parkplatz';
     toast(`${what} – ${p.authorName ?? 'ohne Namen'}: ${p.text.length > 60 ? `${p.text.slice(0, 57)} …` : p.text}`);
+  });
+
+  // Aufgaben-Folie: „Wir brauchen Hilfe“ – erneutes Rufen nach „Erledigt“ zählt (neuer Zeitpunkt)
+  const help = (view.taskHelp ?? []).map((e) => ({ key: `${e.key}:${e.since}`, e }));
+  useFresh(`help:${slide?.id ?? ''}`, help, (fresh) => {
+    toast(fresh.length === 1 ? `Braucht Hilfe – ${fresh[0]!.e.label}` : `${fresh.length} brauchen Hilfe`);
   });
 
   const teams = (view.board?.breakout?.teams ?? []).filter((t) => t.done).map((t) => ({ key: String(t.index), t }));

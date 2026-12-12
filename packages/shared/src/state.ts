@@ -4,6 +4,7 @@ import { BOARD_KEY } from './board.ts';
 import type { Callback } from './breakout.ts';
 import type { DownloadItem, DownloadStats, PublicDownloadConfig, PublicTasksConfig } from './downloads.ts';
 import type { TaskOpenPerson, TaskProgress } from './tasks.ts';
+import type { TaskHelpEntry, TaskHelpStore } from './taskChecks.ts';
 import { participantName } from './responses.ts';
 import {
   BOARD_RIGHTS,
@@ -96,6 +97,8 @@ export interface RunState {
   teamDone?: Record<string, number[]>;
   /** Sammelruf „Alle zurück ins Plenum“ */
   callback?: Callback | null;
+  /** Aufgaben-Folie: „Wir brauchen Hilfe“ je Folie und Gruppe/Person (siehe taskChecks.ts) */
+  taskHelp?: TaskHelpStore;
   /** Rundruf: Nachricht der Moderation als Hinweis auf allen Handys */
   announcement?: Announcement | null;
   /** Reihum: feste Redereihenfolge für die ganze Durchführung */
@@ -187,6 +190,12 @@ export interface Countdown {
 export interface CountdownPhase {
   label: string;
   seconds: number;
+  /**
+   * Ohne feste Zeit (Unteraufgabe mit 0 Minuten): Ist die Phase erreicht, bleibt sie aktuell,
+   * bis die Moderation weiterschaltet (`skipPhase` trägt dann die verstrichene Zeit als Dauer
+   * ein und nimmt das Kennzeichen weg). `seconds` ist bis dahin 0.
+   */
+  open?: boolean;
 }
 
 export function initialRunState(firstSlideId: number | null): RunState {
@@ -320,6 +329,8 @@ export const hostCommand = z.discriminatedUnion('action', [
       })
       .nullable(),
   }),
+  /** Aufgaben-Folie: Hilferuf einer Gruppe bzw. Person als erledigt markieren */
+  z.object({ action: z.literal('task-help-clear'), slideId: z.number().int(), key: z.string().regex(/^[gp]\d{1,10}$/) }),
   /** Rundruf an alle Handys (null zieht ihn zurück) */
   z.object({
     action: z.literal('announce'),
@@ -610,6 +621,17 @@ export interface ParticipantView {
   myTurn?: MyTurnView | null;
   /** Feedback mit Rückblick: eigene Karten der genannten Wand (z. B. Erwartungen vom Anfang) */
   recall?: string[] | null;
+  /** Aufgaben-Folie: Haken (bei „die Gruppe meldet fertig“ der gemeinsame Stand der eigenen Gruppe) und eigener Hilferuf */
+  task?: ParticipantTaskView | null;
+}
+
+export interface ParticipantTaskView {
+  /** Abgehakte Unteraufgaben – eigene bzw. die der eigenen Gruppe */
+  done: number[];
+  /** Die Gruppe meldet gemeinsam fertig */
+  byGroup: boolean;
+  /** Hilfe gerufen (von der eigenen Gruppe bzw. von einem selbst) */
+  help: boolean;
 }
 
 export interface ParticipantPause extends Pause {
@@ -661,6 +683,8 @@ export interface TaskGroupView {
   finished: number;
   /** Namen der fertigen Mitglieder (Teilmenge von `members`) */
   finishedNames: string[];
+  /** Die Gruppe meldet gemeinsam fertig: abgehakte Unteraufgaben der Gruppe (sonst fehlt das Feld) */
+  stepsDone?: number;
 }
 
 export interface ParticipantTeam {
@@ -739,6 +763,8 @@ export interface HostView extends Omit<DisplayView, 'kind' | 'slide' | 'leaderbo
   kind: 'host';
   /** Aufgaben-Folie: wer (mit Namen) noch nicht alles abgehakt hat – nie Beamer oder Handys */
   taskOpen?: TaskOpenPerson[] | null;
+  /** Aufgaben-Folie: wer Hilfe braucht (seit wann) – nie Beamer oder Handys */
+  taskHelp?: TaskHelpEntry[] | null;
   slide: Slide | null;
   state: RunState;
   displayToken: string;

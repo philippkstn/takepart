@@ -8,7 +8,7 @@ export function momentText(moment: CountdownMoment): { title: string; detail: st
     case 'phase':
       return {
         title: `Jetzt: ${moment.phase.label}`,
-        detail: `Phase ${moment.phase.index + 1} von ${moment.phase.count} · ${formatMinutes(moment.phase.seconds)}`,
+        detail: `Phase ${moment.phase.index + 1} von ${moment.phase.count} · ${moment.phase.open ? 'ohne feste Zeit' : formatMinutes(moment.phase.seconds)}`,
       };
     case 'warning':
       return phase?.next
