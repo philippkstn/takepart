@@ -136,19 +136,25 @@ async function syncVisibility(options: SyncOptions, pptx: File, hash: string): P
     const hidden = key ? hiddenOf.get(key) : undefined;
     return hidden === undefined ? [] : [{ slideId: s.id, skipped: hidden }];
   });
-  // Das PDF ist unverändert, also jede verknüpfte Seite: Prüfsummen aus einem älteren Verfahren
-  // (aus dem Bild) durch die aus der PPTX ersetzen – sonst liest der nächste echte Abgleich alles neu ein
+  // Einmalige Umstellung: Prüfsummen aus dem älteren Verfahren (aus dem Bild) durch die aus der PPTX
+  // ersetzen – sonst liest der nächste echte Abgleich alles neu ein. Nur solange keine Folie schon eine
+  // neue trägt: Danach hieße eine Abweichung bei gleichem PDF eine echte Änderung (Notizen,
+  // Animationen), die nicht still als „unverändert“ gelten darf. Ohne Prüfsumme (`NULL` nach
+  // „Folienbilder aktualisieren“) bleibt die Folie zum Neueinlesen markiert.
   const slideOfKey = new Map(info.flatMap((s) => (s.sourceKey ? [[s.sourceKey, s] as const] : [])));
-  const hashes = (
+  const candidates = (
     await Promise.all(
       options.slides.map(async (s) => {
         const key = options.sources[s.id]?.key;
         const slide = key ? slideOfKey.get(key) : undefined;
-        const pageHash = slide ? await sourcePageHash(slide, slide.notes) : null;
-        return pageHash && pageHash !== options.sources[s.id]?.hash ? [{ slideId: s.id, pageHash }] : [];
+        const stored = options.sources[s.id]?.hash ?? null;
+        const pageHash = slide && stored ? await sourcePageHash(slide, slide.notes) : null;
+        return pageHash ? [{ slideId: s.id, pageHash, stored }] : [];
       }),
     )
   ).flat();
+  const migrated = candidates.some((c) => c.pageHash === c.stored);
+  const hashes = migrated ? [] : candidates.map(({ slideId, pageHash }) => ({ slideId, pageHash }));
   if (skipped.length === 0 && hashes.length === 0) return { hidden: 0, shown: 0 };
   try {
     const res = await api<{ hidden?: number; shown?: number }>(`/api/presentations/${options.presentationId}/source/apply`, {

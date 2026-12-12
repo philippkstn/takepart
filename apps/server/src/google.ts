@@ -444,12 +444,13 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         [id],
       );
       if (!locked || locked.synced_hash !== body.baseHash) return { error: 'Die Präsentation wurde gerade schon abgeglichen', status: 409 };
-      const rows = await query<{ id: number; type: string; config: string; source_hash: string | null }>(
+      const rows = await query<{ id: number; type: string; config: string; source_hash: string | null; notes: string | null }>(
         conn,
-        'SELECT id, type, config, source_hash FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE',
+        'SELECT id, type, config, source_hash, notes FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE',
         [id],
       );
       const pageHashes = new Map(rows.map((r) => [r.id, r.source_hash]));
+      const notesOf = new Map(rows.map((r) => [r.id, r.notes]));
       const images = new Map(rows.filter((r) => r.type === 'image').map((r) => [r.id, json<Record<string, unknown>>(r.config)]));
       if (
         [
@@ -478,14 +479,23 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       const overridden: number[] = [];
       for (const it of body.replace) {
         // Bytegleiche Seite („Jetzt abgleichen“ liest alles neu ein): Bild behalten, nur echte Änderungen schreiben
-        const samePage = samePdf || pageHashes.get(it.slideId) === it.pageHash;
+        // (nicht ohne gespeicherte Prüfsumme – „Folienbilder aktualisieren“ markiert so zum Neueinlesen)
+        const samePage = (samePdf && !!pageHashes.get(it.slideId)) || pageHashes.get(it.slideId) === it.pageHash;
         const old = images.get(it.slideId)!;
         const manual = manualBuildsOutcome(old, it, samePage);
         if (manual === 'review') review.push(it.slideId);
         if (manual === 'replaced') overridden.push(it.slideId);
         const config = syncedImageConfig(old, it, samePage);
         if (!config) {
-          await exec(conn, 'UPDATE slides SET source_key = ?, source_hash = COALESCE(?, source_hash) WHERE id = ?', [it.sourceKey, it.pageHash, it.slideId]);
+          // Bild und Animationen gleich – Notizen können sich trotzdem geändert haben (das PDF enthält sie nicht)
+          const notesChanged = it.notes !== '' && it.notes !== (notesOf.get(it.slideId) ?? '');
+          await exec(
+            conn,
+            `UPDATE slides SET source_key = ?, source_hash = COALESCE(?, source_hash), notes = IF(? = '', notes, ?),
+               rev = rev + ? WHERE id = ?`,
+            [it.sourceKey, it.pageHash, it.notes, it.notes, notesChanged ? 1 : 0, it.slideId],
+          );
+          if (notesChanged) replaced++;
           continue;
         }
         // Die Quelle (Google/PowerPoint) bestimmt die Notizen, sobald dort welche stehen
@@ -500,7 +510,9 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       for (const k of body.keys) await exec(conn, 'UPDATE slides SET source_key = ? WHERE id = ?', [k.sourceKey, k.slideId]);
       if (samePdf) {
         for (const h of body.hashes) {
-          if (images.has(h.slideId)) await exec(conn, 'UPDATE slides SET source_hash = ? WHERE id = ?', [h.pageHash, h.slideId]);
+          if (images.has(h.slideId) && pageHashes.get(h.slideId)) {
+            await exec(conn, 'UPDATE slides SET source_hash = ? WHERE id = ?', [h.pageHash, h.slideId]);
+          }
         }
       }
       for (const c of skipChanges) {
