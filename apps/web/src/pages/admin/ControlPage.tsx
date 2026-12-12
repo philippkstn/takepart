@@ -128,6 +128,19 @@ export default function ControlPage() {
   // Tastatur und Presenter wie in PowerPoint (siehe presenterKeys.ts)
   usePresenterKeys(send, view?.display.blank ?? null, undefined, !!view?.pause);
 
+  // Folienübersicht folgt der gezeigten Folie: sie steht immer im oberen Drittel, Nachbarn bleiben sichtbar
+  const slidesRef = useRef<HTMLElement>(null);
+  const currentSlideId = view?.slide?.id;
+  const hasView = !!view;
+  useEffect(() => {
+    const list = slidesRef.current;
+    const item = list?.querySelector<HTMLElement>('.control-slide.is-current');
+    if (!list || !item || list.scrollHeight <= list.clientHeight) return;
+    const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    list.scrollTo({ top: Math.max(0, top - list.clientHeight / 3), behavior: smooth ? 'smooth' : 'auto' });
+  }, [currentSlideId, drawer, slidesOpen, hasView]);
+
   if (loading) return <FullScreenSpinner />;
   if (!loggedIn) return <Navigate to="/login" replace />;
   if (status === 'rejected') return <Navigate to="/admin" replace />;
@@ -323,7 +336,7 @@ export default function ControlPage() {
         style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}
       >
         {narrow && drawer && <div className="control-drawer-backdrop" onClick={() => setDrawer(false)} />}
-        <aside className="control-slides">
+        <aside className="control-slides" ref={slidesRef}>
           <ol>
             {view.slides.flatMap((s, i) => [
               // Abschnitt der Folienliste als Zwischenüberschrift (nur hier und im Editor)

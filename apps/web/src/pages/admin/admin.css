@@ -1888,6 +1888,40 @@ fieldset.schedule-fields {
 
 /* Desktop: Folienübersicht eingeklappt – die Bühne bekommt den Platz */
 @media (min-width: 1200px) {
+  /* Drei Spalten, jede scrollt für sich – die Seite selbst nicht (Steuerung unter der Bühne bleibt erreichbar) */
+  .control {
+    height: 100dvh;
+    min-height: 0;
+  }
+  .control-grid {
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+    padding-block: 0;
+  }
+  .control-slides,
+  .control-center {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-block: 18px;
+  }
+  .control-center {
+    position: static;
+    align-content: start;
+    /* Bei fester Spaltenhöhe sonst zu niedrige Zeile für die Vorschau (aspect-ratio) – sie läge über der Steuerung */
+    grid-auto-rows: max-content;
+    /* Platz für den Schatten der Vorschau, den der Scrollbereich sonst abschneidet */
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+  .control-panel {
+    position: static;
+    max-height: none;
+    min-height: 0;
+    margin-block: 18px;
+    overscroll-behavior: contain;
+  }
   .control-grid.is-slides-collapsed {
     grid-template-columns: minmax(0, 1fr) min(var(--panel-w, 380px), calc(100vw - 480px));
   }
