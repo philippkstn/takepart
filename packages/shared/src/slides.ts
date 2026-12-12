@@ -476,6 +476,11 @@ export const buildsConfig = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]{16,64}$/)
     .optional(),
+  /**
+   * Herkunft: `manual` = nicht aus der Quelle (per API oder künftig im Editor angelegt) – der
+   * Abgleich mit Google/PowerPoint verwirft sie dann nicht (`syncedImageConfig`). Fehlt = aus der Quelle.
+   */
+  origin: z.enum(['source', 'manual']).optional(),
 });
 export type BuildsConfig = z.infer<typeof buildsConfig>;
 

@@ -45,6 +45,8 @@ export interface PptxSlideInfo {
   pptKey?: string;
   /** Text des Titelplatzhalters – für PDFs ohne Text (Folienbilder aus dem PowerPoint-Add-in) */
   title?: string;
+  /** Prüfsumme des Aussehens aus der PPTX (ohne Notizen, `lib/pptxHash.ts`) – Grundlage für „Seite unverändert“ beim Abgleich */
+  contentHash?: string;
 }
 
 export type NotesMode = 'all-slides' | 'visible-slides' | 'mismatch' | 'none';

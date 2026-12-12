@@ -179,7 +179,11 @@ export interface SyncedImage {
 export function syncedImageConfig(old: Record<string, unknown>, next: SyncedImage, samePage: boolean): SlideConfigs['image'] | null {
   const before = old as Partial<SlideConfigs['image']>;
   const keepStart = samePage && next.builds?.startImage && before.builds?.startImage;
-  const builds = next.builds && keepStart ? { ...next.builds, startImage: before.builds!.startImage } : next.builds;
+  // Eigene Animationen (nicht aus der Quelle) bleiben, solange die Quelle keine liefert; auf einem
+  // geänderten Bild neu zu messen („Animationen nachbessern“), ein altes Startbild passt nicht mehr
+  const manual = before.builds?.origin === 'manual' && !next.builds ? before.builds : null;
+  const keptManual = manual && (samePage ? manual : onNewImage(manual));
+  const builds = keptManual ?? (next.builds && keepStart ? { ...next.builds, startImage: before.builds!.startImage } : next.builds);
   const { builds: _, ...rest } = old;
   const config = parseConfig('image', {
     ...rest,
@@ -195,4 +199,42 @@ export function syncedImageConfig(old: Record<string, unknown>, next: SyncedImag
     return config;
   }
   return sameValue(current, config) ? null : config;
+}
+
+/**
+ * Was der Abgleich mit eigenen Animationen (`origin: 'manual'`) einer Folie macht – für die
+ * Meldung nach dem Abgleich: `review` = behalten, aber das Bild ist neu (Bereiche prüfen),
+ * `replaced` = die Quelle bringt eigene Animationen mit und ersetzt sie, `null` = nichts zu melden.
+ */
+export function manualBuildsOutcome(old: Record<string, unknown>, next: SyncedImage, samePage: boolean): 'review' | 'replaced' | null {
+  if ((old as Partial<SlideConfigs['image']>).builds?.origin !== 'manual') return null;
+  if (next.builds) return 'replaced';
+  return samePage ? null : 'review';
+}
+
+/**
+ * Eigene Animationen auf ein neues Folienbild übertragen (Abgleich, „Folienbilder aktualisieren“):
+ * Bereiche bleiben, sind aber neu zu messen („Animationen nachbessern“); das alte Startbild passt nicht mehr.
+ */
+export function onNewImage(builds: BuildsConfig): BuildsConfig {
+  const { startImage: _, ...rest } = builds;
+  return { ...rest, fitted: false };
+}
+
+type WithBuilds = { builds?: Partial<BuildsConfig> | null };
+/** Bereiche und Schritte ohne Lage – was eine Animation ausmacht (Nachmessen ändert nur die Lage) */
+const buildShape = (b: Partial<BuildsConfig>) =>
+  JSON.stringify({ steps: b.steps, regions: (b.regions ?? []).map(({ x: _x, y: _y, w: _w, h: _h, ...r }) => r) });
+
+/**
+ * Herkunft beim Bearbeiten einer Bildfolie (`PATCH`): Neue oder anders aufgebaute Animationen
+ * sind eigene (`manual`), eigene bleiben eigene. Ein-/Ausschalten und „Animationen nachbessern“
+ * (nur die Lage ändert sich) lassen die Herkunft, wie sie ist. Eine ausdrücklich gesetzte gilt.
+ */
+export function markBuildsOrigin<C extends object>(old: object, next: C): C & WithBuilds {
+  const nb = (next as WithBuilds).builds;
+  if (!nb || nb.origin) return next;
+  const ob = (old as WithBuilds).builds;
+  if (ob?.origin === 'manual' || !ob || buildShape(ob) !== buildShape(nb)) return { ...next, builds: { ...nb, origin: 'manual' } };
+  return next;
 }

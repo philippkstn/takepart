@@ -45,6 +45,10 @@ export interface SyncResult {
   shown?: number;
   /** PDF bytegleich zum letzten Abgleich – nichts getan */
   noChange?: boolean;
+  /** Folien mit eigenen Animationen: behalten, aber auf neuem Bild – bitte prüfen */
+  review?: number[];
+  /** Folien, deren eigene Animationen die der Quelle ersetzt haben */
+  overridden?: number[];
 }
 
 async function download(presentationId: number, format: 'pdf' | 'pptx'): Promise<{ file: File; hash: string | null }> {
@@ -60,6 +64,15 @@ async function download(presentationId: number, format: 'pdf' | 'pptx'): Promise
   }
   const blob = await res.blob();
   return { file: new File([blob], `google.${format}`, { type: blob.type }), hash: res.headers.get('X-Source-Hash') };
+}
+
+/**
+ * Prüfsumme einer Seite für „unverändert seit dem letzten Abgleich“ (`slides.source_hash`): Aussehen
+ * aus der PPTX (`contentHash`) plus Notizen. Früher aus dem gerenderten Bild – das fällt je Rechner
+ * und Durchlauf anders aus, so dass fast jede Seite neu eingelesen wurde.
+ */
+export async function sourcePageHash(slide: PptxSlideInfo | null | undefined, notes: string): Promise<string | null> {
+  return slide?.contentHash ? sha256(['pptx\u0000', slide.contentHash, '\u0000', notes]) : null;
 }
 
 async function sha256(parts: (Blob | string)[]): Promise<string> {
@@ -123,10 +136,23 @@ async function syncVisibility(options: SyncOptions, pptx: File, hash: string): P
     const hidden = key ? hiddenOf.get(key) : undefined;
     return hidden === undefined ? [] : [{ slideId: s.id, skipped: hidden }];
   });
-  if (skipped.length === 0) return { hidden: 0, shown: 0 };
+  // Das PDF ist unverändert, also jede verknüpfte Seite: Prüfsummen aus einem älteren Verfahren
+  // (aus dem Bild) durch die aus der PPTX ersetzen – sonst liest der nächste echte Abgleich alles neu ein
+  const slideOfKey = new Map(info.flatMap((s) => (s.sourceKey ? [[s.sourceKey, s] as const] : [])));
+  const hashes = (
+    await Promise.all(
+      options.slides.map(async (s) => {
+        const key = options.sources[s.id]?.key;
+        const slide = key ? slideOfKey.get(key) : undefined;
+        const pageHash = slide ? await sourcePageHash(slide, slide.notes) : null;
+        return pageHash && pageHash !== options.sources[s.id]?.hash ? [{ slideId: s.id, pageHash }] : [];
+      }),
+    )
+  ).flat();
+  if (skipped.length === 0 && hashes.length === 0) return { hidden: 0, shown: 0 };
   try {
     const res = await api<{ hidden?: number; shown?: number }>(`/api/presentations/${options.presentationId}/source/apply`, {
-      body: { baseHash: options.baseHash, hash, replace: [], keys: [], insert: [], remove: [], order: null, skipped },
+      body: { baseHash: options.baseHash, hash, replace: [], keys: [], insert: [], remove: [], order: null, skipped, hashes },
     });
     return { hidden: res.hidden ?? 0, shown: res.shown ?? 0 };
   } catch (err) {
@@ -296,18 +322,36 @@ async function syncDeck(
   const keys: { slideId: number; sourceKey: string | null }[] = [...pagelessKeys];
   const insert: (Item & { before?: number; after?: number; skipped?: boolean })[] = [];
   let unchanged = 0;
-  const total = slideOfPage.size + insertOfPage.size;
+  // Prüfsumme je Seite aus der PPTX – vor dem Rendern bekannt: Unveränderte Seiten werden gar nicht gerendert
+  const sourceHashOf = new Map<number, string>();
+  for (const i of new Set([...slideOfPage.keys(), ...insertOfPage.keys()])) {
+    const hash = await sourcePageHash(plan.pages[i]?.slide, plan.pages[i]?.notes ?? '');
+    if (hash) sourceHashOf.set(i, hash);
+  }
+  const unchangedPage = (i: number, pageHash: string | undefined) => {
+    const slideId = slideOfPage.get(i);
+    return slideId !== undefined && pageHash !== undefined && sources[slideId]?.hash === pageHash && !force;
+  };
+  for (const [i, slideId] of slideOfPage) {
+    if (!unchangedPage(i, sourceHashOf.get(i))) continue;
+    // Seite unverändert: nichts rendern, nichts hochladen, nur die Kennung nachtragen
+    unchanged++;
+    const sourceKey = keyOfPdfPage.get(i) ?? null;
+    if ((sources[slideId]?.key ?? null) !== sourceKey) keys.push({ slideId, sourceKey });
+  }
+  const wanted = (i: number) => (slideOfPage.has(i) || insertOfPage.has(i)) && !unchangedPage(i, sourceHashOf.get(i));
+  const total = [...new Set([...slideOfPage.keys(), ...insertOfPage.keys()])].filter(wanted).length;
   onProgress({ step: 'pages', done: 0, total });
   let done = 0;
-  for await (const page of renderPdfPages(pdf, () => (i) => slideOfPage.has(i) || insertOfPage.has(i), regions)) {
+  for await (const page of renderPdfPages(pdf, () => wanted, regions)) {
     const notes = plan.pages[page.index]?.notes ?? '';
-    const pageHash = await sha256([page.full, '\u0000', notes]);
+    // Ohne PPTX-Prüfsumme (Folie nicht zuzuordnen) wie früher aus dem Bild – das ist nicht reproduzierbar
+    const pageHash = sourceHashOf.get(page.index) ?? (await sha256([page.full, '\u0000', notes]));
     const sourceKey = keyOfPdfPage.get(page.index) ?? null;
     const slideId = slideOfPage.get(page.index);
-    if (slideId !== undefined && sources[slideId]?.hash === pageHash && !force) {
-      // Seite unverändert: nichts hochladen, nur die Kennung nachtragen
+    if (unchangedPage(page.index, pageHash)) {
       unchanged++;
-      if ((sources[slideId]?.key ?? null) !== sourceKey) keys.push({ slideId, sourceKey });
+      if ((sources[slideId!]?.key ?? null) !== sourceKey) keys.push({ slideId: slideId!, sourceKey });
     } else {
       const asset = await uploadPage(presentationId, page);
       const start = await uploadStartImage(presentationId, page);
@@ -336,7 +380,7 @@ async function syncDeck(
   }
   // `insert` muss in Seitenreihenfolge bleiben – renderPdfPages liefert aufsteigend
   onProgress({ step: 'saving' });
-  const res = await api<{ kept: number[]; replaced: number; hidden?: number; shown?: number }>(
+  const res = await api<{ kept: number[]; replaced: number; hidden?: number; shown?: number; review?: number[]; overridden?: number[] }>(
     `/api/presentations/${presentationId}/source/apply`,
     {
       body: { baseHash, hash: files.hash, replace, keys, insert, remove: sync.remove, order: sync.order, name: files.name, skipped },
@@ -352,5 +396,7 @@ async function syncDeck(
     hidden: res.hidden ?? 0,
     shown: res.shown ?? 0,
     unchanged: unchanged + replace.length - res.replaced,
+    review: res.review ?? [],
+    overridden: res.overridden ?? [],
   };
 }

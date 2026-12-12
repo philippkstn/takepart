@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { buildsConfig, syncedImageConfig } from '@slides/shared';
+import { buildsConfig, manualBuildsOutcome, syncedImageConfig } from '@slides/shared';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
@@ -206,7 +206,7 @@ const applyItem = z.object({
   notes: z.string().max(20000).default(''),
   builds: buildsConfig.optional(),
   sourceKey: z.string().max(100).nullable().default(null),
-  /** Prüfsumme des gerenderten Seitenbilds samt Notizen (vom Browser) */
+  /** Prüfsumme der Seite samt Notizen (vom Browser: aus der PPTX, `sourcePageHash`; ältere Clients aus dem Bild) */
   pageHash: z.string().length(64).nullable().default(null),
 });
 
@@ -389,6 +389,14 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
           .array(z.object({ slideId: z.number().int(), skipped: z.boolean() }))
           .max(1000)
           .optional(),
+        /**
+         * Prüfsummen unveränderter Seiten nachtragen (neue Berechnung aus der PPTX), ohne die Folie
+         * anzufassen – nur angenommen, wenn das PDF bytegleich zum letzten Abgleich ist (`hash = baseHash`).
+         */
+        hashes: z
+          .array(z.object({ slideId: z.number().int(), pageHash: z.string().length(64) }))
+          .max(1000)
+          .default([]),
       })
       .parse(request.body);
 
@@ -425,7 +433,9 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       await snapshotVersion(db, id, current.kind === 'file' ? 'powerpoint' : 'google', touchOf(request));
     }
 
-    type Result = { kept: number[]; replaced: number; hidden: number; shown: number } | { error: string; status: number };
+    type Result =
+      | { kept: number[]; replaced: number; hidden: number; shown: number; review: number[]; overridden: number[] }
+      | { error: string; status: number };
     const result = await transaction(db, async (conn: Conn): Promise<Result> => {
       // Erneut unter Sperre prüfen: zwei Editoren könnten gleichzeitig abgleichen
       const locked = await one<{ synced_hash: string | null }>(
@@ -460,12 +470,22 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         }
       }
 
+      // PDF bytegleich zum letzten Abgleich: Keine Seite hat sich geändert – auch wenn die gespeicherte
+      // Prüfsumme noch nach einem älteren Verfahren berechnet wurde
+      const samePdf = body.baseHash !== null && body.hash === body.baseHash;
       let replaced = 0;
+      const review: number[] = [];
+      const overridden: number[] = [];
       for (const it of body.replace) {
         // Bytegleiche Seite („Jetzt abgleichen“ liest alles neu ein): Bild behalten, nur echte Änderungen schreiben
-        const config = syncedImageConfig(images.get(it.slideId)!, it, pageHashes.get(it.slideId) === it.pageHash);
+        const samePage = samePdf || pageHashes.get(it.slideId) === it.pageHash;
+        const old = images.get(it.slideId)!;
+        const manual = manualBuildsOutcome(old, it, samePage);
+        if (manual === 'review') review.push(it.slideId);
+        if (manual === 'replaced') overridden.push(it.slideId);
+        const config = syncedImageConfig(old, it, samePage);
         if (!config) {
-          await exec(conn, 'UPDATE slides SET source_key = ? WHERE id = ?', [it.sourceKey, it.slideId]);
+          await exec(conn, 'UPDATE slides SET source_key = ?, source_hash = COALESCE(?, source_hash) WHERE id = ?', [it.sourceKey, it.pageHash, it.slideId]);
           continue;
         }
         // Die Quelle (Google/PowerPoint) bestimmt die Notizen, sobald dort welche stehen
@@ -478,6 +498,11 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       }
 
       for (const k of body.keys) await exec(conn, 'UPDATE slides SET source_key = ? WHERE id = ?', [k.sourceKey, k.slideId]);
+      if (samePdf) {
+        for (const h of body.hashes) {
+          if (images.has(h.slideId)) await exec(conn, 'UPDATE slides SET source_hash = ? WHERE id = ?', [h.pageHash, h.slideId]);
+        }
+      }
       for (const c of skipChanges) {
         await exec(conn, 'UPDATE slides SET skipped = ?, rev = rev + 1 WHERE id = ?', [c.skipped ? 1 : 0, c.slideId]);
       }
@@ -542,6 +567,8 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         replaced,
         hidden: skipChanges.filter((c) => c.skipped).length,
         shown: skipChanges.filter((c) => !c.skipped).length,
+        review,
+        overridden,
       };
     });
     if ('error' in result) return reply.code(result.status).send({ error: result.error });
@@ -557,6 +584,10 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       replaced: result.replaced,
       hidden: result.hidden,
       shown: result.shown,
+      /** Eigene Animationen behalten, aber das Bild ist neu – bitte prüfen */
+      review: result.review,
+      /** Eigene Animationen durch die der Quelle ersetzt */
+      overridden: result.overridden,
       source: await sourceInfo(db, id),
     };
   });

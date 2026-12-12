@@ -20,7 +20,7 @@ import { accessOf, ownsBrand, requireAccess, type Role } from './access.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
 import { exec, json, one, query, transaction, type Conn, type Db } from './db.ts';
-import { sameValue, mergeConfig, pruneTaskTargets, TRASH_DAYS } from '@slides/shared';
+import { sameValue, mergeConfig, markBuildsOrigin, onNewImage, pruneTaskTargets, TRASH_DAYS, type BuildsConfig } from '@slides/shared';
 import { DEMO_TITLE, insertDemoSlides } from './demo.ts';
 import type { LiveHub } from './live.ts';
 import { touchOf, touchPresentation, type EditHub } from './editing.ts';
@@ -556,6 +556,8 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
         if (row.type === 'image' && config.asset !== current.config.asset) {
           return { kind: 'invalid', message: 'Das Folienbild kann nicht geändert werden' };
         }
+        // Neue oder umgebaute Animationen sind eigene – der Abgleich mit der Quelle verwirft sie dann nicht
+        if (row.type === 'image') config = markBuildsOrigin(current.config, config);
         // Datei-Folien: nur Dateien dieser Präsentation, Name und Größe aus der Datei
         if (hasDownloads(row)) {
           const files = await checkedDownloadFiles(conn, row.presentation_id, (config as SlideConfigs['download']).files);
@@ -843,13 +845,18 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       if (body.items.some((it) => !slides.has(it.slideId))) return null;
       for (const it of body.items) {
         const current = slides.get(it.slideId)!;
+        const oldBuilds = (current as { builds?: BuildsConfig }).builds;
         const config = parseConfig('image', {
           ...current,
           asset: it.asset,
           width: it.width,
           height: it.height,
           title: it.title?.trim() ? it.title.trim().slice(0, 200) : current.title,
-          builds: it.builds === undefined ? current.builds : (it.builds ?? undefined),
+          // PowerPoint ohne Animation auf dieser Folie: eigene (`origin: 'manual'`) bleiben, neu zu messen
+          builds:
+            it.builds === undefined
+              ? current.builds
+              : (it.builds ?? (oldBuilds?.origin === 'manual' ? onNewImage(oldBuilds) : undefined)),
         });
         await exec(conn, 'UPDATE slides SET config = ?, source_hash = NULL, rev = rev + 1 WHERE id = ?', [
           JSON.stringify(config),

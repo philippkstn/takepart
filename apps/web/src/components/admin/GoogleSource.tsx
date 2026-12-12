@@ -39,7 +39,18 @@ export function syncSummary(r: SyncResult, kind: SourceInfo['kind'] = 'google', 
     (r.shown ?? 0) > 0 && `${r.shown} eingeblendet`,
   ].filter(Boolean);
   const text = `${send ? 'An TakePart geschickt' : `${label} abgeglichen`}: ${parts.join(', ') || 'keine Änderungen'}.`;
-  return r.kept > 0 ? `${text} ${r.kept} in ${label} gelöschte Folien bleiben, weil sie Ergebnisse haben – bitte selbst prüfen.` : text;
+  const review = r.review?.length ?? 0;
+  const overridden = r.overridden?.length ?? 0;
+  return [
+    text,
+    r.kept > 0 && `${r.kept} in ${label} gelöschte Folien bleiben, weil sie Ergebnisse haben – bitte selbst prüfen.`,
+    review > 0 &&
+      `${review === 1 ? 'Eine Folie behält ihre' : `${review} Folien behalten ihre`} eigenen Animationen auf dem neuen Bild – bitte prüfen („Animationen nachbessern“).`,
+    overridden > 0 &&
+      `${overridden === 1 ? 'Bei einer Folie haben' : `Bei ${overridden} Folien haben`} die Animationen aus ${label} die eigenen ersetzt.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** Abgleich ausführen (Fortschritt, Fehler); von Editor-Banner, Auto-Abgleich und Dialog genutzt */

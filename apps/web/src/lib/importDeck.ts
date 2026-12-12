@@ -10,6 +10,7 @@
  * für Teilnehmende.
  */
 
+import { slideContentHashes } from './pptxHash.ts';
 import {
   fitBuildBox,
   shapeBounds,
@@ -487,6 +488,8 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
   const slideH = Number(size?.getAttribute('cy') ?? 5143500);
   const presRels = await rels('ppt/_rels/presentation.xml.rels');
   const notes: PptxSlideInfo[] = [];
+  /** Alle Folien in ihrer Reihenfolge (für die Prüfsummen, auch die Foliennummer) */
+  const slidePaths: string[] = [];
 
   for (const sldId of Array.from(presentation.getElementsByTagNameNS('*', 'sldId'))) {
     const rid =
@@ -494,6 +497,7 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
     const target = presRels.get(rid)?.target;
     if (!target) continue;
     const slidePath = resolve('ppt/presentation.xml', target);
+    slidePaths.push(slidePath);
     const slide = await xml(slidePath);
     const hidden = slide?.documentElement.getAttribute('show') === '0';
     const builds = { ...(slide ? parseBuilds(slide.documentElement, slideW, slideH) : { regions: [], steps: 0 }), aspect: slideW / slideH };
@@ -560,7 +564,8 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
       ...builds,
     });
   }
-  return notes;
+  const contentHashes = await slideContentHashes(zip, (await zip.file('ppt/presentation.xml')?.async('string')) ?? '', slidePaths);
+  return notes.map((n, i) => ({ ...n, contentHash: contentHashes[i] }));
 }
 
 /* ───────────────────── Animationen aus der PPTX ───────────────────── */

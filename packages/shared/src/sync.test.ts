@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planSync, syncedImageConfig, type SyncPage, type SyncSlide } from './index.ts';
+import { manualBuildsOutcome, markBuildsOrigin, planSync, syncedImageConfig, type SyncPage, type SyncSlide } from './index.ts';
 
 /**
  * Abgleich einer mit Google Slides verknüpften Präsentation: Die Seiten des
@@ -218,5 +218,72 @@ describe('Bildfolie beim Abgleich übernehmen', () => {
     const config = syncedImageConfig({ ...old, title: 'Alt' }, { ...next, title: 'Neu' }, true);
     expect(config?.title).toBe('Neu');
     expect(config?.asset).toBe(A_OLD);
+  });
+});
+
+/**
+ * Eigene Animationen (nicht aus der Quelle, z. B. per API gesetzt) dürfen beim Abgleich
+ * nicht still verschwinden. Was schiefgehen kann:
+ *  - eine unveränderte Seite verliert sie bei „Jetzt abgleichen“, weil die Quelle keine liefert
+ *  - eine geänderte Seite verliert sie ohne Hinweis
+ *  - die Quelle bringt eigene Animationen mit und beide werden vermischt
+ *  - ältere Folien ohne Herkunft verhalten sich plötzlich anders (Animation aus Google entfernt → bleibt stehen)
+ *  - Ein-/Ausschalten oder „Animationen nachbessern“ machen Animationen aus der Quelle zu eigenen
+ */
+describe('Herkunft der Animationen', () => {
+  const region = { x: 0.1, y: 0.1, w: 0.2, h: 0.2, step: 1, at: 0, dur: 500, effect: 'fade' as const, fill: '#ffffff' };
+  const builds = { enabled: true, steps: 1, regions: [region], fitted: true };
+  const base = { asset: 'a'.repeat(32), width: 1920, height: 1080, title: 'Agenda' };
+
+  it('neue Animationen auf einer Folie ohne welche sind eigene', () => {
+    expect(markBuildsOrigin(base, { ...base, builds }).builds?.origin).toBe('manual');
+  });
+
+  it('geänderte Schritte oder Bereiche machen sie zu eigenen', () => {
+    const next = { ...base, builds: { ...builds, steps: 2, regions: [region, { ...region, step: 2 }] } };
+    expect(markBuildsOrigin({ ...base, builds }, next).builds?.origin).toBe('manual');
+  });
+
+  it('Ein-/Ausschalten und Nachmessen der Bereiche ändern die Herkunft nicht', () => {
+    const old = { ...base, builds: { ...builds, fitted: false } };
+    expect(markBuildsOrigin(old, { ...base, builds: { ...builds, fitted: false, enabled: false } }).builds?.origin).toBeUndefined();
+    const refit = { ...base, builds: { ...builds, regions: [{ ...region, x: 0.12, w: 0.21 }], fitted: true } };
+    expect(markBuildsOrigin(old, refit).builds?.origin).toBeUndefined();
+  });
+
+  it('eigene bleiben eigene, auch wenn der Client das Feld nicht mitschickt', () => {
+    const old = { ...base, builds: { ...builds, origin: 'manual' as const } };
+    expect(markBuildsOrigin(old, { ...base, builds: { ...builds, enabled: false } }).builds?.origin).toBe('manual');
+  });
+
+  describe('beim Abgleich', () => {
+    const manual = { ...base, builds: { ...builds, origin: 'manual' as const } };
+    const fromSource = { ...base, asset: 'b'.repeat(32), builds: undefined };
+
+    it('unveränderte Seite ohne Animation in der Quelle: eigene bleiben, nichts zu schreiben', () => {
+      expect(syncedImageConfig(manual, fromSource, true)).toBeNull();
+      expect(manualBuildsOutcome(manual, fromSource, true)).toBeNull();
+    });
+
+    it('geänderte Seite ohne Animation in der Quelle: eigene bleiben, neu zu messen und zu prüfen', () => {
+      const config = syncedImageConfig(manual, fromSource, false);
+      expect(config?.asset).toBe('b'.repeat(32));
+      expect(config?.builds).toMatchObject({ origin: 'manual', steps: 1, regions: [region], fitted: false });
+      expect(manualBuildsOutcome(manual, fromSource, false)).toBe('review');
+    });
+
+    it('bringt die Quelle eigene Animationen mit, gewinnt sie – und das wird gemeldet', () => {
+      const next = { ...fromSource, builds: { enabled: true, steps: 3, regions: [region, region, region], fitted: true } };
+      const config = syncedImageConfig(manual, next, true);
+      expect(config?.builds?.steps).toBe(3);
+      expect(config?.builds?.origin).toBeUndefined();
+      expect(manualBuildsOutcome(manual, next, true)).toBe('replaced');
+    });
+
+    it('Folien ohne Herkunft (Bestand) verhalten sich wie bisher: ohne Animation in der Quelle sind sie weg', () => {
+      const legacy = { ...base, builds };
+      expect(syncedImageConfig(legacy, fromSource, true)?.builds).toBeUndefined();
+      expect(manualBuildsOutcome(legacy, fromSource, true)).toBeNull();
+    });
   });
 });
