@@ -40,12 +40,17 @@ export function TaskSteps({
   const step = currentTaskStep(slideId, countdown, now);
   const list = useRef<HTMLOListElement>(null);
   const current = step && !step.done ? step.index : null;
-  // Laufende Unteraufgabe in den sichtbaren Bereich holen (nur beim Wechsel)
+  // Laufende Unteraufgabe in den sichtbaren Bereich holen (nur beim Wechsel). Nur die Liste
+  // scrollen – `scrollIntoView` schöbe auch die Bühne und den Beamer-Rahmen mit
   useEffect(() => {
-    if (!follow || current === null) return;
-    const item = list.current?.children[current] as HTMLElement | undefined;
+    const box = list.current;
+    if (!follow || current === null || !box) return;
+    const item = box.children[current] as HTMLElement | undefined;
+    if (!item) return;
+    const offset = item.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    const top = Math.max(0, offset - (box.clientHeight - item.offsetHeight) / 2);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    item?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    box.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
   }, [follow, current]);
   return (
     <ol ref={list} className={`task-steps ${step ? 'is-running' : ''} ${follow ? 'is-follow' : ''} ${className}`}>
