@@ -8,6 +8,9 @@ import { slidePlannedMinutes } from './schedule.ts';
  * Namen (`config.board`) zusammen. Neue Vorlagen müssen den Test in
  * `prep.test.ts` bestehen.
  */
+/** Titel einer neu angelegten, leeren Präsentation – eine Vorlage ersetzt ihn durch ihren Namen */
+export const NEW_PRESENTATION_TITLE = 'Neue Präsentation';
+
 export interface PresentationTemplate {
   id: string;
   name: string;

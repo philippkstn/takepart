@@ -1,6 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { importTakepartFile, TAKEPART_ACCEPT } from '../../lib/takepartFile.ts';
-import { ROLE_LABELS, TRASH_DAYS, can, daysUntilPurge, matchesSearch, type PresentationRole } from '@slides/shared';
+import {
+  BLANK_TEMPLATE_ID,
+  NEW_PRESENTATION_TITLE,
+  ROLE_LABELS,
+  TRASH_DAYS,
+  can,
+  daysUntilPurge,
+  matchesSearch,
+  type PresentationRole,
+} from '@slides/shared';
 import {
   Archive,
   ArchiveRestore,
@@ -25,7 +34,6 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
 import { downloadFile } from '../../components/admin/DownloadButton.tsx';
-import { NewPresentationDialog } from '../../components/admin/NewPresentationDialog.tsx';
 import { BusyIcon, formatCode, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
@@ -66,7 +74,8 @@ export function useStartRun() {
     /** Zahl: echte Durchführung; mit `rehearsal`: Probelauf (nicht im Archiv, blockiert keinen echten Start) */
     /** `slideId`: ab dieser Folie starten (im Editor ausgewählt) */
     mutationFn: (arg: number | { presentationId: number; rehearsal: boolean; slideId?: number }) => {
-      const { presentationId, rehearsal, slideId } = typeof arg === 'number' ? { presentationId: arg, rehearsal: false, slideId: undefined } : arg;
+      const { presentationId, rehearsal, slideId } =
+        typeof arg === 'number' ? { presentationId: arg, rehearsal: false, slideId: undefined } : arg;
       return api<{ id: number }>(`/api/presentations/${presentationId}/runs`, { body: { rehearsal, slideId } });
     },
     onSuccess: ({ id }) => navigate(`/admin/live/${id}`),
@@ -83,7 +92,12 @@ export default function PresentationsPage() {
   const trash = useQuery({ queryKey: ['presentations', 'trash'], queryFn: () => api<TrashItem[]>('/api/presentations/trash') });
   const [view, setView] = useState<ListView>('current');
   const [search, setSearch] = useState('');
-  const [creating, setCreating] = useState(false);
+  /** „Neue Präsentation“: gleich leer anlegen, die Startansicht im Editor bietet Vorlage, Import, Demo … */
+  const create = useMutation({
+    mutationFn: () => api<{ id: number }>('/api/presentations', { body: { title: NEW_PRESENTATION_TITLE, templateId: BLANK_TEMPLATE_ID } }),
+    onSuccess: ({ id }) => navigate(`/admin/p/${id}`),
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
   const start = useStartRun();
   const fileInput = useRef<HTMLInputElement>(null);
   /** „…“-Menü einer Präsentation */
@@ -206,13 +220,15 @@ export default function PresentationsPage() {
             </BusyIcon>{' '}
             {importFile.isPending ? 'Importiere …' : 'TakePart-Datei importieren'}
           </button>
-          <button className="btn btn-primary" onClick={() => setCreating(true)}>
-            <Plus /> Neue Präsentation
+          <button className="btn btn-primary" onClick={() => create.mutate()} disabled={create.isPending}>
+            <BusyIcon busy={create.isPending}>
+              <Plus />
+            </BusyIcon>{' '}
+            Neue Präsentation
           </button>
         </div>
         <input ref={fileInput} type="file" accept={TAKEPART_ACCEPT} hidden onChange={pickFile} />
       </div>
-      {creating && <NewPresentationDialog onClose={() => setCreating(false)} />}
 
       {(all.length > 0 || trashed.length > 0) && (
         <div className="pres-toolbar">
@@ -400,9 +416,7 @@ export default function PresentationsPage() {
             ...(can(menuItem.role, 'duplicate')
               ? [{ label: 'Duplizieren', icon: <Copy />, run: () => duplicate.mutate(menuItem.id) }]
               : []),
-            ...(can(menuItem.role, 'edit')
-              ? [{ label: 'Exportieren', icon: <Upload />, run: () => void exportFile(menuItem.id) }]
-              : []),
+            ...(can(menuItem.role, 'edit') ? [{ label: 'Exportieren', icon: <Upload />, run: () => void exportFile(menuItem.id) }] : []),
             menuItem.archived
               ? { label: 'Aus dem Archiv holen', icon: <ArchiveRestore />, run: () => archive.mutate({ item: menuItem, archived: false }) }
               : { label: 'Archivieren', icon: <Archive />, run: () => archive.mutate({ item: menuItem, archived: true }) },

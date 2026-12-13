@@ -518,6 +518,9 @@ body.is-dragging-slide * {
   color: var(--ink-2);
   margin-bottom: 4px;
 }
+.start-takepart {
+  justify-self: start;
+}
 .start-option > .spinner {
   width: 20px;
   height: 20px;
@@ -986,9 +989,11 @@ body.is-dragging-slide * {
   width: min(760px, 100%);
 }
 
-/* Neue Präsentation: Vorlagen als schlichte Liste */
-.new-pres-dialog {
-  width: min(620px, 100%);
+/* Startansicht: „Vorlage auswählen“ (TemplateDialog) */
+.template-dialog {
+  width: min(640px, 100%);
+  /* `.is-top` setzt den Dialog weiter unten an – sonst ragte die feste Fußzeile aus dem Fenster */
+  max-height: calc(100dvh - max(16px, 8vh) - 16px);
 }
 .template-list {
   border: 0;
@@ -1004,8 +1009,7 @@ body.is-dragging-slide * {
   display: grid;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  overflow: hidden auto;
-  max-height: min(52vh, 480px);
+  overflow: hidden;
 }
 .template-option {
   display: grid;
@@ -1042,6 +1046,15 @@ body.is-dragging-slide * {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   padding-top: 2px;
+}
+.template-actions {
+  position: sticky;
+  bottom: -22px;
+  justify-content: flex-end;
+  margin: 0 -22px -22px;
+  padding: 12px 22px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 
 /* Gemeinsames Bearbeiten: wer ist da, Konflikte, Teilen, Versionen, Google Slides */

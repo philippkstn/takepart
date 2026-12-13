@@ -4,6 +4,8 @@ import {
   SLIDE_TYPE_LABELS,
   type BatchSlide,
   EMPTY_SCHEDULE,
+  NEW_PRESENTATION_TITLE,
+  type PresentationTemplate,
   taskSchedule,
   type SlideConfigs,
   plannedTotal,
@@ -23,6 +25,7 @@ import {
   ArrowLeft,
   ArrowUp,
   Archive,
+  LayoutTemplate,
   Blocks,
   ChevronDown,
   ChevronLeft,
@@ -76,6 +79,7 @@ import { PresentationSettingsDialog } from '../../components/admin/PresentationS
 import { scheduleSummary } from '../../components/admin/MoreOptions.tsx';
 import { GoogleSourceDialog, SyncProgressBar, syncSummary, useGoogleSync, type SourceInfo } from '../../components/admin/GoogleSource.tsx';
 import { ActionMenu as SlideMenu, menuBelow } from '../../components/admin/ActionMenu.tsx';
+import { TemplateDialog } from '../../components/admin/TemplateDialog.tsx';
 import { importTakepartFile, TAKEPART_ACCEPT } from '../../lib/takepartFile.ts';
 import { useEditSession } from '../../lib/editSession.ts';
 import { onParkedConflict, useSyncedField } from '../../lib/syncedField.ts';
@@ -183,10 +187,13 @@ export default function EditorPage() {
       // Bei langen Präsentationen die Zeile auch zeigen
       requestAnimationFrame(() => document.querySelector(`li[data-slide-id="${fromRun}"]`)?.scrollIntoView({ block: 'center' }));
     }
-    setParams((p) => {
-      p.delete('folie');
-      return p;
-    }, { replace: true });
+    setParams(
+      (p) => {
+        p.delete('folie');
+        return p;
+      },
+      { replace: true },
+    );
   }, [fromRun, pres.data, setParams]);
   const plannedOf = (slideId: number) => slidePlannedMinutes(pres.data?.schedule?.[slideId]);
   const skipped = new Set(pres.data?.skipped ?? []);
@@ -270,8 +277,8 @@ export default function EditorPage() {
    * sie, statt als leere „Neue Präsentation“ liegen zu bleiben.
    */
   const takepartInput = useRef<HTMLInputElement>(null);
-  /** Startansicht: Menü der Quellen (Google, PowerPoint, TakePart-Datei) */
-  const [sourceMenu, setSourceMenu] = useState<{ x: number; y: number; above: number } | null>(null);
+  /** Startansicht: Dialog „Vorlage auswählen“ */
+  const [choosingTemplate, setChoosingTemplate] = useState(false);
   const importTakepart = useMutation({
     mutationFn: async (file: File) => {
       const newId = await importTakepartFile(file);
@@ -284,6 +291,20 @@ export default function EditorPage() {
       void queryClient.invalidateQueries({ queryKey: ['presentations'] });
       toast('TakePart-Datei importiert');
       navigate(`/admin/p/${newId}`);
+    },
+    onError,
+  });
+  /** Vorlage in die leere Präsentation – Titel übernimmt sie nur, solange er noch der vorgegebene ist */
+  const applyTemplate = useMutation({
+    mutationFn: async (template: PresentationTemplate) => {
+      await api(`/api/presentations/${id}/slides/batch`, { body: { afterId: null, slides: template.slides } });
+      if (pres.data?.title === NEW_PRESENTATION_TITLE) {
+        await api(`/api/presentations/${id}`, { method: 'PATCH', body: { title: template.name } });
+      }
+    },
+    onSuccess: async () => {
+      setChoosingTemplate(false);
+      await refresh();
     },
     onError,
   });
@@ -678,23 +699,25 @@ export default function EditorPage() {
                     <strong>Folie hinzufügen</strong>
                     <span className="small muted">Abstimmung, Quiz, Q&amp;A, Kartenwand … oder ein fertiger Übungsbaustein</span>
                   </button>
+                  <button className="start-option" onClick={() => setChoosingTemplate(true)}>
+                    <LayoutTemplate />
+                    <strong>Vorlage auswählen</strong>
+                    <span className="small muted">Fertiger Ablauf für Workshop, Retro, Schulung … mit Notizen und Zeitplan</span>
+                  </button>
                   <button className="start-option" onClick={() => openImport(null)}>
                     <FileDown />
                     <strong>PDF importieren</strong>
                     <span className="small muted">Vorhandene Folien übernehmen – oder die PDF einfach hierher ziehen</span>
                   </button>
-                  <button
-                    className="start-option"
-                    aria-haspopup="menu"
-                    aria-expanded={!!sourceMenu}
-                    onClick={(e) => setSourceMenu(menuBelow(e.currentTarget))}
-                    disabled={importTakepart.isPending}
-                  >
-                    <BusyIcon busy={importTakepart.isPending}>
-                      <Link2 />
-                    </BusyIcon>
-                    <strong>{importTakepart.isPending ? 'Importiere …' : 'Google Slides, PowerPoint …'}</strong>
-                    <span className="small muted">Verknüpfen und bei Änderungen aktuell halten – oder eine TakePart-Datei übernehmen</span>
+                  <button className="start-option" onClick={() => setShowGoogle(true)}>
+                    <Link2 />
+                    <strong>Google Slides</strong>
+                    <span className="small muted">Per Freigabelink verknüpfen – Änderungen kommen automatisch nach</span>
+                  </button>
+                  <button className="start-option" onClick={() => setShowPowerPoint(true)}>
+                    <PptIcon />
+                    <strong>PowerPoint</strong>
+                    <span className="small muted">Direkt aus PowerPoint schicken oder Datei abgleichen</span>
                   </button>
                   <button className="start-option" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
                     <BusyIcon busy={loadDemo.isPending}>
@@ -704,18 +727,16 @@ export default function EditorPage() {
                     <span className="small muted">Beispielfolien mit allen Funktionen zum Ausprobieren</span>
                   </button>
                 </div>
-                {sourceMenu && (
-                  <SlideMenu
-                    {...sourceMenu}
-                    onClose={() => setSourceMenu(null)}
-                    items={[
-                      { label: 'Google Slides verknüpfen', icon: <Link2 />, run: () => setShowGoogle(true) },
-                      { label: 'PowerPoint-Datei abgleichen', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
-                      { label: 'PowerPoint-Add-in verbinden', icon: <Plug />, run: () => setShowAddin(true) },
-                      { label: 'TakePart-Datei importieren', icon: <FileArchive />, run: () => takepartInput.current?.click() },
-                    ]}
-                  />
-                )}
+                <button
+                  className="btn btn-ghost btn-small start-takepart"
+                  onClick={() => takepartInput.current?.click()}
+                  disabled={importTakepart.isPending}
+                >
+                  <BusyIcon busy={importTakepart.isPending}>
+                    <FileArchive />
+                  </BusyIcon>{' '}
+                  {importTakepart.isPending ? 'Importiere …' : 'TakePart-Datei importieren'}
+                </button>
                 <input
                   ref={takepartInput}
                   type="file"
@@ -891,6 +912,13 @@ export default function EditorPage() {
             toast(message);
             await refresh();
           }}
+        />
+      )}
+      {choosingTemplate && (
+        <TemplateDialog
+          onClose={() => setChoosingTemplate(false)}
+          onApply={(template) => applyTemplate.mutate(template)}
+          busy={applyTemplate.isPending}
         />
       )}
       {showGoogle && (
