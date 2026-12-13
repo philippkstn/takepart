@@ -569,6 +569,40 @@ body.is-dragging-slide * {
   align-items: center;
   gap: 8px;
 }
+.option-grip {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  padding: 0 2px;
+  color: var(--ink-3);
+  cursor: grab;
+  touch-action: none;
+}
+.option-grip:hover {
+  color: var(--ink);
+}
+.option-edit.is-dragging,
+.option-edit.is-dragging .option-grip {
+  cursor: grabbing;
+  user-select: none;
+}
+.option-edit.is-dragging li {
+  transition: transform 150ms var(--ease);
+}
+.option-edit li.is-dragged {
+  position: relative;
+  z-index: 1;
+  transition: none;
+}
+.option-edit li.is-dragged .input,
+.option-edit li.is-dragged .textarea {
+  border-color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .option-edit.is-dragging li {
+    transition: none;
+  }
+}
 .correct-toggle {
   width: 28px;
   height: 28px;

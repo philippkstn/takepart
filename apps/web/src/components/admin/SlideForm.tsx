@@ -27,7 +27,7 @@ import {
 } from '@slides/shared';
 import { FileOpenSelect } from './FileOpenSelect.tsx';
 import { Check, FileText, GripVertical, Link2, Plus, TimerOff, Upload, X } from 'lucide-react';
-import { type KeyboardEvent, useRef, useState, type ReactNode } from 'react';
+import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from '../../lib/api.ts';
 import { uploadFile } from '../../lib/uploadPage.ts';
 import { BusyIcon } from '../ui.tsx';
@@ -153,7 +153,8 @@ function OptionList({
 }: {
   label: string;
   options: string[];
-  onChange: (v: string[], removed?: number) => void;
+  /** `removed`: Index der entfernten Option; `order`: nach Verschieben je neuer Stelle der alte Index */
+  onChange: (v: string[], removed?: number, order?: number[]) => void;
   min: number;
   max: number;
   marker?: (i: number) => ReactNode;
@@ -163,18 +164,90 @@ function OptionList({
   multiline?: boolean;
 }) {
   const move = (i: number, d: number) => {
-    const next = [...options];
-    const [item] = next.splice(i, 1);
-    next.splice(i + d, 0, item!);
-    onChange(next);
+    const order = options.map((_, j) => j);
+    const [from] = order.splice(i, 1);
+    order.splice(i + d, 0, from!);
+    onChange(
+      order.map((j) => options[j]!),
+      undefined,
+      order,
+    );
   };
+
+  /** Ziehen am Griff (Maus, Stift, Touch): die übrigen Zeilen weichen aus, Loslassen verschiebt, Escape bricht ab */
+  const listRef = useRef<HTMLUListElement>(null);
+  const [drag, setDrag] = useState<{ from: number; to: number; dy: number; shift: number } | null>(null);
+  const startDrag = (e: ReactPointerEvent<HTMLElement>, from: number) => {
+    if (e.button !== 0 || options.length < 2 || !listRef.current) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const rects = [...listRef.current.children].map((row) => row.getBoundingClientRect());
+    const own = rects[from]!;
+    const gap = rects.length > 1 ? rects[1]!.top - rects[0]!.bottom : 0;
+    const shift = own.height + gap;
+    const mids = rects.map((r) => r.top + r.height / 2);
+    const startY = e.clientY;
+    let state = { from, to: from, dy: 0, shift };
+    setDrag(state);
+    const onMove = (ev: PointerEvent) => {
+      const dy = ev.clientY - startY;
+      const center = mids[from]! + dy;
+      const to = mids.filter((m, j) => j !== from && m < center).length;
+      state = { from, to, dy, shift };
+      setDrag(state);
+    };
+    const finish = (apply: boolean) => {
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onUp);
+      handle.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('keydown', onKey, true);
+      setDrag(null);
+      if (apply && state.to !== state.from) move(state.from, state.to - state.from);
+    };
+    const onUp = () => finish(true);
+    const onCancel = () => finish(false);
+    const onKey = (ev: globalThis.KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      finish(false);
+    };
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onUp);
+    handle.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKey, true);
+  };
+  /** Versatz einer Zeile während des Ziehens */
+  const offset = (j: number) => {
+    if (!drag) return undefined;
+    if (j === drag.from) return drag.dy;
+    if (drag.from < drag.to && j > drag.from && j <= drag.to) return -drag.shift;
+    if (drag.to < drag.from && j >= drag.to && j < drag.from) return drag.shift;
+    return 0;
+  };
+
   return (
     <div className="field">
       <span>{label}</span>
-      <ul className="option-edit">
+      <ul className={`option-edit${drag ? ' is-dragging' : ''}`} ref={listRef}>
         {options.map((o, i) => (
-          <li key={i}>
-            {marker ? marker(i) : <GripVertical size={16} className="faint" aria-hidden />}
+          <li
+            key={i}
+            className={drag?.from === i ? 'is-dragged' : undefined}
+            style={drag ? { transform: `translateY(${offset(i)}px)` } : undefined}
+          >
+            {options.length > 1 && (
+              <span
+                className="option-grip"
+                onPointerDown={(e) => startDrag(e, i)}
+                title="Ziehen zum Verschieben (oder Alt+↑/↓ im Feld)"
+                aria-hidden
+              >
+                <GripVertical size={16} />
+              </span>
+            )}
+            {marker?.(i)}
             {(() => {
               const props = {
                 value: o,
@@ -381,9 +454,11 @@ function QuizForm({ value, onChange, more }: FormProps<'quiz'>) {
         min={2}
         max={6}
         placeholder="Antwort"
-        onChange={(options, removed) => {
+        onChange={(options, removed, order) => {
           let correct = value.correct;
           if (removed !== undefined) correct = correct.filter((c) => c !== removed).map((c) => (c > removed ? c - 1 : c));
+          // Verschoben: Haken wandern mit ihrer Antwort
+          if (order) correct = order.flatMap((old, j) => (correct.includes(old) ? [j] : []));
           onChange({ ...value, options, correct: correct.length ? correct : [0] });
         }}
         marker={(i) => (
@@ -1032,8 +1107,8 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
           />
           <p className="small faint">
             Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite – gibt es mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle
-            haben dieselbe Aufgabe. Auch ausführlich, z. B. ein Prompt je Gruppe: Auf dem Handy steht er vollständig mit „Kopieren“, auf
-            dem Beamer nur der Anfang.
+            haben dieselbe Aufgabe. Auch ausführlich, z. B. ein Prompt je Gruppe: Auf dem Handy steht er vollständig mit „Kopieren“, auf dem
+            Beamer nur der Anfang.
           </p>
           <TaskGroupFields value={value} onChange={onChange} />
         </>
