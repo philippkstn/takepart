@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { addinRouteAllowed, contentSecurityPolicy, isAddinPage, officeManifest } from './office.ts';
+import { addinPageKind, addinRouteAllowed, contentSecurityPolicy, isAddinPage, officeManifest } from './office.ts';
 
 /*
  * Was beim PowerPoint-Add-in schiefgehen kann:
  *
  * Token-Rechte (Allowlist)
- * - Das Token öffnet mehr als den Abgleich: Löschen/Ändern der Verknüpfung, Google-Abruf,
- *   Folien bearbeiten, Präsentation löschen, Durchführungen, Teilen → alles abgelehnt
+ * - Das Token öffnet mehr als Abgleich und Platzhalter-Folien (einfügen, einstellen): Löschen/Ändern
+ *   der Verknüpfung, Folien löschen/umsortieren/duplizieren, Präsentation löschen, Durchführungen,
+ *   Teilen → alles abgelehnt
  * - Gleicher Pfad, andere Methode (DELETE statt PUT) → abgelehnt
  * - Unbekannte Route (404, kein routeOptions.url) → abgelehnt
  *
  * CSP
- * - Die Ausnahme (Microsoft-CDN, Einbetten durch Office) gilt auch für andere Seiten → nein
+ * - Die Ausnahme (Microsoft-CDN, Einbetten durch Office bzw. Google) gilt auch für andere Seiten → nein
+ * - Die Google-Seitenleiste bekommt das Microsoft-CDN oder Office-Hosts (oder umgekehrt) → nein
  * - Ähnliche Pfade (/officex, /office/taskpane.html.map, /admin?x=/office/…) bekommen die Ausnahme → nein
  * - Die Add-in-Seite verliert 'wasm-unsafe-eval' (pdf.js) oder 'self' → nein
  *
@@ -33,6 +35,10 @@ describe('Add-in-Token: erlaubte Routen', () => {
       ['PUT', '/api/assets/:asset/text'],
       ['PUT', '/api/presentations/:id/source/file'],
       ['POST', '/api/presentations/:id/source/apply'],
+      ['GET', '/api/presentations/:id/source/file/:format'],
+      ['POST', '/api/presentations/:id/slides/batch'],
+      ['PATCH', '/api/slides/:id'],
+      ['POST', '/api/presentations/:id/files'],
     ] as const) {
       expect(addinRouteAllowed(method, url), `${method} ${url}`).toBe(true);
     }
@@ -43,12 +49,12 @@ describe('Add-in-Token: erlaubte Routen', () => {
       ['DELETE', '/api/presentations/:id/source'],
       ['PUT', '/api/presentations/:id/source'],
       ['PATCH', '/api/presentations/:id/source'],
-      ['GET', '/api/presentations/:id/source/file/:format'],
       ['POST', '/api/presentations/:id/source/check'],
       ['DELETE', '/api/presentations/:id'],
       ['PATCH', '/api/presentations/:id'],
-      ['PATCH', '/api/slides/:id'],
       ['DELETE', '/api/slides/:id'],
+      ['PUT', '/api/presentations/:id/order'],
+      ['POST', '/api/slides/:id/duplicate'],
       ['POST', '/api/presentations/:id/runs'],
       ['GET', '/api/presentations'],
       ['POST', '/api/presentations/:id/addin/code'],
@@ -83,7 +89,19 @@ describe('CSP', () => {
     expect(frame).not.toMatch(/(^|\s)(\*|https:)(\s|$)/);
   });
 
+  it('erlaubt der Google-Seitenleiste nur das Einbetten durch Google, ohne Microsoft-CDN', () => {
+    const csp = contentSecurityPolicy(origin, 'google');
+    expect(csp).not.toContain('appsforoffice.microsoft.com');
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    const frame = csp.split('; ').find((d) => d.startsWith('frame-ancestors'))!;
+    expect(frame).toContain('https://*.googleusercontent.com');
+    expect(frame).not.toContain('officeapps');
+    expect(frame).not.toMatch(/(^|\s)(\*|https:)(\s|$)/);
+  });
+
   it('wählt die Ausnahme nur für die Add-in-Seiten', () => {
+    expect(addinPageKind('/office/google.html')).toBe('google');
+    expect(addinPageKind('/office/taskpane.html')).toBe('office');
     expect(isAddinPage('/office/taskpane.html')).toBe(true);
     expect(isAddinPage('/office/taskpane.html?_host_Info=PowerPoint$Win32$16.01$de-DE')).toBe(true);
     expect(isAddinPage('/office/commands.html')).toBe(true);
@@ -94,6 +112,7 @@ describe('CSP', () => {
       '/office/taskpane.html.map',
       '/admin?x=/office/taskpane.html',
       '/office/',
+      '/office/google.html.map',
     ]) {
       expect(isAddinPage(url), url).toBe(false);
     }

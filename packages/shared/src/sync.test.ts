@@ -46,6 +46,8 @@ describe('planSync', () => {
       unmatched: [],
       foreign: false,
       order: null,
+      anchors: [],
+      orphans: [],
     });
   });
 
@@ -166,6 +168,89 @@ describe('planSync: Reihenfolge der Quelle', () => {
     expect(plan.order).toEqual([9, 2, 10, 1, 3, 11]);
     // vor „Start“ – das nach dem Umsortieren hinter „Ziele“ und seiner Abstimmung steht
     expect(plan.insert).toEqual([{ page: 1, before: 1 }]);
+  });
+});
+
+/**
+ * Platzhalter-Folien (aus dem Add-in in PowerPoint bzw. Google Slides eingefügt): Die Seite trägt
+ * die Kennung einer TakePart-Folie (`anchor`) und bestimmt deren Stelle – sie ist nie ein Bild.
+ *
+ * Was schiefgehen kann:
+ *  - die Seite des Platzhalters wird als neue Bildfolie angelegt oder ersetzt das Bild einer Bildfolie
+ *  - Platzhalter zählen bei der ersten Verknüpfung mit (gleiche Anzahl der Reihe nach) und verschieben die Zuordnung
+ *  - die Überschrift eines Platzhalters paart eine Bildfolie
+ *  - in der Quelle verschobene Platzhalter bleiben hier an der alten Stelle
+ *  - ein in der Quelle gelöschter Platzhalter lässt seine Folie stehen – oder es verschwinden
+ *    interaktive Folien, die nie einen Platzhalter hatten (im Editor angelegt)
+ *  - ein doppelter Platzhalter (Folie in PowerPoint dupliziert) verknüpft zweimal oder wird zum Bild
+ *  - ein Platzhalter einer anderen Präsentation (kopiert) oder einer gelöschten Folie wird zum Bild
+ *  - ein Platzhalter mit der Kennung einer Bildfolie überschreibt deren Bild
+ */
+describe('planSync: Platzhalter für TakePart-Folien', () => {
+  const anchored = (id: number): SyncSlide => ({ id, type: 'poll', title: '', sourceKey: `tp:${id}` });
+  const marker = (anchor: number, key: string | null = `k${anchor}`): SyncPage => ({ key, title: 'Abstimmung: Wie geht es?', anchor });
+
+  it('ordnet den Platzhalter seiner Folie zu, ohne Bild', () => {
+    const slides = [img(1, 'Start', 'p1'), anchored(20), img(2, 'Ende', 'p2')];
+    const plan = planSync(slides, [page('p1', 'Start'), marker(20), page('p2', 'Ende')]);
+    expect(plan.anchors).toEqual([{ slideId: 20, page: 1 }]);
+    expect(plan.replace.map((r) => r.slideId)).toEqual([1, 2]);
+    expect(plan.insert).toEqual([]);
+    expect(plan.remove).toEqual([]);
+    expect(plan.order).toBeNull();
+  });
+
+  it('verknüpft eine noch freie interaktive Folie über die Kennung im Platzhalter', () => {
+    const slides = [img(1, 'Start', 'p1'), poll(20), img(2, 'Ende', 'p2')];
+    const plan = planSync(slides, [page('p1', 'Start'), page('p2', 'Ende'), marker(20)]);
+    expect(plan.anchors).toEqual([{ slideId: 20, page: 2 }]);
+    expect(plan.order).toEqual([1, 2, 20]);
+  });
+
+  it('übernimmt die Stelle eines verschobenen Platzhalters; nicht verknüpfte Folien wandern mit ihrer Vorgängerin', () => {
+    const slides = [img(1, 'Start', 'p1'), anchored(20), poll(30), img(2, 'Mitte', 'p2'), img(3, 'Ende', 'p3')];
+    const plan = planSync(slides, [page('p1', 'Start'), page('p2', 'Mitte'), page('p3', 'Ende'), marker(20)]);
+    expect(plan.order).toEqual([1, 2, 3, 20, 30]);
+  });
+
+  it('entfernt die Folie eines gelöschten Platzhalters, aber nie interaktive Folien ohne Platzhalter', () => {
+    const slides = [img(1, 'Start', 'p1'), anchored(20), poll(30), img(2, 'Ende', 'p2')];
+    const plan = planSync(slides, [page('p1', 'Start'), page('p2', 'Ende')]);
+    expect(plan.remove).toEqual([20]);
+    expect(plan.unmatched).toEqual([]);
+  });
+
+  it('lässt Platzhalter bei der ersten Verknüpfung aus der Zählung und paart nie über ihre Überschrift', () => {
+    const slides = [img(1, 'Start'), poll(20), img(2, 'Abstimmung: Wie geht es?')];
+    const plan = planSync(slides, [page('a', 'Start'), marker(20), page('b', 'Anderer Titel')]);
+    expect(plan.replace).toEqual([
+      { slideId: 1, page: 0 },
+      { slideId: 2, page: 2 },
+    ]);
+    expect(plan.anchors).toEqual([{ slideId: 20, page: 1 }]);
+  });
+
+  it('verknüpft einen doppelten Platzhalter nur einmal und legt keine Bildfolie dafür an', () => {
+    const slides = [img(1, 'Start', 'p1'), anchored(20)];
+    const plan = planSync(slides, [page('p1', 'Start'), marker(20, 'k1'), marker(20, 'k2')]);
+    expect(plan.anchors).toEqual([{ slideId: 20, page: 1 }]);
+    expect(plan.orphans).toEqual([2]);
+    expect(plan.insert).toEqual([]);
+  });
+
+  it('übergeht Platzhalter unbekannter Folien und solche mit der Kennung einer Bildfolie', () => {
+    const slides = [img(1, 'Start', 'p1'), img(2, 'Ende', 'p2')];
+    const plan = planSync(slides, [page('p1', 'Start'), marker(99), marker(2, 'p2')]);
+    expect(plan.orphans).toEqual([1, 2]);
+    expect(plan.insert).toEqual([]);
+    expect(plan.replace).toEqual([{ slideId: 1, page: 0 }]);
+    expect(plan.remove).toEqual([2]);
+  });
+
+  it('hält einen Abgleich, bei dem nur ein Platzhalter passt, nicht für fremd (er beweist die Herkunft)', () => {
+    const slides = [anchored(20), img(1, 'Start', 'p1')];
+    const plan = planSync(slides, [marker(20), page('x1', 'Neu')]);
+    expect(plan.foreign).toBe(false);
   });
 });
 

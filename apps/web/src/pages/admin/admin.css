@@ -1084,6 +1084,11 @@ fieldset.schedule-fields {
   margin: 0;
   min-width: 0;
 }
+.wizard-note {
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--warn-soft);
+}
 .conflict-bar {
   display: flex;
   flex-wrap: wrap;

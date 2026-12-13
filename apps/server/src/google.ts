@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { buildsConfig, manualBuildsOutcome, syncedImageConfig } from '@slides/shared';
+import { anchorKey, buildsConfig, isAnchorKey, manualBuildsOutcome, syncedImageConfig } from '@slides/shared';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
@@ -397,6 +397,11 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
           .array(z.object({ slideId: z.number().int(), pageHash: z.string().length(64) }))
           .max(1000)
           .default([]),
+        /** Notizen der Platzhalter (TakePart-Folien aus dem Add-in) – nur nicht leere, nur interaktive Folien */
+        notes: z
+          .array(z.object({ slideId: z.number().int(), notes: z.string().min(1).max(20000) }))
+          .max(300)
+          .default([]),
       })
       .parse(request.body);
 
@@ -429,7 +434,10 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
     const skippedNow = await loadSkipped(db, id);
     const skipChanges = (body.skipped ?? []).filter((c) => skippedNow.has(c.slideId) !== c.skipped);
     // Version nur, wenn sich an den Folien etwas ändert
-    if (body.replace.length + body.insert.length + body.remove.length + body.keys.length + skipChanges.length > 0 || body.order) {
+    if (
+      body.replace.length + body.insert.length + body.remove.length + body.keys.length + body.notes.length + skipChanges.length > 0 ||
+      body.order
+    ) {
       await snapshotVersion(db, id, current.kind === 'file' ? 'powerpoint' : 'google', touchOf(request));
     }
 
@@ -444,21 +452,30 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         [id],
       );
       if (!locked || locked.synced_hash !== body.baseHash) return { error: 'Die Präsentation wurde gerade schon abgeglichen', status: 409 };
-      const rows = await query<{ id: number; type: string; config: string; source_hash: string | null; notes: string | null }>(
+      const rows = await query<{
+        id: number;
+        type: string;
+        config: string;
+        source_hash: string | null;
+        source_key: string | null;
+        notes: string | null;
+      }>(
         conn,
-        'SELECT id, type, config, source_hash, notes FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE',
+        'SELECT id, type, config, source_hash, source_key, notes FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE',
         [id],
       );
       const pageHashes = new Map(rows.map((r) => [r.id, r.source_hash]));
       const notesOf = new Map(rows.map((r) => [r.id, r.notes]));
       const images = new Map(rows.filter((r) => r.type === 'image').map((r) => [r.id, json<Record<string, unknown>>(r.config)]));
+      // Interaktive Folien mit Platzhalter in der Quelle (aus dem Add-in): Kennung, Sichtbarkeit und
+      // Entfernen wie Bildfolien – Kennung nur ihre eigene (`anchorKey`), entfernt nur verknüpfte
+      const interactive = new Map(rows.filter((r) => r.type !== 'image').map((r) => [r.id, r.source_key]));
       if (
-        [
-          ...body.replace.map((r) => r.slideId),
-          ...body.keys.map((k) => k.slideId),
-          ...(body.skipped ?? []).map((c) => c.slideId),
-          ...body.remove,
-        ].some((sid) => !images.has(sid))
+        body.replace.some((r) => !images.has(r.slideId)) ||
+        body.keys.some((k) => !images.has(k.slideId) && !(interactive.has(k.slideId) && k.sourceKey === anchorKey(k.slideId))) ||
+        (body.skipped ?? []).some((c) => !images.has(c.slideId) && !interactive.has(c.slideId)) ||
+        body.remove.some((sid) => !images.has(sid) && !isAnchorKey(interactive.get(sid))) ||
+        body.notes.some((n) => !interactive.has(n.slideId))
       ) {
         return { error: 'Die Folien haben sich inzwischen geändert – bitte erneut abgleichen', status: 409 };
       }
@@ -508,6 +525,11 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       }
 
       for (const k of body.keys) await exec(conn, 'UPDATE slides SET source_key = ? WHERE id = ?', [k.sourceKey, k.slideId]);
+      for (const n of body.notes) {
+        if ((notesOf.get(n.slideId) ?? '') === n.notes) continue;
+        await exec(conn, 'UPDATE slides SET notes = ?, rev = rev + 1 WHERE id = ?', [n.notes, n.slideId]);
+        replaced++;
+      }
       if (samePdf) {
         for (const h of body.hashes) {
           if (images.has(h.slideId) && pageHashes.get(h.slideId)) {
@@ -528,8 +550,9 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
                 conn,
                 `SELECT slide_id FROM run_notes WHERE slide_id IN (?)
                  UNION SELECT slide_id FROM responses WHERE slide_id IN (?)
-                 UNION SELECT slide_id FROM posts WHERE slide_id IN (?)`,
-                [body.remove, body.remove, body.remove],
+                 UNION SELECT slide_id FROM posts WHERE slide_id IN (?)
+                 UNION SELECT slide_id FROM board_places WHERE slide_id IN (?)`,
+                [body.remove, body.remove, body.remove, body.remove],
               )
             ).map((r) => r.slide_id),
       );

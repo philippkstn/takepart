@@ -40,3 +40,4 @@ export * from './taskSummary.ts';
 export * from './taskChecks.ts';
 export * from './taskGroups.ts';
 export * from './pptxHash.ts';
+export * from './placeholder.ts';

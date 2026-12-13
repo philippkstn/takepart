@@ -21,7 +21,7 @@ import { followupRoutes } from './followup.ts';
 import { checkSources, googleRoutes } from './google.ts';
 import { LiveHub } from './live.ts';
 import { noteRoutes } from './notes.ts';
-import { contentSecurityPolicy, isAddinPage, officeRoutes } from './office.ts';
+import { addinPageKind, contentSecurityPolicy, officeRoutes } from './office.ts';
 import { addinRoutes } from './addin.ts';
 import { participantByToken, participantRoutes } from './participants.ts';
 import { moderationRoutes } from './moderation.ts';
@@ -122,7 +122,10 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   });
   const csp = contentSecurityPolicy(config.APP_ORIGIN, false);
   // PowerPoint-Add-in: office.js vom Microsoft-CDN, Einbetten durch Office im Web – nur auf diesen Seiten
-  const addinCsp = contentSecurityPolicy(config.APP_ORIGIN, true);
+  const addinCsp = {
+    office: contentSecurityPolicy(config.APP_ORIGIN, 'office'),
+    google: contentSecurityPolicy(config.APP_ORIGIN, 'google'),
+  };
   app.addHook('onClose', async () => live.close());
 
   await app.register(cookie);
@@ -132,7 +135,10 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   app.addHook('onSend', async (request, reply, payload) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'same-origin');
-    if (!request.url.startsWith('/api/')) reply.header('Content-Security-Policy', isAddinPage(request.url) ? addinCsp : csp);
+    if (!request.url.startsWith('/api/')) {
+      const addin = addinPageKind(request.url);
+      reply.header('Content-Security-Policy', addin ? addinCsp[addin] : csp);
+    }
     // Token-Links (Teilnahme, Beamer, Freigabe, Fotoprotokoll), Admin und API nie in den Suchindex
     if (!isIndexable(request.url)) reply.header('X-Robots-Tag', 'noindex, nofollow');
     return payload;

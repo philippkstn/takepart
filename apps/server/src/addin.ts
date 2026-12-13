@@ -17,14 +17,15 @@ import type { EditHub } from './editing.ts';
 import { addinRouteAllowed } from './office.ts';
 
 /**
- * PowerPoint-Add-in: Kopplung per Code statt Anmeldung. Im Add-in (PowerPoint im Web
+ * PowerPoint-Add-in und Google-Slides-Seitenleiste: Kopplung per Code statt Anmeldung. Im Add-in (PowerPoint im Web
  * lädt es als Drittanbieter-iframe) taugen weder Cookies noch Passkeys zuverlässig.
  *
  * 1. Der Editor (Cookie, Recht `edit`) erzeugt einen Code – zehn Minuten gültig, einmalig.
  * 2. Das Add-in löst ihn ein (`POST /api/addin/pair`, Rate-Limit) und bekommt ein Token,
  *    gebunden an Konto + Präsentation. Gespeichert werden Code und Token nur gehasht.
  * 3. Das Add-in schickt `Authorization: Bearer <Token>`. `requireAccess` nimmt es nur für
- *    die Abgleich-Routen (`addinRouteAllowed`) und nur für diese Präsentation an und prüft
+ *    die Routen in `addinRouteAllowed` (Abgleich, Live-Folien einfügen und einstellen) und nur
+ *    für diese Präsentation an und prüft
  *    jedes Mal das Recht `edit` des Kontos – Rolle entzogen, Token wirkungslos.
  * 4. „Verbindung trennen“ (Editor oder Add-in) löscht die Zeile.
  */

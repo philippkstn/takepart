@@ -48,6 +48,8 @@ export function syncSummary(r: SyncResult, kind: SourceInfo['kind'] = 'google', 
       `${review === 1 ? 'Eine Folie behält ihre' : `${review} Folien behalten ihre`} eigenen Animationen auf dem neuen Bild – bitte prüfen („Animationen nachbessern“).`,
     overridden > 0 &&
       `${overridden === 1 ? 'Bei einer Folie haben' : `Bei ${overridden} Folien haben`} die Animationen aus ${label} die eigenen ersetzt.`,
+    (r.orphans ?? 0) > 0 &&
+      `${r.orphans === 1 ? 'Ein TakePart-Platzhalter gehört' : `${r.orphans} TakePart-Platzhalter gehören`} zu keiner Folie hier (kopiert oder in TakePart gelöscht) und ${r.orphans === 1 ? 'wurde' : 'wurden'} übergangen – neue Live-Folien bitte über „Einfügen“ anlegen.`,
   ]
     .filter(Boolean)
     .join(' ');

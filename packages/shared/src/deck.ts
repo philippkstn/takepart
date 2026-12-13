@@ -45,6 +45,8 @@ export interface PptxSlideInfo {
   pptKey?: string;
   /** Text des Titelplatzhalters – für PDFs ohne Text (Folienbilder aus dem PowerPoint-Add-in) */
   title?: string;
+  /** Platzhalter einer TakePart-Folie (aus dem Add-in eingefügt, `placeholder.ts`) */
+  placeholder?: import('./placeholder.ts').PlaceholderRef;
   /** Prüfsumme des Aussehens aus der PPTX (ohne Notizen, `lib/pptxHash.ts`) – Grundlage für „Seite unverändert“ beim Abgleich */
   contentHash?: string;
 }

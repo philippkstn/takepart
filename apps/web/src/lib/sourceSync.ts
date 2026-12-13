@@ -1,4 +1,6 @@
 import {
+  anchorKey,
+  anchorOf,
   planNotes,
   syncEntries,
   planSync,
@@ -8,7 +10,7 @@ import {
   type RawBuildRegion,
   type Slide,
 } from '@slides/shared';
-import { api, ApiError } from './api.ts';
+import { api, ApiError, authRequest } from './api.ts';
 import { extractPptxNotes, pageBuilds, pdfPageTitles, renderPdfPages } from './importDeck.ts';
 import { uploadPage, uploadStartImage } from './uploadPage.ts';
 
@@ -49,12 +51,15 @@ export interface SyncResult {
   review?: number[];
   /** Folien, deren eigene Animationen die der Quelle ersetzt haben */
   overridden?: number[];
+  /** Platzhalter ohne TakePart-Folie hier (kopiert, doppelt, gelöscht) – übergangen */
+  orphans?: number;
 }
 
 async function download(presentationId: number, format: 'pdf' | 'pptx'): Promise<{ file: File; hash: string | null }> {
   let res: Response;
   try {
-    res = await fetch(`/api/presentations/${presentationId}/source/file/${format}`, { credentials: 'same-origin' });
+    // Mit Add-in-Token (Google-Seitenleiste) statt Cookie
+    res = await fetch(`/api/presentations/${presentationId}/source/file/${format}`, authRequest());
   } catch {
     throw new ApiError(0, 'Keine Verbindung – bitte gleich noch einmal versuchen');
   }
@@ -130,10 +135,17 @@ export async function syncFromGoogle(options: SyncOptions): Promise<SyncResult> 
 /** Nur die Sichtbarkeit verknüpfter Folien aus der PPTX übernehmen (Google, PDF unverändert) */
 async function syncVisibility(options: SyncOptions, pptx: File, hash: string): Promise<{ hidden: number; shown: number }> {
   const info = await extractPptxNotes(pptx);
-  const hiddenOf = new Map(info.flatMap((s) => (s.sourceKey ? [[s.sourceKey, s.hidden] as const] : [])));
+  const hiddenOf = new Map(info.flatMap((s) => (s.sourceKey && !s.placeholder ? [[s.sourceKey, s.hidden] as const] : [])));
+  // Platzhalter (verknüpfte TakePart-Folien) über die ID der Folie
+  const anchoredHidden = new Map(
+    info.flatMap((s) => {
+      const id = anchorOf(s.placeholder, options.presentationId);
+      return id !== null && options.sources[id]?.key === anchorKey(id) ? [[id, s.hidden] as const] : [];
+    }),
+  );
   const skipped = options.slides.flatMap((s) => {
     const key = options.sources[s.id]?.key;
-    const hidden = key ? hiddenOf.get(key) : undefined;
+    const hidden = s.type === 'image' ? (key ? hiddenOf.get(key) : undefined) : anchoredHidden.get(s.id);
     return hidden === undefined ? [] : [{ slideId: s.id, skipped: hidden }];
   });
   // Einmalige Umstellung: Prüfsummen aus dem älteren Verfahren (aus dem Bild) durch die aus der PPTX
@@ -222,6 +234,39 @@ export async function syncWithPowerPoint(
 }
 
 /**
+ * Abgleich aus der Google-Slides-Seitenleiste: wie „Jetzt abgleichen“ im Editor, aber nur, wenn
+ * die TakePart-Präsentation mit genau dieser Google-Präsentation verknüpft ist (`deckId`).
+ * Verknüpfen selbst bleibt dem Editor vorbehalten (Freigabelink, Anmeldung).
+ */
+export async function syncWithGoogle(
+  presentationId: number,
+  deckId: string,
+  options: Pick<SyncOptions, 'onProgress' | 'confirmRemoval'>,
+): Promise<SyncResult> {
+  options.onProgress({ step: 'download' });
+  const data = await api<SyncData & { source: { kind: 'google' | 'file'; syncedHash: string | null; url: string | null } | null }>(
+    `/api/presentations/${presentationId}`,
+  );
+  if (data.liveRun) throw new ApiError(409, 'Während einer Durchführung wird nicht abgeglichen – danach wieder.');
+  if (data.source?.kind !== 'google') {
+    throw new Error(
+      'Diese TakePart-Präsentation ist noch nicht mit Google Slides verknüpft. Im TakePart-Editor unter „Importieren → Google Slides“ ' +
+        'den Freigabelink dieser Präsentation eintragen.',
+    );
+  }
+  if (!data.source.url?.includes(deckId)) {
+    throw new Error('Die TakePart-Präsentation ist mit einer anderen Google-Präsentation verknüpft. Bitte im Editor prüfen.');
+  }
+  return syncFromGoogle({
+    presentationId,
+    slides: data.slides,
+    sources: data.sources,
+    baseHash: data.source.syncedHash,
+    ...options,
+  });
+}
+
+/**
  * Vor dem ersten Verknüpfen prüfen, ob PDF und PPTX zusammenpassen – sonst ginge beim
  * Wechsel von Google die alte Verknüpfung verloren, ohne dass abgeglichen wird.
  */
@@ -265,6 +310,8 @@ async function syncDeck(
     key: keyOf(e.slide),
     // Ohne Seite nur über die Kennung zuordnen – über den Titel träfe es womöglich eine fremde Folie
     title: e.pdfPage !== null ? (titles[e.pdfPage] ?? '') : '',
+    // Platzhalter einer TakePart-Folie (aus dem Add-in): nie ein Bild
+    anchor: anchorOf(e.slide?.placeholder, presentationId),
   }));
 
   if (kind === 'file' && plan.mode === 'mismatch') throw mismatchError(titles.length, info);
@@ -312,10 +359,14 @@ async function syncDeck(
   const keyOfPdfPage = new Map(entries.flatMap((e, k) => (e.pdfPage === null ? [] : [[e.pdfPage, syncPages[k]!.key] as const])));
   const hiddenOfPdfPage = new Map(entries.flatMap((e) => (e.pdfPage === null ? [] : [[e.pdfPage, e.hidden] as const])));
   // Sichtbarkeit wie in der Quelle für jede zugeordnete Folie (auch unveränderte und solche ohne Seite)
-  const skipped = sync.replace.flatMap((r) => {
+  const skipped = [...sync.replace, ...sync.anchors].flatMap((r) => {
     const hidden = entries[r.page]?.hidden ?? null;
     return hidden === null ? [] : [{ slideId: r.slideId, skipped: hidden }];
   });
+  // Platzhalter: merken, dass die Folie in der Quelle steht (fehlt er später, ist er gelöscht)
+  const anchorKeys = sync.anchors.flatMap((a) =>
+    sources[a.slideId]?.key === anchorKey(a.slideId) ? [] : [{ slideId: a.slideId, sourceKey: anchorKey(a.slideId) }],
+  );
   // Bildlose Einträge: Kennung nachtragen wie bei unveränderten Seiten
   const pagelessKeys = sync.replace.flatMap((r) =>
     pdfPageOf(r.page) === null && (sources[r.slideId]?.key ?? null) !== syncPages[r.page]!.key
@@ -325,7 +376,12 @@ async function syncDeck(
   const regions = (i: number): RawBuildRegion[] => plan.pages[i]?.slide?.regions ?? [];
 
   const replace: (Item & { slideId: number })[] = [];
-  const keys: { slideId: number; sourceKey: string | null }[] = [...pagelessKeys];
+  const keys: { slideId: number; sourceKey: string | null }[] = [...pagelessKeys, ...anchorKeys];
+  // Notizen eines Platzhalters gehören zu seiner TakePart-Folie (die Quelle bestimmt sie, sobald dort welche stehen)
+  const anchorNotes = sync.anchors.flatMap((a) => {
+    const text = entries[a.page]?.slide?.notes ?? '';
+    return text ? [{ slideId: a.slideId, notes: text }] : [];
+  });
   const insert: (Item & { before?: number; after?: number; skipped?: boolean })[] = [];
   let unchanged = 0;
   // Prüfsumme je Seite aus der PPTX – vor dem Rendern bekannt: Unveränderte Seiten werden gar nicht gerendert
@@ -389,7 +445,18 @@ async function syncDeck(
   const res = await api<{ kept: number[]; replaced: number; hidden?: number; shown?: number; review?: number[]; overridden?: number[] }>(
     `/api/presentations/${presentationId}/source/apply`,
     {
-      body: { baseHash, hash: files.hash, replace, keys, insert, remove: sync.remove, order: sync.order, name: files.name, skipped },
+      body: {
+        baseHash,
+        hash: files.hash,
+        replace,
+        keys,
+        insert,
+        remove: sync.remove,
+        order: sync.order,
+        name: files.name,
+        skipped,
+        notes: anchorNotes,
+      },
     },
   );
   return {
@@ -404,5 +471,6 @@ async function syncDeck(
     unchanged: unchanged + replace.length - res.replaced,
     review: res.review ?? [],
     overridden: res.overridden ?? [],
+    orphans: sync.orphans.length,
   };
 }

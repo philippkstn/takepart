@@ -31,18 +31,34 @@ export const OFFICE_FRAME_ANCESTORS = [
   'https://*.teams.microsoft.com',
 ];
 
-/** Seiten, die in PowerPoint laufen: nur dort gilt die CSP-Ausnahme */
-const ADDIN_PAGES = new Set(['/office/taskpane.html', '/office/commands.html']);
+/**
+ * Wer die Seitenleiste für Google Slides einbetten darf: Das Apps Script zeigt sie über
+ * HtmlService (iframe unter *.googleusercontent.com in docs.google.com) und bettet darin
+ * diese Seite ein. Kein CDN nötig.
+ */
+export const GOOGLE_FRAME_ANCESTORS = ["'self'", 'https://*.googleusercontent.com', 'https://docs.google.com'];
 
-export function isAddinPage(url: string): boolean {
-  return ADDIN_PAGES.has(url.split(/[?#]/, 1)[0] ?? '');
+/** Seiten, die in PowerPoint bzw. Google Slides laufen: nur dort gilt die CSP-Ausnahme */
+const ADDIN_PAGES = new Map<string, 'office' | 'google'>([
+  ['/office/taskpane.html', 'office'],
+  ['/office/commands.html', 'office'],
+  ['/office/google.html', 'google'],
+]);
+
+export function addinPageKind(url: string): 'office' | 'google' | null {
+  return ADDIN_PAGES.get(url.split(/[?#]/, 1)[0] ?? '') ?? null;
 }
 
-export function contentSecurityPolicy(origin: string, addin: boolean): string {
+export function isAddinPage(url: string): boolean {
+  return addinPageKind(url) !== null;
+}
+
+export function contentSecurityPolicy(origin: string, addin: boolean | 'office' | 'google'): string {
+  const kind = addin === true ? 'office' : addin || null;
   // Ältere Safari-Versionen zählen wss: nicht zu 'self' – deshalb explizit.
   const ws = origin.replace(/^http/, 'ws');
   // Add-in: office.js samt der Dateien, die es nachlädt, vom Microsoft-CDN; Einbetten durch Office im Web
-  const cdn = addin ? ` ${OFFICE_CDN}` : '';
+  const cdn = kind === 'office' ? ` ${OFFICE_CDN}` : '';
   return [
     "default-src 'self'",
     // WASM für den PDF-Import (pdf.js-Decoder); erlaubt kein JavaScript-eval
@@ -51,19 +67,26 @@ export function contentSecurityPolicy(origin: string, addin: boolean): string {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     `connect-src 'self' ${ws}${cdn}`,
-    `frame-ancestors ${addin ? OFFICE_FRAME_ANCESTORS.join(' ') : "'none'"}`,
+    `frame-ancestors ${kind === 'office' ? OFFICE_FRAME_ANCESTORS.join(' ') : kind === 'google' ? GOOGLE_FRAME_ANCESTORS.join(' ') : "'none'"}`,
     "base-uri 'self'",
     "form-action 'self'",
   ].join('; ');
 }
 
 /**
- * Was ein Add-in-Token darf: nur den Abgleich einer Präsentation (lesen, Folienbilder
- * hochladen, mit der Datei verknüpfen, Ergebnis anwenden). Alles andere – auch das
- * Lösen oder Umstellen der Verknüpfung – bleibt der Anmeldung per Cookie vorbehalten.
+ * Was ein Add-in-Token darf: den Abgleich einer Präsentation (lesen, Folienbilder
+ * hochladen, mit der Datei verknüpfen, Ergebnis anwenden; Google: die Dateien über den
+ * Server holen) und TakePart-Folien als Platzhalter einfügen und einstellen (Folien
+ * anlegen, ändern, Dateien der Datei-Folie hochladen). Gelöscht wird nur über den Abgleich
+ * (Platzhalter weg). Alles andere – auch das Lösen oder Umstellen der Verknüpfung – bleibt
+ * der Anmeldung per Cookie vorbehalten.
  */
 const ADDIN_ROUTES = new Set([
   'GET /api/presentations/:id',
+  'POST /api/presentations/:id/slides/batch',
+  'PATCH /api/slides/:id',
+  'POST /api/presentations/:id/files',
+  'GET /api/presentations/:id/source/file/:format',
   'POST /api/presentations/:id/assets',
   'PUT /api/assets/:asset/thumb',
   'PUT /api/assets/:asset/hires',

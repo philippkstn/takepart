@@ -23,6 +23,8 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('index.html', import.meta.url)),
         taskpane: fileURLToPath(new URL('office/taskpane.html', import.meta.url)),
+        // Seitenleiste in Google Slides (eingebettet vom Apps Script, ohne office.js)
+        google: fileURLToPath(new URL('office/google.html', import.meta.url)),
       },
     },
   },

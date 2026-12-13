@@ -26,6 +26,11 @@ import {
   type PptxSlideInfo,
   type RawBuildRegion,
   type TextRun,
+  PLACEHOLDER_TAG,
+  parsePlaceholderDescription,
+  parsePlaceholderLink,
+  parsePlaceholderValue,
+  type PlaceholderRef,
 } from '@slides/shared';
 
 /** Lange Seite der Folienbilder in Pixeln – scharf auf Full-HD-Beamern, klein genug für Handys. */
@@ -535,6 +540,8 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
     if (title) Object.assign(builds, { title });
 
     const slideRels = await rels(slidePath.replace(/([^/]+)$/, '_rels/$1.rels'));
+    const placeholder = slide ? await placeholderOf(slide, slidePath, slideRels) : null;
+    if (placeholder) Object.assign(builds, { placeholder });
     const notesRel = [...slideRels.values()].find((r) => r.type.endsWith('/notesSlide'));
     if (!notesRel) {
       notes.push({ notes: '', hidden, ...builds });
@@ -564,6 +571,35 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
       ...builds,
     });
   }
+  /**
+   * Platzhalter einer TakePart-Folie: Tag (PowerPoint), Alternativtext oder Link (Google Slides).
+   */
+  async function placeholderOf(
+    slide: Document,
+    slidePath: string,
+    slideRels: Map<string, { target: string; type: string }>,
+  ): Promise<PlaceholderRef | null> {
+    for (const r of slideRels.values()) {
+      if (!r.type.endsWith('/tags')) continue;
+      const tags = await xml(resolve(slidePath, r.target));
+      for (const tag of Array.from(tags?.getElementsByTagNameNS('*', 'tag') ?? [])) {
+        if ((tag.getAttribute('name') ?? '').toUpperCase() !== PLACEHOLDER_TAG) continue;
+        const found = parsePlaceholderValue(tag.getAttribute('val'));
+        if (found) return found;
+      }
+    }
+    for (const el of Array.from(slide.getElementsByTagNameNS('*', 'cNvPr'))) {
+      const found = parsePlaceholderDescription(el.getAttribute('descr')) ?? parsePlaceholderDescription(el.getAttribute('title'));
+      if (found) return found;
+    }
+    for (const r of slideRels.values()) {
+      if (!r.type.endsWith('/hyperlink')) continue;
+      const found = parsePlaceholderLink(r.target);
+      if (found) return found;
+    }
+    return null;
+  }
+
   const contentHashes = await slideContentHashes(zip, (await zip.file('ppt/presentation.xml')?.async('string')) ?? '', slidePaths);
   return notes.map((n, i) => ({ ...n, contentHash: contentHashes[i] }));
 }

@@ -3,13 +3,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Download, Plus, RefreshCw, Unlink, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
+import { googleAppsScript } from '../../lib/googleScript.ts';
 import { useEscape } from '../../lib/useEscape.ts';
 import { useConfirm } from '../ConfirmDialog.tsx';
 import { Spinner, useToast } from '../ui.tsx';
 
 /**
  * Assistent „PowerPoint-Add-in verbinden“ in zwei Schritten: Add-in installieren (einmal
- * je Gerät), dann in PowerPoint öffnen und den Code einfügen. Der Code gilt zehn Minuten und einmal (Server: `addin.ts`);
+ * je Gerät), dann in PowerPoint öffnen und den Code einfügen. Mit `target="google"` dasselbe
+ * für die Seitenleiste in Google Slides: Apps Script einfügen (einmal je Präsentation), Code eingeben. Der Code gilt zehn Minuten und einmal (Server: `addin.ts`);
  * ob er eingelöst ist, fragt der Assistent alle zwei Sekunden ab.
  */
 
@@ -60,9 +62,15 @@ export function AddinWizard({
   presentationId,
   onClose,
   onConnected,
+  target = 'powerpoint',
+  googleLinked = true,
 }: {
   presentationId: number;
   onClose: () => void;
+  /** PowerPoint-Add-in oder Google-Slides-Seitenleiste */
+  target?: 'powerpoint' | 'google';
+  /** Google: Ist die Präsentation schon mit Google Slides verknüpft? (sonst Hinweis) */
+  googleLinked?: boolean;
   /** Verbindung steht – der Dialog schließt sich, der Editor zeigt das Schicken der Folien */
   onConnected: (device: string) => void;
 }) {
@@ -80,6 +88,8 @@ export function AddinWizard({
   const pairingRef = useRef<Pairing | null>(null);
   pairingRef.current = pairing;
   const manifestUrl = `${location.origin}/office/manifest.xml`;
+  const google = target === 'google';
+  const app = google ? 'Google Slides' : 'PowerPoint';
 
   const links = useQuery({
     queryKey: ['addin-links', presentationId],
@@ -95,7 +105,7 @@ export function AddinWizard({
 
   const connected = pairing ? links.data?.links.find((l) => l.id === pairing.id) : undefined;
   useEffect(() => {
-    if (step === 'code' && connected) onConnected(connected.device ?? 'PowerPoint');
+    if (step === 'code' && connected) onConnected(connected.device ?? app);
   }, [step, connected]);
 
   const expiresIn = pairing ? Math.max(0, Math.round((new Date(pairing.expiresAt).getTime() - now) / 1000)) : 0;
@@ -184,7 +194,7 @@ export function AddinWizard({
     <div className="dialog-backdrop is-top" role="dialog" aria-modal="true" aria-labelledby="addin-title" onClick={close}>
       <div className="dialog card card-pad stack addin-wizard" onClick={(e) => e.stopPropagation()}>
         <div className="row-between">
-          <h2 id="addin-title">PowerPoint-Add-in verbinden</h2>
+          <h2 id="addin-title">{google ? 'Google-Slides-Seitenleiste einrichten' : 'PowerPoint-Add-in verbinden'}</h2>
           <button className="icon-btn" onClick={close} aria-label="Schließen" autoFocus>
             <X />
           </button>
@@ -237,7 +247,50 @@ export function AddinWizard({
           </>
         )}
 
-        {step === 'install' && (
+        {step === 'install' && google && (
+          <>
+            {!googleLinked && (
+              <div className="wizard-note small">
+                Zuerst unter <strong>Importieren → Google Slides</strong> den Freigabelink der Präsentation eintragen – abgeglichen wird
+                darüber.
+              </div>
+            )}
+            <ol className="small addin-howto">
+              <li>
+                <button className="btn btn-small" onClick={() => void copy(googleAppsScript(location.origin), 'Script')}>
+                  <Copy /> Script kopieren
+                </button>
+              </li>
+              <li>
+                In Google Slides <strong>Erweiterungen → Apps Script</strong> öffnen, den Inhalt durch das Script ersetzen und speichern.
+              </li>
+              <li>
+                Präsentation neu laden, dann <strong>TakePart → Seitenleiste öffnen</strong> (beim ersten Mal den Zugriff erlauben).
+              </li>
+            </ol>
+            <details className="small addin-more">
+              <summary>Warum ein Script?</summary>
+              <p>
+                Google zeigt Seitenleisten nur über Apps Script. Es gehört zu dieser Präsentation, läuft in deinem Google-Konto und darf nur
+                diese Präsentation bearbeiten. Einmal je Präsentation einfügen – Kopien der Präsentation bringen es mit.
+              </p>
+            </details>
+            <div className="actions">
+              <span className="small faint">Schon eingerichtet? Einfach weiter.</span>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  setStep('code');
+                  if (!pairingRef.current) newCode();
+                }}
+              >
+                Weiter
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === 'install' && !google && (
           <>
             <div className="segmented" role="group" aria-label="System">
               {(
@@ -317,7 +370,15 @@ export function AddinWizard({
         {step === 'code' && (
           <>
             <p className="small">
-              In PowerPoint <strong>Start → TakePart</strong> öffnen und diesen Code einfügen
+              {google ? (
+                <>
+                  In Google Slides <strong>TakePart → Seitenleiste öffnen</strong> und diesen Code einfügen
+                </>
+              ) : (
+                <>
+                  In PowerPoint <strong>Start → TakePart</strong> öffnen und diesen Code einfügen
+                </>
+              )}
               {copied ? (
                 <>
                   {' '}
@@ -342,7 +403,7 @@ export function AddinWizard({
                     </button>
                   </span>
                   <span className="row small muted">
-                    <Spinner /> Warte auf PowerPoint … noch {Math.floor(expiresIn / 60)}:{String(expiresIn % 60).padStart(2, '0')}
+                    <Spinner /> Warte auf {app} … noch {Math.floor(expiresIn / 60)}:{String(expiresIn % 60).padStart(2, '0')}
                   </span>
                 </>
               ) : pairing ? (
@@ -356,7 +417,9 @@ export function AddinWizard({
                 <Spinner />
               )}
             </div>
-            <p className="small faint">Kein TakePart-Knopf? PowerPoint neu starten.</p>
+            <p className="small faint">
+              {google ? 'Kein Menü „TakePart“? Präsentation neu laden.' : 'Kein TakePart-Knopf? PowerPoint neu starten.'}
+            </p>
             <div className="row">
               <button className="btn btn-ghost" onClick={() => setStep('install')}>
                 Zurück

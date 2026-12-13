@@ -71,3 +71,34 @@ body {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* Bereiche: Schicken | Einfügen | Einstellen */
+.taskpane-tabs {
+  width: 100%;
+}
+.taskpane-tabs button {
+  flex: 1;
+}
+
+/* TakePart-Folien einfügen: Karten zweispaltig auch im schmalen Seitenbereich */
+.taskpane .type-cards {
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+}
+
+.taskpane-subtitle {
+  font-size: 1rem;
+  margin: 0;
+  gap: 6px;
+}
+
+.taskpane-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px 8px;
+  text-align: center;
+}
+.taskpane-empty svg {
+  width: 24px;
+  height: 24px;
+}

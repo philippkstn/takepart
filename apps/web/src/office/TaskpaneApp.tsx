@@ -1,4 +1,4 @@
-import { normalizePairingCode, type AddinProgress } from '@slides/shared';
+import { normalizePairingCode, type AddinProgress, type BatchSlide } from '@slides/shared';
 import { Check, ExternalLink, Link2, Send, Unlink } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { syncSummary, confirmRemoval, SyncProgressBar } from '../components/admin/GoogleSource.tsx';
@@ -18,6 +18,8 @@ import {
   storedToken,
   storeToken,
 } from './office.ts';
+import { InsertPanel, insertLiveSlides, loadDeck, PlaceholderPanel, useSelectedSlide, type DeckData } from './LiveSlides.tsx';
+import { powerpointHost } from './powerpointHost.ts';
 
 /**
  * Seitenbereich des PowerPoint-Add-ins: mit dem Code aus dem Editor verbinden, dann
@@ -122,14 +124,23 @@ function Outside() {
   );
 }
 
-function Pair({
+/** Mit dem Code aus dem Editor verbinden – auch in der Google-Slides-Seitenleiste */
+export function Pair<S extends { kind: string }>({
   notice,
   onPaired,
   connect,
+  device = deviceLabel,
+  remember = rememberPresentation,
+  where = 'Importieren → PowerPoint-Add-in verbinden',
 }: {
   notice?: string;
-  onPaired: (state: State) => void;
-  connect: (id: number, token: string) => Promise<State>;
+  onPaired: (state: S) => void;
+  connect: (id: number, token: string) => Promise<S>;
+  device?: () => string;
+  /** Verbundene Präsentation im Dokument merken (nie das Token) */
+  remember?: (id: number) => Promise<void>;
+  /** Wo es im Editor den Code gibt */
+  where?: string;
 }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -142,12 +153,12 @@ function Pair({
     setError(null);
     try {
       const res = await api<{ token: string; presentationId: number; title: string }>('/api/addin/pair', {
-        body: { code, device: deviceLabel() },
+        body: { code, device: device() },
       });
       storeToken(res.presentationId, res.token);
-      await rememberPresentation(res.presentationId);
+      await remember(res.presentationId);
       const next = await connect(res.presentationId, res.token);
-      onPaired(next.kind === 'connected' ? { ...next, fresh: true } : next);
+      onPaired(next.kind === 'connected' ? ({ ...next, fresh: true } as S) : next);
     } catch (err) {
       setError(err instanceof ApiError && err.status === 429 ? 'Zu viele Versuche – bitte eine Minute warten.' : errorMessage(err));
     } finally {
@@ -175,7 +186,7 @@ function Pair({
       <h1 className="taskpane-title">Mit TakePart verbinden</h1>
       {notice && <div className="error-box">{notice}</div>}
       <p className="small muted">
-        Code aus dem TakePart-Editor einfügen (<strong>Importieren → PowerPoint-Add-in verbinden</strong>).
+        Code aus dem TakePart-Editor einfügen (<strong>{where}</strong>).
       </p>
       <label className="field">
         <span className="visually-hidden">Code</span>
@@ -208,9 +219,35 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<{ text: string; pdf?: boolean } | null>(null);
   const [live, setLive] = useState(state.live);
-  const busy = exporting || !!progress;
+  const [inserting, setInserting] = useState(false);
+  const busy = exporting || !!progress || inserting;
   /** Für Abfragen aus Zeitgebern (der Zustand dort wäre veraltet) */
   const busyRef = useRef(false);
+
+  // TakePart-Folien einfügen und einstellen (Platzhalter in PowerPoint)
+  const [tab, setTab] = useState<'send' | 'insert' | 'edit'>('send');
+  const [deck, setDeck] = useState<DeckData | null>(null);
+  const [unsupported, setUnsupported] = useState<string | null>(null);
+  const reloadDeck = async () => {
+    try {
+      setDeck(await loadDeck(state.id));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) onDisconnected(err.message);
+    }
+  };
+  useEffect(() => {
+    void reloadDeck();
+    void powerpointHost.insertSupport().then(setUnsupported);
+  }, [state.id]);
+  const selected = useSelectedSlide(powerpointHost, true);
+  // Platzhalter ausgewählt: gleich seine Einstellungen zeigen
+  const selectedKey = selected?.ref ? `${selected.ref.presentationId}:${selected.ref.slideId}` : null;
+  useEffect(() => {
+    if (selectedKey) {
+      setTab('edit');
+      void reloadDeck();
+    }
+  }, [selectedKey]);
 
   // Änderungen automatisch schicken: Schalter je Gerät, zuletzt geschickter Stand je Präsentation
   const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) !== '0');
@@ -229,7 +266,7 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
     void api(`/api/presentations/${state.id}/addin/progress`, { body: progress }).catch(() => undefined);
   };
 
-  const sync = async (given?: { pptx: Blob; hashes: string[] }, automatic = false) => {
+  const sync = async (given?: { pptx: Blob; hashes: string[] }, automatic = false, note?: string) => {
     if (busyRef.current) return;
     busyRef.current = true;
     if (!automatic) setPaused(false);
@@ -255,11 +292,12 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
         confirmRemoval: (count, total) => confirmRemoval(confirm, 'PowerPoint', count, total),
       });
       setLive(false);
+      void reloadDeck();
       sentRef.current = hashes.join(',');
       localStorage.setItem(sentKey, sentRef.current);
       const summary = syncSummary(res, 'file', true);
       const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-      setResult(automatic ? `${summary} (automatisch, ${time})` : summary);
+      setResult(automatic ? `${summary} (automatisch, ${time})` : note ? `${note} ${summary}` : summary);
       report({ step: 'done', message: summary });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return onDisconnected(err.message);
@@ -279,6 +317,33 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
       setRendering(null);
       setProgress(null);
     }
+  };
+
+  /**
+   * TakePart-Folien anlegen, Platzhalter einfügen, dann schicken – solange ruht das automatische
+   * Schicken (es sähe die Platzhalter sonst halb fertig).
+   */
+  const insert = async (batch: BatchSlide[]) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setInserting(true);
+    setError(null);
+    setResult(null);
+    let note: string | null = null;
+    try {
+      const { count, placed } = await insertLiveSlides(state.id, powerpointHost, batch);
+      note = `${count === 1 ? 'Folie' : `${count} Folien`} eingefügt${placed ? '' : ' – am Ende der Präsentation, bitte an die richtige Stelle ziehen'}.`;
+      setResult(note);
+      setTab('edit');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return onDisconnected(err.message);
+      setError({ text: errorMessage(err) });
+    } finally {
+      busyRef.current = false;
+      setInserting(false);
+    }
+    // Gleich schicken: Erst dann steht die Folie in TakePart an der Stelle des Platzhalters
+    if (note) await sync(undefined, false, note);
   };
 
   // Direkt nach dem Verbinden die Präsentation schicken – einmal (StrictMode ruft Effekte doppelt auf)
@@ -392,9 +457,25 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
         </div>
       )}
 
-      <button className="btn btn-primary btn-large btn-block" onClick={() => void sync()} disabled={busy || live}>
-        {busy ? <Spinner /> : <Send />} An TakePart schicken
-      </button>
+      <div className="segmented taskpane-tabs" role="tablist" aria-label="Bereich">
+        {(
+          [
+            ['send', 'Schicken'],
+            ['insert', 'Einfügen'],
+            ['edit', 'Einstellen'],
+          ] as const
+        ).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} aria-pressed={tab === key} onClick={() => setTab(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {inserting && (
+        <span className="row small muted">
+          <Spinner /> Füge ein …
+        </span>
+      )}
       {exporting && (
         <span className="small muted">
           {rendering ? `Bereite Folie ${rendering.done + 1} von ${rendering.total} vor …` : 'Bereite die Präsentation vor …'}
@@ -419,19 +500,41 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
         </div>
       )}
 
-      <label className="switch small">
-        <input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} />
-        Änderungen automatisch schicken
-      </label>
-      <p className="small faint">
-        {!auto
-          ? 'Nach jeder Änderung erneut schicken. Abstimmungen in TakePart bleiben erhalten.'
-          : paused
-            ? 'Automatisch angehalten – „An TakePart schicken“ startet es wieder.'
-            : pendingChange
-              ? 'Änderung erkannt – wird gleich geschickt …'
-              : 'Erkennt Änderungen beim Arbeiten und schickt nur geänderte Folien. Abstimmungen in TakePart bleiben erhalten.'}
-      </p>
+      {tab === 'insert' && (
+        <InsertPanel
+          slides={deck?.slides ?? []}
+          disabled={busy || live || !deck}
+          unsupported={live ? 'Während einer Durchführung lassen sich keine Folien einfügen.' : unsupported}
+          onInsert={(batch) => void insert(batch)}
+        />
+      )}
+      {tab === 'edit' && (
+        <PlaceholderPanel presentationId={state.id} host={powerpointHost} selected={selected} deck={deck} reload={reloadDeck} />
+      )}
+
+      {tab === 'send' && (
+        <button className="btn btn-primary btn-large btn-block" onClick={() => void sync()} disabled={busy || live}>
+          {busy ? <Spinner /> : <Send />} An TakePart schicken
+        </button>
+      )}
+
+      {tab === 'send' && (
+        <>
+          <label className="switch small">
+            <input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} />
+            Änderungen automatisch schicken
+          </label>
+          <p className="small faint">
+            {!auto
+              ? 'Nach jeder Änderung erneut schicken. Abstimmungen in TakePart bleiben erhalten.'
+              : paused
+                ? 'Automatisch angehalten – „An TakePart schicken“ startet es wieder.'
+                : pendingChange
+                  ? 'Änderung erkannt – wird gleich geschickt …'
+                  : 'Erkennt Änderungen beim Arbeiten und schickt nur geänderte Folien. Abstimmungen in TakePart bleiben erhalten.'}
+          </p>
+        </>
+      )}
 
       <div className="row taskpane-actions">
         <a className="btn btn-ghost btn-small" href={`/admin/p/${state.id}`} target="_blank" rel="noreferrer">

@@ -151,7 +151,7 @@ export default function EditorPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [showGoogle, setShowGoogle] = useState(false);
   const [showPowerPoint, setShowPowerPoint] = useState(false);
-  const [showAddin, setShowAddin] = useState(false);
+  const [showAddin, setShowAddin] = useState<'powerpoint' | 'google' | null>(null);
   /** Gerade verbundenes Add-in – zeigt das Schicken der Folien, bis es fertig ist */
   const [addinDevice, setAddinDevice] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -183,10 +183,13 @@ export default function EditorPage() {
       // Bei langen Präsentationen die Zeile auch zeigen
       requestAnimationFrame(() => document.querySelector(`li[data-slide-id="${fromRun}"]`)?.scrollIntoView({ block: 'center' }));
     }
-    setParams((p) => {
-      p.delete('folie');
-      return p;
-    }, { replace: true });
+    setParams(
+      (p) => {
+        p.delete('folie');
+        return p;
+      },
+      { replace: true },
+    );
   }, [fromRun, pres.data, setParams]);
   const plannedOf = (slideId: number) => slidePlannedMinutes(pres.data?.schedule?.[slideId]);
   const skipped = new Set(pres.data?.skipped ?? []);
@@ -711,7 +714,7 @@ export default function EditorPage() {
                     items={[
                       { label: 'Google Slides verknüpfen', icon: <Link2 />, run: () => setShowGoogle(true) },
                       { label: 'PowerPoint-Datei abgleichen', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
-                      { label: 'PowerPoint-Add-in verbinden', icon: <Plug />, run: () => setShowAddin(true) },
+                      { label: 'PowerPoint-Add-in verbinden', icon: <Plug />, run: () => setShowAddin('powerpoint') },
                       { label: 'TakePart-Datei importieren', icon: <FileArchive />, run: () => takepartInput.current?.click() },
                     ]}
                   />
@@ -834,8 +837,9 @@ export default function EditorPage() {
               icon: <Link2 />,
               run: () => setShowGoogle(true),
             },
+            { label: 'Google-Slides-Seitenleiste einrichten', icon: <Plug />, run: () => setShowAddin('google') },
             { label: 'PowerPoint-Datei abgleichen', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
-            { label: 'PowerPoint-Add-in verbinden', icon: <Plug />, run: () => setShowAddin(true) },
+            { label: 'PowerPoint-Add-in verbinden', icon: <Plug />, run: () => setShowAddin('powerpoint') },
             ...(slides.some((s) => s.type === 'image')
               ? [{ label: 'Folienbilder aktualisieren', icon: <RefreshCw />, run: () => setReplacing(true) }]
               : []),
@@ -905,10 +909,15 @@ export default function EditorPage() {
       {showAddin && (
         <AddinWizard
           presentationId={id}
-          onClose={() => setShowAddin(false)}
+          target={showAddin}
+          googleLinked={pres.data.source?.kind === 'google'}
+          onClose={() => setShowAddin(null)}
           onConnected={(device) => {
-            setShowAddin(false);
-            setAddinDevice(device);
+            const target = showAddin;
+            setShowAddin(null);
+            // Die Google-Seitenleiste meldet keinen Fortschritt – nur Bescheid geben
+            if (target === 'google') toast('Google Slides ist verbunden');
+            else setAddinDevice(device);
           }}
         />
       )}
@@ -920,7 +929,7 @@ export default function EditorPage() {
           onClose={() => setShowPowerPoint(false)}
           onConnectAddin={() => {
             setShowPowerPoint(false);
-            setShowAddin(true);
+            setShowAddin('powerpoint');
           }}
           onDone={(result) => {
             setShowPowerPoint(false);

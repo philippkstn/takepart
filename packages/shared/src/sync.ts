@@ -30,7 +30,20 @@ export interface SyncPage {
   /** Google-Kennung der Seite (aus der PPTX), falls erkennbar */
   key: string | null;
   title: string;
+  /**
+   * Platzhalter einer TakePart-Folie (aus dem Add-in eingefügt): deren ID. Die Seite wird nie
+   * ein Bild, sondern bestimmt die Stelle dieser Folie (`anchors`).
+   */
+  anchor?: number | null;
 }
+
+/**
+ * `source_key` einer interaktiven Folie mit Platzhalter in der Quelle – merkt, dass sie dort
+ * steht: Fehlt der Platzhalter beim nächsten Abgleich, wurde er gelöscht (→ `remove`).
+ * Zugeordnet wird über die ID im Platzhalter, nicht über diesen Schlüssel.
+ */
+export const anchorKey = (slideId: number) => `tp:${slideId}`;
+export const isAnchorKey = (key: string | null | undefined): boolean => !!key?.startsWith('tp:');
 
 export type SyncInsert = { page: number } & ({ before: number } | { after: number } | { end: true });
 
@@ -55,6 +68,10 @@ export interface SyncPlan {
    * Einfügen (`insert`) bezieht sich auf diese neue Reihenfolge.
    */
   order: number[] | null;
+  /** Platzhalter-Seiten → ihre (interaktive) Folie: kein Bild, nur Stelle und Sichtbarkeit */
+  anchors: { slideId: number; page: number }[];
+  /** Platzhalter ohne passende Folie (gelöscht, andere Präsentation, doppelt) – übergangen */
+  orphans: number[];
 }
 
 const norm = (title: string) => title.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -93,21 +110,38 @@ export function planSync(slides: SyncSlide[], pages: SyncPage[]): SyncPlan {
     matchedSlides.add(slideId);
   };
 
+  // 0. Platzhalter: über die ID der Folie, nur interaktive, jede nur einmal. Platzhalter-Seiten
+  // sind nie Bilder – auch die übrigen (doppelt, fremd) zählen bei keiner weiteren Zuordnung mit.
+  const interactive = new Set(slides.filter((s) => s.type !== 'image').map((s) => s.id));
+  const anchoredSlides = slides.filter((s) => s.type !== 'image' && isAnchorKey(s.sourceKey));
+  const anchors: SyncPlan['anchors'] = [];
+  const orphans: number[] = [];
+  for (const [i, p] of pages.entries()) {
+    if (p.anchor === undefined || p.anchor === null) continue;
+    if (interactive.has(p.anchor) && !matchedSlides.has(p.anchor)) {
+      match(i, p.anchor);
+      anchors.push({ slideId: p.anchor, page: i });
+    } else orphans.push(i);
+  }
+  const markerPage = (i: number) => pages[i]?.anchor !== undefined && pages[i]?.anchor !== null;
+
   // 1. Kennungen
   const byKey = new Map<string, number>();
   for (const s of images) if (s.sourceKey && !byKey.has(s.sourceKey)) byKey.set(s.sourceKey, s.id);
   for (const [i, p] of pages.entries()) {
+    if (markerPage(i)) continue;
     const sid = p.key ? byKey.get(p.key) : undefined;
     if (sid !== undefined && !matchedSlides.has(sid)) match(i, sid);
   }
 
-  const foreign = byKey.size > 0 && matchedSlides.size === 0 && pages.length > 0;
+  // Ein passender Platzhalter beweist die Herkunft genauso wie eine passende Kennung
+  const foreign = byKey.size + anchoredSlides.length > 0 && matchedSlides.size === 0 && pages.length > 0;
 
   const freeSlides = images.filter((s) => !s.sourceKey && !matchedSlides.has(s.id));
-  const freePages = pages.map((p, i) => ({ ...p, index: i })).filter((p) => !slideOfPage.has(p.index));
-  if (images.every((s) => !s.sourceKey) && freeSlides.length === pages.length && freeSlides.length > 0) {
+  const freePages = pages.map((p, i) => ({ ...p, index: i })).filter((p) => !slideOfPage.has(p.index) && !markerPage(p.index));
+  if (images.every((s) => !s.sourceKey) && freeSlides.length === freePages.length && freeSlides.length > 0) {
     // 2. Erste Verknüpfung, gleiche Anzahl: der Reihe nach
-    for (const [k, s] of freeSlides.entries()) match(k, s.id);
+    for (const [k, s] of freeSlides.entries()) match(freePages[k]!.index, s.id);
   } else {
     // 3. Überschriften
     for (const [si, pi] of lcs(freeSlides, freePages, (s, p) => norm(s.title) !== '' && norm(s.title) === norm(p.title))) {
@@ -122,7 +156,7 @@ export function planSync(slides: SyncSlide[], pages: SyncPage[]): SyncPlan {
 
   const insert: SyncInsert[] = [];
   for (let i = 0; i < pages.length; i++) {
-    if (slideOfPage.has(i)) continue;
+    if (slideOfPage.has(i) || markerPage(i)) continue;
     let next: number | undefined;
     for (let k = i + 1; k < pages.length && next === undefined; k++) next = slideOfPage.get(k);
     if (next !== undefined) {
@@ -149,10 +183,15 @@ export function planSync(slides: SyncSlide[], pages: SyncPage[]): SyncPlan {
   return {
     replace,
     insert,
-    remove: images.filter((s) => s.sourceKey && !matchedSlides.has(s.id)).map((s) => s.id),
+    // In der Quelle gelöscht: verknüpfte Bildfolien und interaktive Folien, deren Platzhalter fehlt
+    remove: slides
+      .filter((s) => (s.type === 'image' ? !!s.sourceKey : isAnchorKey(s.sourceKey)) && !matchedSlides.has(s.id))
+      .map((s) => s.id),
     unmatched: images.filter((s) => !s.sourceKey && !matchedSlides.has(s.id)).map((s) => s.id),
     foreign,
     order,
+    anchors,
+    orphans,
   };
 }
 
