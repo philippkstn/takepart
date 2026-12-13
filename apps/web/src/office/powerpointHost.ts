@@ -75,62 +75,100 @@ async function step(context: Ctx, apply: () => void): Promise<boolean> {
   }
 }
 
-async function drawPlaceholder(context: Ctx, slide: Ctx, item: PlaceholderContent, size: { w: number; h: number }) {
+type Run = <T>(batch: (context: Ctx) => Promise<T>) => Promise<T>;
+
+/**
+ * Rahmen und Texte zeichnen. Zwei Durchgänge: Neue Formen tragen in PowerPoint im Web zunächst
+ * vorläufige IDs – im selben Durchgang angelegt und gestaltet, scheitert die Gestaltung still.
+ * Darum erst anlegen, dann die Formen frisch laden (die neuen stehen am Ende) und gestalten.
+ */
+async function drawPlaceholder(run: Run, slideOf: (context: Ctx) => Ctx, item: PlaceholderContent, size: { w: number; h: number }) {
   const pad = size.w * 0.06;
   const inner = pad * 2;
   const width = size.w - 2 * inner;
 
-  let frame: Ctx = null;
-  if (
-    await step(context, () => {
-      frame = slide.shapes.addGeometricShape('RoundRectangle', { left: pad, top: pad, width: size.w - 2 * pad, height: size.h - 2 * pad });
-    })
-  ) {
-    await step(context, () => {
-      frame.name = 'TakePart Rahmen';
-    });
-    await step(context, () => frame.fill.clear());
-    await step(context, () => {
-      frame.lineFormat.color = ORANGE;
-      frame.lineFormat.weight = 2;
-    });
-    await step(context, () => {
-      frame.lineFormat.dashStyle = 'Dash';
-    });
-  }
+  type Part = { add: (slide: Ctx) => void; name: string; style: ((shape: Ctx) => void)[] };
+  const parts: Part[] = [
+    {
+      add: (slide) =>
+        slide.shapes.addGeometricShape('RoundRectangle', { left: pad, top: pad, width: size.w - 2 * pad, height: size.h - 2 * pad }),
+      name: 'TakePart Rahmen',
+      style: [
+        (shape) => shape.fill.clear(),
+        (shape) => {
+          shape.lineFormat.color = ORANGE;
+          shape.lineFormat.weight = 2;
+        },
+        (shape) => {
+          shape.lineFormat.dashStyle = 'Dash';
+        },
+      ],
+    },
+    {
+      add: (slide) => slide.shapes.addTextBox(item.kind, { left: inner, top: size.h * 0.22, width, height: 32 }),
+      name: KIND_SHAPE,
+      style: [
+        (shape) => {
+          shape.textFrame.textRange.font.size = 18;
+          shape.textFrame.textRange.font.bold = true;
+          shape.textFrame.textRange.font.color = ORANGE;
+        },
+      ],
+    },
+    {
+      add: (slide) => slide.shapes.addTextBox(item.title, { left: inner, top: size.h * 0.22 + 44, width, height: size.h * 0.3 }),
+      name: TITLE_SHAPE,
+      style: [
+        (shape) => {
+          shape.textFrame.textRange.font.size = item.title.length > 90 ? 24 : 32;
+          shape.textFrame.textRange.font.bold = true;
+        },
+      ],
+    },
+    {
+      add: (slide) => slide.shapes.addTextBox(item.hint, { left: inner, top: size.h - pad - 70, width, height: 44 }),
+      name: 'TakePart Hinweis',
+      style: [
+        (shape) => {
+          shape.textFrame.textRange.font.size = 12;
+          shape.textFrame.textRange.font.color = '#6B6B6B';
+        },
+      ],
+    },
+    {
+      // Kennung als Text: steht im PDF (PDF-Import, „Folienbilder aktualisieren“ ohne PPTX)
+      add: (slide) => slide.shapes.addTextBox(item.code, { left: size.w - inner - 190, top: size.h - pad - 28, width: 190, height: 20 }),
+      name: 'TakePart Kennung',
+      style: [
+        (shape) => {
+          shape.textFrame.textRange.font.size = 9;
+          shape.textFrame.textRange.font.color = '#8A8A8A';
+        },
+      ],
+    },
+  ];
 
-  /** Textfeld: Text und Lage sind Pflicht, Name und Schrift Kür */
-  const text = async (
-    value: string,
-    box: { left: number; top: number; width: number; height: number },
-    name: string,
-    style: (shape: Ctx) => void,
-  ) => {
-    let shape: Ctx = null;
-    if (!(await step(context, () => (shape = slide.shapes.addTextBox(value, box))))) return;
-    await step(context, () => {
-      shape.name = name;
-    });
-    await step(context, () => style(shape));
-  };
-
-  await text(item.kind, { left: inner, top: size.h * 0.22, width, height: 32 }, KIND_SHAPE, (s) => {
-    s.textFrame.textRange.font.size = 18;
-    s.textFrame.textRange.font.bold = true;
-    s.textFrame.textRange.font.color = ORANGE;
+  const added = await run(async (context: Ctx) => {
+    const slide = slideOf(context);
+    const done: Part[] = [];
+    for (const part of parts) if (await step(context, () => part.add(slide))) done.push(part);
+    return done;
   });
-  await text(item.title, { left: inner, top: size.h * 0.22 + 44, width, height: size.h * 0.3 }, TITLE_SHAPE, (s) => {
-    s.textFrame.textRange.font.size = item.title.length > 90 ? 24 : 32;
-    s.textFrame.textRange.font.bold = true;
-  });
-  await text(item.hint, { left: inner, top: size.h - pad - 70, width, height: 44 }, 'TakePart Hinweis', (s) => {
-    s.textFrame.textRange.font.size = 12;
-    s.textFrame.textRange.font.color = '#6B6B6B';
-  });
-  // Kennung als Text: steht im PDF (PDF-Import, „Folienbilder aktualisieren“ ohne PPTX)
-  await text(item.code, { left: size.w - inner - 190, top: size.h - pad - 28, width: 190, height: 20 }, 'TakePart Kennung', (s) => {
-    s.textFrame.textRange.font.size = 9;
-    s.textFrame.textRange.font.color = '#8A8A8A';
+  if (added.length === 0) return;
+  await run(async (context: Ctx) => {
+    const shapes = slideOf(context).shapes;
+    shapes.load('items/id');
+    await context.sync();
+    const fresh = shapes.items.slice(-added.length);
+    for (const [k, part] of added.entries()) {
+      const shape = fresh[k];
+      if (!shape) continue;
+      await step(context, () => {
+        shape.name = part.name;
+      });
+      // Einzeln: fehlt einer Fassung z. B. die Strichart, bleibt der Rest
+      for (const apply of part.style) await step(context, () => apply(shape));
+    }
   });
 }
 
@@ -224,11 +262,10 @@ export const powerpointHost: DeckHost = {
         throw new Error(`Folie kennzeichnen: ${officeError(tagged)}`);
       }
       // 3. Gestalten und an die Stelle hinter der Auswahl schieben – beides darf scheitern
-      await run(async (context: Ctx) => {
-        const slide = slideRef(context);
-        await drawPlaceholder(context, slide, item, prep.size);
-        if (moved && !(await step(context, () => slide.moveTo(at)))) moved = false;
-      }).catch(() => undefined);
+      await drawPlaceholder(run, slideRef, item, prep.size).catch(() => undefined);
+      if (moved) {
+        moved = await run(async (context: Ctx) => step(context, () => slideRef(context).moveTo(at))).catch(() => false);
+      }
       if (moved) at++;
       placed.push(id);
       known = await run(async (context: Ctx) => {
