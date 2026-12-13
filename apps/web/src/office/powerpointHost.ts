@@ -155,21 +155,26 @@ async function drawPlaceholder(run: Run, slideOf: (context: Ctx) => Ctx, item: P
     return done;
   });
   if (added.length === 0) return;
-  await run(async (context: Ctx) => {
-    const shapes = slideOf(context).shapes;
-    shapes.load('items/id');
-    await context.sync();
-    const fresh = shapes.items.slice(-added.length);
-    for (const [k, part] of added.entries()) {
-      const shape = fresh[k];
-      if (!shape) continue;
-      await step(context, () => {
-        shape.name = part.name;
-      });
-      // Einzeln: fehlt einer Fassung z. B. die Strichart, bleibt der Rest
-      for (const apply of part.style) await step(context, () => apply(shape));
-    }
-  });
+  // Gestalten; was scheitert (PowerPoint im Web übernimmt die letzte Form teils verzögert), einmal wiederholen
+  let pending = added.flatMap((part, k) => [
+    { k, apply: (shape: Ctx) => (shape.name = part.name) },
+    ...part.style.map((apply) => ({ k, apply })),
+  ]);
+  for (let attempt = 0; attempt < 2 && pending.length > 0; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 600));
+    pending = await run(async (context: Ctx) => {
+      const shapes = slideOf(context).shapes;
+      shapes.load('items/id');
+      await context.sync();
+      const fresh = shapes.items.slice(-added.length);
+      const failed: typeof pending = [];
+      for (const task of pending) {
+        const shape = fresh[task.k];
+        if (!shape || !(await step(context, () => task.apply(shape)))) failed.push(task);
+      }
+      return failed;
+    }).catch(() => pending);
+  }
 }
 
 export const powerpointHost: DeckHost = {
