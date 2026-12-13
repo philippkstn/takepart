@@ -10,15 +10,12 @@ import {
   type SlideConfigs,
   type SlideType,
   type TaskSummary,
-  assetTextUrl,
   assetUrl,
-  cleanTextRuns,
   hiresUrl,
   hasVoteScale,
   tagCountText,
   teamLabel,
 } from '@slides/shared';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Printer } from 'lucide-react';
 import { BarList, SlideResultsView } from '../Results.tsx';
@@ -26,6 +23,7 @@ import { BrandMark, BusyIcon } from '../ui.tsx';
 import { cardsByGroup, finalRatingScore, finalRatingText, itemsByCell, labelOf, voteCounts } from '../../lib/board.ts';
 import { cardsByTeam } from '../board/Breakout.tsx';
 import { ChooseProtocol } from '../board/BoardProtocol.tsx';
+import { SlideTextLayer } from '../SlideTextLayer.tsx';
 import { TaskProtocol } from './TaskProtocol.tsx';
 import { brandStyle } from '../../lib/brand.ts';
 import '../../pages/admin/protocol.css';
@@ -251,34 +249,17 @@ export function ProtocolView({
   );
 }
 
-/** Folienbild im Format der Bühne (16:9, Endzustand ohne Animationen) */
 /**
  * Folienbild in doppelter Auflösung (fällt auf das normale zurück) mit unsichtbarer
  * Textebene darüber – im gespeicherten PDF lässt sich der Folientext so markieren,
  * kopieren und durchsuchen.
  */
 function SlideImage({ image, hires }: { image: SlideConfigs['image']; hires: boolean }) {
-  const text = useQuery({
-    queryKey: ['slide-text', image.asset],
-    queryFn: async () => {
-      const res = await fetch(assetTextUrl(image.asset));
-      return res.ok ? cleanTextRuns(await res.json()) : [];
-    },
-    staleTime: Infinity,
-  });
   const { width: W, height: H } = image;
   return (
     <div className="protocol-slide">
       <img src={hires ? hiresUrl(image.asset) : assetUrl(image.asset)} alt={image.title || 'Folie'} width={W} height={H} />
-      {!!text.data?.length && (
-        <svg className="protocol-slide-text" viewBox={`0 0 ${W} ${H}`} aria-hidden>
-          {text.data.map(([t, x, y, w, size], i) => (
-            <text key={i} x={x * W} y={y * H} fontSize={size * H} textLength={w * W} lengthAdjust="spacingAndGlyphs" xmlSpace="preserve">
-              {t}
-            </text>
-          ))}
-        </svg>
-      )}
+      <SlideTextLayer asset={image.asset} width={W} height={H} />
     </div>
   );
 }

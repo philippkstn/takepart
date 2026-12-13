@@ -9,6 +9,7 @@ import {
   type ResponsePayloads,
   usesGroups,
 } from '@slides/shared';
+import { SlideTextLayer } from '../SlideTextLayer.tsx';
 import { Check, ChevronUp, Clock, Download, Hourglass, Lock, MessageCircleQuestion, RotateCcw, Send, Star, Trophy } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
@@ -164,6 +165,10 @@ function ImageSlide({ slide, step, ink }: { slide: Slide<'image'>; step: number;
     <div className="p-slide anim-rise" style={{ '--slide-ratio': shown.config.width / shown.config.height } as CSSProperties}>
       <img src={src} alt={shown.config.title || 'Aktuelle Folie'} width={shown.config.width} height={shown.config.height} />
       <BuildLayer builds={shown.config.builds} step={shownStep} image={src} animate={visible && shown.id === slide.id} slideId={shown.id} />
+      {/* Folientext markier- und kopierbar – erst, wenn alles aufgedeckt ist (sonst ließe sich noch Verdecktes kopieren) */}
+      {shownStep >= (shown.config.builds?.steps ?? 0) && (
+        <SlideTextLayer asset={shown.config.asset} width={shown.config.width} height={shown.config.height} />
+      )}
       {/* Laserpointer und Zeichnungen der Moderation – erst, wenn die neue Folie wirklich steht */}
       {ink && shown.id === slide.id && <InkOverlay ink={ink} slide={shown.config} />}
     </div>
