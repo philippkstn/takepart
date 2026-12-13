@@ -93,6 +93,19 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
   const touch = (request: import('fastify').FastifyRequest, presentationId: number, change: Parameters<typeof touchPresentation>[5] = {}) =>
     touchPresentation(db, live, edits, presentationId, touchOf(request), change);
 
+  /**
+   * Nicht mehr verwendete Bilder und Dateien der Präsentation nach dem Löschen von
+   * Folien aufräumen – ohne darauf zu warten: Das Löschen großer Blobs (Dateien bis
+   * 15 MB) hielte sonst die Antwort auf. Scheitert es, holt es der Lauf alle sechs
+   * Stunden nach (`app.ts`).
+   */
+  const cleanupLater = (request: import('fastify').FastifyRequest, presentationId: number) => {
+    void (async () => {
+      await deleteOrphanAssets(db, presentationId);
+      await deleteOrphanFiles(db, presentationId);
+    })().catch((err: unknown) => request.log.warn({ err, presentationId }, 'Aufräumen nach dem Löschen fehlgeschlagen'));
+  };
+
   app.get('/api/presentations', host, async (request) => {
     const rows = await query<{
       id: number;
@@ -658,9 +671,8 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       await keepSections(conn, slide.presentation_id, [id]);
       await exec(conn, 'DELETE FROM slides WHERE id = ?', [id]);
     });
-    await deleteOrphanAssets(db, slide.presentation_id);
-    await deleteOrphanFiles(db, slide.presentation_id);
     await touch(request, slide.presentation_id, { structure: true, versions: versionId !== null });
+    cleanupLater(request, slide.presentation_id);
     return { ok: true, versionId };
   });
 
@@ -700,6 +712,46 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
   const slideIds = z.object({ ids: z.array(z.number().int()).min(1).max(300) });
   const changedList = (reply: import('fastify').FastifyReply) =>
     reply.code(409).send({ error: 'Die Folienliste hat sich gerade geändert' });
+
+  /**
+   * Mehrere Folien auf einmal löschen (Editor: Löschen mit „Rückgängig“): eine
+   * Ergebnisprüfung, eine Version, eine Transaktion. Folien mit Ergebnissen echter
+   * Durchführungen nur mit `dropResults` (sonst 409 mit Anzahl). Nicht (mehr)
+   * vorhandene IDs zählen nicht. Bilder und Dateien räumt `cleanupLater` nach der
+   * Antwort auf – die Version hält sie für „Rückgängig“ ohnehin fest.
+   */
+  app.post('/api/presentations/:id/slides/delete', ownPresentation, async (request, reply) => {
+    const { id } = idParam.parse(request.params);
+    const body = slideIds.extend({ dropResults: z.boolean().optional() }).safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'Keine Folien ausgewählt' });
+    const ids = (
+      await query<{ id: number }>(db, 'SELECT id FROM slides WHERE presentation_id = ? AND id IN (?)', [id, [...new Set(body.data.ids)]])
+    ).map((r) => r.id);
+    if (ids.length === 0) return { ok: true, versionId: null, ids: [] };
+    if (!body.data.dropResults) {
+      const results = await one<{ n: number; open: number | null }>(
+        db,
+        `SELECT COUNT(*) AS n, MAX(r.ended_at IS NULL) AS open FROM (
+            SELECT run_id FROM responses WHERE slide_id IN (?)
+            UNION ALL SELECT run_id FROM posts WHERE slide_id IN (?)
+            UNION ALL SELECT run_id FROM board_places WHERE slide_id IN (?)
+            UNION ALL SELECT run_id FROM run_notes WHERE slide_id IN (?)
+          ) AS t JOIN runs r ON r.id = t.run_id WHERE r.rehearsal = 0`,
+        [ids, ids, ids, ids],
+      );
+      const n = Number(results?.n ?? 0);
+      if (n > 0) return reply.code(409).send({ error: 'Die Folien haben Ergebnisse', results: n, live: !!Number(results?.open) });
+    }
+    // Vor dem Löschen: Aus der Version stellt „Rückgängig“ die Folien samt Bildern und Dateien wieder her
+    const versionId = await snapshotVersion(db, id, 'delete', touchOf(request));
+    await transaction(db, async (conn) => {
+      await keepSections(conn, id, ids);
+      await exec(conn, 'DELETE FROM slides WHERE presentation_id = ? AND id IN (?)', [id, ids]);
+    });
+    await touch(request, id, { structure: true, versions: versionId !== null });
+    cleanupLater(request, id);
+    return { ok: true, versionId, ids };
+  });
 
   /**
    * Mehrere Folien duplizieren: Die Kopien folgen in ihrer Reihenfolge als Block
@@ -854,9 +906,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
           title: it.title?.trim() ? it.title.trim().slice(0, 200) : current.title,
           // PowerPoint ohne Animation auf dieser Folie: eigene (`origin: 'manual'`) bleiben, neu zu messen
           builds:
-            it.builds === undefined
-              ? current.builds
-              : (it.builds ?? (oldBuilds?.origin === 'manual' ? onNewImage(oldBuilds) : undefined)),
+            it.builds === undefined ? current.builds : (it.builds ?? (oldBuilds?.origin === 'manual' ? onNewImage(oldBuilds) : undefined)),
         });
         await exec(conn, 'UPDATE slides SET config = ?, source_hash = NULL, rev = rev + 1 WHERE id = ?', [
           JSON.stringify(config),

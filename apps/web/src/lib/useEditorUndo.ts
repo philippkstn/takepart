@@ -10,8 +10,9 @@ import { useConfirm } from '../components/ConfirmDialog.tsx';
  * Einfügen/Duplizieren). Der Stapel liegt nur im Speicher dieses Tabs und
  * kennt nur eigene Aktionen.
  *
- * Löschen sichert vorher serverseitig eine Version (`DELETE …?undo=1` liefert
- * ihre ID); Rückgängig stellt die Folie daraus mit alter ID an alter Stelle
+ * Löschen sichert vorher serverseitig eine Version (`POST …/slides/delete` liefert
+ * ihre ID) und nimmt die Folien sofort aus der Liste (optimistisch, bei Fehlern
+ * kommen sie zurück); Rückgängig stellt die Folie daraus mit alter ID an alter Stelle
  * wieder her – samt Notizen, Ablaufplan, Google-Kennung und Bildern
  * (`version_assets`). Ergebnisse kommen nicht zurück, deshalb fragt das Löschen
  * bei Folien mit Ergebnissen echter Durchführungen weiterhin nach.
@@ -73,13 +74,44 @@ export function useEditorUndo({
   };
 
   /**
-   * Folie löschen; bei Ergebnissen echter Durchführungen vorher fragen.
-   * `null` = abgebrochen. `snapshot: false` legt keine Version an.
+   * Folien sofort aus der Liste im Cache nehmen; liefert eine Funktion, die den
+   * vorigen Stand zurücklegt (Fehler oder Abbruch bei der Rückfrage).
    */
-  const deleteSlide = async (slideId: number, snapshot: boolean): Promise<{ versionId: number | null } | null> => {
-    const url = (drop: boolean) => `/api/slides/${slideId}?undo=1${drop ? '&dropResults=1' : ''}${snapshot ? '' : '&version=0'}`;
+  const hide = async (ids: number[]) => {
+    await queryClient.cancelQueries({ queryKey });
+    const before = queryClient.getQueryData<{ slides: { id: number }[] }>(queryKey);
+    if (before) queryClient.setQueryData(queryKey, { ...before, slides: before.slides.filter((s) => !ids.includes(s.id)) });
+    return () => {
+      if (before) queryClient.setQueryData(queryKey, before);
+    };
+  };
+
+  /**
+   * Folien in einem Aufruf löschen (eine Version, eine Transaktion); bei Ergebnissen
+   * echter Durchführungen vorher fragen. Die Folien verschwinden sofort (`onHidden`),
+   * bei Abbruch oder Fehler kommen sie zurück (`onShown`). `null` = abgebrochen.
+   */
+  const deleteSlides = async (
+    ids: number[],
+    { onHidden, onShown }: { onHidden?: () => void; onShown?: () => void } = {},
+  ): Promise<{ versionId: number | null } | null> => {
+    const send = async (dropResults: boolean) => {
+      const restore = await hide(ids);
+      onHidden?.();
+      try {
+        return await track(
+          api<{ versionId: number | null }>(`/api/presentations/${presentationId}/slides/delete`, {
+            body: { ids, ...(dropResults ? { dropResults: true } : {}) },
+          }),
+        );
+      } catch (err) {
+        restore();
+        onShown?.();
+        throw err;
+      }
+    };
     try {
-      return await track(api<{ versionId: number | null }>(url(false), { method: 'DELETE' }));
+      return await send(false);
     } catch (err) {
       if (!(err instanceof ApiError) || err.status !== 409) throw err;
       const live = !!(err.data as { live?: boolean } | null)?.live;
@@ -87,13 +119,13 @@ export function useEditorUndo({
         ? 'Antworten der laufenden Durchführung gehen dabei verloren'
         : 'Ergebnisse früherer Durchführungen gehen dabei verloren';
       const ok = await confirm({
-        title: 'Folie mit Ergebnissen löschen?',
+        title: ids.length === 1 ? 'Folie mit Ergebnissen löschen?' : 'Folien mit Ergebnissen löschen?',
         text: `${lost} – auch „Rückgängig“ bringt sie nicht zurück.`,
         confirmLabel: 'Löschen',
         danger: true,
       });
       if (!ok) return null;
-      return track(api<{ versionId: number | null }>(url(true), { method: 'DELETE' }));
+      return send(true);
     }
   };
 
@@ -123,15 +155,12 @@ export function useEditorUndo({
         .slice(0, Math.max(first, 0))
         .reverse()
         .find((id) => !entry.ids.includes(id));
-      // Eine Version genügt für den ganzen Schritt (unbenannte Versionen sind begrenzt)
-      let removed = 0;
-      for (const id of entry.ids) {
-        if ((await deleteSlide(id, removed === 0)) === null) break;
-        removed++;
-      }
-      await refresh();
+      const present = entry.ids.filter((id) => now.includes(id));
+      const done = present.length > 0 ? await deleteSlides(present) : { versionId: null };
+      void refresh();
       // Abgebrochen: Schritt bleibt auf dem Stapel
-      if (removed === 0) return void (stack.current = [...stack.current, entry]);
+      if (done === null) return void (stack.current = [...stack.current, entry]);
+      const removed = present.length;
       if (neighbour !== undefined) select(neighbour);
       toast(removed === 1 ? 'Einfügen rückgängig gemacht' : `${removed} Folien wieder entfernt`);
     }
@@ -174,29 +203,26 @@ export function useEditorUndo({
     return () => window.removeEventListener('keydown', onKey);
   }, [enabled]);
 
-  /** Folien löschen (in Listenreihenfolge) mit „Rückgängig“ im Hinweis; `false`, wenn nichts gelöscht wurde */
-  const removeMany = async (slideIds: number[]): Promise<boolean> => {
+  /**
+   * Folien löschen (in Listenreihenfolge) mit „Rückgängig“ im Hinweis; `false`, wenn nichts
+   * gelöscht wurde. Sie verschwinden sofort aus der Liste – `onHidden`/`onShown` passen die
+   * Auswahl an (bei Rückfrage oder Fehler kommen sie zurück).
+   */
+  const removeMany = async (slideIds: number[], events: { onHidden?: () => void; onShown?: () => void } = {}): Promise<boolean> => {
     const order = currentIds() ?? [];
     const ids = [...slideIds].sort((a, b) => order.indexOf(a) - order.indexOf(b));
-    const removed: number[] = [];
-    let versionId: number | null = null;
+    let done: { versionId: number | null } | null = null;
     try {
-      // Eine Version vor dem ersten Löschen genügt für den ganzen Schritt
-      for (const id of ids) {
-        const done = await deleteSlide(id, removed.length === 0);
-        if (!done) break;
-        if (removed.length === 0) versionId = done.versionId;
-        removed.push(id);
-      }
+      done = await deleteSlides(ids, events);
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
-    if (removed.length === 0) return false;
-    await refresh();
-    const text = removed.length === 1 ? 'Folie gelöscht' : `${removed.length} Folien gelöscht`;
-    if (versionId === null) toast(text);
+    if (!done) return false;
+    void refresh();
+    const text = ids.length === 1 ? 'Folie gelöscht' : `${ids.length} Folien gelöscht`;
+    if (done.versionId === null) toast(text);
     else {
-      const key = push({ kind: 'delete', slideIds: removed, versionId });
+      const key = push({ kind: 'delete', slideIds: ids, versionId: done.versionId });
       toast(text, 'info', { label: 'Rückgängig', run: () => void undoRef.current(key) });
     }
     return true;
@@ -204,7 +230,7 @@ export function useEditorUndo({
 
   return {
     /** Folie löschen mit „Rückgängig“ im Hinweis; `false`, wenn abgebrochen oder fehlgeschlagen */
-    remove: (slideId: number) => removeMany([slideId]),
+    remove: (slideId: number, events?: { onHidden?: () => void; onShown?: () => void }) => removeMany([slideId], events),
     removeMany,
     /** Erfolgreiches Verschieben merken */
     recordOrder: (before: number[] | null, after: number[]) => {

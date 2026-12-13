@@ -434,7 +434,11 @@ export default function EditorPage() {
     // Danach die Nachbarfolie auswählen statt zurück an den Anfang zu springen
     const i = slides.findIndex((s) => s.id === slideId);
     const neighbour = slideId === selected?.id ? (slides[i + 1] ?? slides[i - 1]) : undefined;
-    void undo.remove(slideId).then((done) => done && neighbour && setSelectedId(neighbour.id));
+    // Die Folie verschwindet sofort; kommt sie zurück (Rückfrage, Fehler), ist sie wieder ausgewählt
+    void undo.remove(slideId, {
+      onHidden: () => neighbour && setSelectedId(neighbour.id),
+      onShown: () => neighbour && setSelectedId(slideId),
+    });
   };
   /** Löschen aus Liste, Menü oder Übersicht: eine oder mehrere Folien, „Rückgängig“ im Hinweis */
   const askRemoveMany = (ids: number[]) => {
@@ -442,7 +446,11 @@ export default function EditorPage() {
     // Danach die nächste verbleibende Folie auswählen
     const last = Math.max(...ids.map((sid) => slides.findIndex((s) => s.id === sid)));
     const neighbour = slides.slice(last + 1).find((s) => !ids.includes(s.id)) ?? [...slides].reverse().find((s) => !ids.includes(s.id));
-    void undo.removeMany(ids).then((done) => done && neighbour && setSelectedId(neighbour.id));
+    const before = selected?.id;
+    void undo.removeMany(ids, {
+      onHidden: () => neighbour && setSelectedId(neighbour.id),
+      onShown: () => neighbour && before !== undefined && setSelectedId(before),
+    });
   };
   const duplicateMany = (ids: number[]) => (ids.length === 1 ? duplicateSlide.mutate(ids[0]!) : duplicateSlides.mutate(ids));
 
