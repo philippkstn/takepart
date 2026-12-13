@@ -56,7 +56,8 @@ async function blankLayout(context: Ctx): Promise<{ masterId: string; layoutId: 
 /** Fehlertext aus Office.js (Code und, falls vorhanden, die Stelle) */
 function officeError(err: unknown): string {
   const e = err as { code?: string; message?: string; debugInfo?: { errorLocation?: string } };
-  return [e?.code ?? e?.message ?? String(err), e?.debugInfo?.errorLocation].filter(Boolean).join(' bei ');
+  const what = [e?.code, e?.message && e.message !== e.code ? e.message : null].filter(Boolean).join(': ') || String(err);
+  return [what, e?.debugInfo?.errorLocation].filter(Boolean).join(' bei ');
 }
 
 /**
@@ -190,13 +191,22 @@ export const powerpointHost: DeckHost = {
         if (!fresh) throw new Error('Folie anlegen: PowerPoint hat keine neue Folie angelegt');
         return fresh;
       });
-      // 2. Kennzeichnen – Pflicht; PowerPoint im Web braucht dafür manchmal einen Moment
+      // 2. Kennzeichnen – Pflicht. Neue Folien stehen am Ende; PowerPoint im Web findet sie über ihre
+      // ID (`getItem`) teils nicht („5010“), über die Position schon
+      const slideRef = (context: Ctx) => {
+        const slides = context.presentation.slides;
+        return { slides, at: () => slides.getItemAt(known.indexOf(id)) };
+      };
       let tagged: unknown = null;
       for (let attempt = 0; attempt < 4; attempt++) {
         if (attempt > 0) await new Promise((r) => setTimeout(r, 400 * attempt));
         try {
           await run(async (context: Ctx) => {
-            context.presentation.slides.getItem(id).tags.add(PLACEHOLDER_TAG, placeholderValue(item.ref));
+            const slide = slideRef(context).at();
+            slide.load('id');
+            await context.sync();
+            if (slide.id !== id) throw new Error(`andere Folie (${slide.id})`);
+            slide.tags.add(PLACEHOLDER_TAG, placeholderValue(item.ref));
             await context.sync();
           });
           tagged = true;
@@ -207,12 +217,12 @@ export const powerpointHost: DeckHost = {
       }
       if (tagged !== true) {
         // Ohne Kennzeichnung wäre es nur eine leere Folie – wieder weg damit
-        await run(async (context: Ctx) => step(context, () => context.presentation.slides.getItem(id).delete())).catch(() => undefined);
+        await run(async (context: Ctx) => step(context, () => slideRef(context).at().delete())).catch(() => undefined);
         throw new Error(`Folie kennzeichnen: ${officeError(tagged)}`);
       }
       // 3. Gestalten und an die Stelle hinter der Auswahl schieben – beides darf scheitern
       await run(async (context: Ctx) => {
-        const slide = context.presentation.slides.getItem(id);
+        const slide = slideRef(context).at();
         await drawPlaceholder(context, slide, item, prep.size);
         if (moved && !(await step(context, () => slide.moveTo(at)))) moved = false;
       }).catch(() => undefined);
