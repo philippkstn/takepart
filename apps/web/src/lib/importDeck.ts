@@ -29,6 +29,7 @@ import {
   PLACEHOLDER_TAG,
   parsePlaceholderDescription,
   parsePlaceholderLink,
+  parsePlaceholderText,
   parsePlaceholderValue,
   type PlaceholderRef,
 } from '@slides/shared';
@@ -106,18 +107,37 @@ async function openPdf(file: File) {
 
 /** Überschriften aller Seiten (ohne zu rendern) – zum Zuordnen beim Aktualisieren der Folienbilder */
 export async function pdfPageTitles(file: File): Promise<string[]> {
+  return (await pdfPageScan(file)).titles;
+}
+
+/**
+ * Überschrift und TakePart-Platzhalter (Kennung im Seitentext, `placeholderCode`) je Seite –
+ * ohne zu rendern. Platzhalter werden nie Bildfolien (PDF-Import, „Folienbilder aktualisieren“, Abgleich).
+ */
+export async function pdfPageScan(file: File): Promise<{ titles: string[]; placeholders: (PlaceholderRef | null)[] }> {
   const task = await openPdf(file);
   try {
     const doc = await task.promise;
     const titles: string[] = [];
+    const placeholders: (PlaceholderRef | null)[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i);
       titles.push(await pageTitle(page));
+      placeholders.push(await pagePlaceholder(page));
       page.cleanup();
     }
-    return titles;
+    return { titles, placeholders };
   } finally {
     await task.destroy();
+  }
+}
+
+async function pagePlaceholder(page: { getTextContent: () => Promise<{ items: unknown[] }> }): Promise<PlaceholderRef | null> {
+  try {
+    const content = await page.getTextContent();
+    return parsePlaceholderText((content.items as { str?: string }[]).map((item) => item.str ?? '').join(' '));
+  } catch {
+    return null;
   }
 }
 

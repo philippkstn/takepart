@@ -66,7 +66,8 @@ export function useStartRun() {
     /** Zahl: echte Durchführung; mit `rehearsal`: Probelauf (nicht im Archiv, blockiert keinen echten Start) */
     /** `slideId`: ab dieser Folie starten (im Editor ausgewählt) */
     mutationFn: (arg: number | { presentationId: number; rehearsal: boolean; slideId?: number }) => {
-      const { presentationId, rehearsal, slideId } = typeof arg === 'number' ? { presentationId: arg, rehearsal: false, slideId: undefined } : arg;
+      const { presentationId, rehearsal, slideId } =
+        typeof arg === 'number' ? { presentationId: arg, rehearsal: false, slideId: undefined } : arg;
       return api<{ id: number }>(`/api/presentations/${presentationId}/runs`, { body: { rehearsal, slideId } });
     },
     onSuccess: ({ id }) => navigate(`/admin/live/${id}`),
@@ -400,9 +401,7 @@ export default function PresentationsPage() {
             ...(can(menuItem.role, 'duplicate')
               ? [{ label: 'Duplizieren', icon: <Copy />, run: () => duplicate.mutate(menuItem.id) }]
               : []),
-            ...(can(menuItem.role, 'edit')
-              ? [{ label: 'Exportieren', icon: <Upload />, run: () => void exportFile(menuItem.id) }]
-              : []),
+            ...(can(menuItem.role, 'edit') ? [{ label: 'Exportieren', icon: <Upload />, run: () => void exportFile(menuItem.id) }] : []),
             menuItem.archived
               ? { label: 'Aus dem Archiv holen', icon: <ArchiveRestore />, run: () => archive.mutate({ item: menuItem, archived: false }) }
               : { label: 'Archivieren', icon: <Archive />, run: () => archive.mutate({ item: menuItem, archived: true }) },

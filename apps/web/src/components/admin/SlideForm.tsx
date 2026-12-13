@@ -1032,8 +1032,8 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
           />
           <p className="small faint">
             Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite – gibt es mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle
-            haben dieselbe Aufgabe. Auch ausführlich, z. B. ein Prompt je Gruppe: Auf dem Handy steht er vollständig mit „Kopieren“, auf
-            dem Beamer nur der Anfang.
+            haben dieselbe Aufgabe. Auch ausführlich, z. B. ein Prompt je Gruppe: Auf dem Handy steht er vollständig mit „Kopieren“, auf dem
+            Beamer nur der Anfang.
           </p>
           <TaskGroupFields value={value} onChange={onChange} />
         </>

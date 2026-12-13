@@ -31,7 +31,12 @@ export async function slideContentHashes(zip: JSZip, presentationXml: string, sl
     const xml = await text(path.replace(/([^/]+)$/, '_rels/$1.rels'));
     return Array.from(xml.matchAll(/<Relationship\b[^>]*>/g), ([tag]) => {
       const attr = (name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
-      return { id: attr('Id'), type: attr('Type').replace(/^.*\//, ''), target: attr('Target'), external: attr('TargetMode') === 'External' };
+      return {
+        id: attr('Id'),
+        type: attr('Type').replace(/^.*\//, ''),
+        target: attr('Target'),
+        external: attr('TargetMode') === 'External',
+      };
     }).sort((a, b) => a.id.localeCompare(b.id));
   };
   const digest = async (parts: BlobPart[]) =>
@@ -41,7 +46,8 @@ export async function slideContentHashes(zip: JSZip, presentationXml: string, sl
 
   // Notizen rechnet der Abgleich als Text, Rückverweise auf Folien und die Layouts eines Masters
   // (nur das eigene zählt) gehören nicht zum Aussehen dieser Folie
-  const skip = (from: string, type: string) => type === 'notesSlide' || type === 'slide' || (type === 'slideLayout' && from.includes('slideMasters/'));
+  const skip = (from: string, type: string) =>
+    type === 'notesSlide' || type === 'slide' || (type === 'slideLayout' && from.includes('slideMasters/'));
   const hashes = new Map<string, Promise<string>>();
   const partHash = (path: string, depth: number): Promise<string> => {
     const key = `${depth}:${path}`;
@@ -51,7 +57,9 @@ export async function slideContentHashes(zip: JSZip, presentationXml: string, sl
         (async () => {
           const file = zip.file(path);
           if (!file) return '';
-          const parts: BlobPart[] = [path.endsWith('.xml') ? normalizeSlideXml(await text(path), tableStyles) : await file.async('arraybuffer')];
+          const parts: BlobPart[] = [
+            path.endsWith('.xml') ? normalizeSlideXml(await text(path), tableStyles) : await file.async('arraybuffer'),
+          ];
           if (depth > 0) {
             for (const rel of await relsOf(path)) {
               if (skip(path, rel.type)) continue;

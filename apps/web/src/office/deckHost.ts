@@ -12,6 +12,8 @@ export interface PlaceholderContent {
   kind: string;
   title: string;
   hint: string;
+  /** Kennung als kleiner Text (`placeholderCode`) – steht im PDF */
+  code: string;
   /** Link in den Editor (Google: zugleich Kennzeichnung) */
   link: string;
 }

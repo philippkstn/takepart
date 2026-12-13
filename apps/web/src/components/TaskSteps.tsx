@@ -110,11 +110,7 @@ export function TaskFinished({ progress, title = 'Fertig', limit }: { progress: 
               <Check aria-hidden /> {name}
             </li>
           ))}
-          {more > 0 && (
-            <li className="is-more">
-              {names.length > 0 ? `+ ${more} weitere` : `${more} ohne Namen`}
-            </li>
-          )}
+          {more > 0 && <li className="is-more">{names.length > 0 ? `+ ${more} weitere` : `${more} ohne Namen`}</li>}
         </ul>
       )}
     </section>

@@ -319,9 +319,7 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
         </div>
       ) : (
         hasFiles && (
-          <Info icon={<Download size={20} />}>
-            Die Dateien kommen gleich – sobald sie freigegeben sind, hier und oben unter „Dateien“.
-          </Info>
+          <Info icon={<Download size={20} />}>Die Dateien kommen gleich – sobald sie freigegeben sind, hier und oben unter „Dateien“.</Info>
         )
       )}
     </div>
@@ -936,8 +934,8 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
             </>
           ) : (
             <Info icon={<Download size={20} />}>
-              {slide.config.files.length + slide.config.links.length === 1 ? 'Die Datei kommt' : 'Die Dateien kommen'} gleich – sobald
-              sie freigegeben sind, hier und oben unter „Dateien“.
+              {slide.config.files.length + slide.config.links.length === 1 ? 'Die Datei kommt' : 'Die Dateien kommen'} gleich – sobald sie
+              freigegeben sind, hier und oben unter „Dateien“.
             </Info>
           )}
         </div>

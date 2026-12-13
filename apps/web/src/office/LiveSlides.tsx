@@ -3,6 +3,7 @@ import {
   defaultConfig,
   EMPTY_SCHEDULE,
   PLACEHOLDER_HINT,
+  placeholderCode,
   placeholderLink,
   placeholderText,
   SLIDE_TYPE_LABELS,
@@ -45,7 +46,13 @@ export const loadDeck = (presentationId: number) => api<DeckData>(`/api/presenta
 
 export function placeholderContent(presentationId: number, slide: Pick<Slide, 'id' | 'type' | 'config'>): PlaceholderContent {
   const ref: PlaceholderRef = { presentationId, slideId: slide.id };
-  return { ref, ...placeholderText(slide), hint: PLACEHOLDER_HINT, link: placeholderLink(location.origin, ref) };
+  return {
+    ref,
+    ...placeholderText(slide),
+    hint: PLACEHOLDER_HINT,
+    code: placeholderCode(ref),
+    link: placeholderLink(location.origin, ref),
+  };
 }
 
 /** Wand, mit der neue Kartenwand-Schritte weiterarbeiten (wie im Editor) */

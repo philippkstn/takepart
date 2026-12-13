@@ -3,7 +3,7 @@ import { BusyIcon } from '../ui.tsx';
 import { FileText, Presentation as PptIcon, RefreshCw, X } from 'lucide-react';
 import { useState } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
-import { extractPptxNotes, pageBuilds, pdfPageTitles, renderPdfPages } from '../../lib/importDeck.ts';
+import { extractPptxNotes, pageBuilds, pdfPageScan, renderPdfPages } from '../../lib/importDeck.ts';
 import { uploadPage, uploadStartImage } from '../../lib/uploadPage.ts';
 
 interface Props {
@@ -36,9 +36,10 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
     try {
       const info: PptxSlideInfo[] | null = pptx ? await extractPptxNotes(pptx) : null;
       setPhase({ step: 'pages', done: 0, total: imageSlides.length });
-      const titles = await pdfPageTitles(pdf);
+      const { titles, placeholders } = await pdfPageScan(pdf);
       const plan = planNotes(info, titles.length, true);
-      const allPages = titles.map((_, i) => i);
+      // TakePart-Platzhalter (aus dem Add-in) sind keine Bildfolien – nie zuordnen
+      const allPages = titles.map((_, i) => i).filter((i) => !placeholders[i] && !plan.pages[i]?.slide?.placeholder);
       // Ohne ausgeblendete Seiten (laut PPTX) – PowerPoint-PDFs enthalten sie ohnehin nicht
       const visiblePages = allPages.filter((i) => !plan.pages[i]?.slide?.hidden);
       const visibleSlides = imageSlides.filter((s) => !s.skipped);

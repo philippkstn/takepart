@@ -11,7 +11,7 @@ import {
   type Slide,
 } from '@slides/shared';
 import { api, ApiError, authRequest } from './api.ts';
-import { extractPptxNotes, pageBuilds, pdfPageTitles, renderPdfPages } from './importDeck.ts';
+import { extractPptxNotes, pageBuilds, pdfPageScan, pdfPageTitles, renderPdfPages } from './importDeck.ts';
 import { uploadPage, uploadStartImage } from './uploadPage.ts';
 
 /**
@@ -291,7 +291,7 @@ async function syncDeck(
 ): Promise<SyncResult> {
   const { pdf, pptx, kind } = files;
   const info = await extractPptxNotes(pptx);
-  const titles = await pdfPageTitles(pdf);
+  const { titles, placeholders: pdfPlaceholders } = await pdfPageScan(pdf);
   // Google-PDFs enthalten ausgeblendete Folien, PowerPoint-PDFs meist nicht – die PPTX sagt, welche
   const plan: NotesPlan = planNotes(info, titles.length, true);
   // PDF ohne Text (Folienbilder aus dem Add-in): Überschrift aus dem Titelplatzhalter der PPTX
@@ -311,7 +311,8 @@ async function syncDeck(
     // Ohne Seite nur über die Kennung zuordnen – über den Titel träfe es womöglich eine fremde Folie
     title: e.pdfPage !== null ? (titles[e.pdfPage] ?? '') : '',
     // Platzhalter einer TakePart-Folie (aus dem Add-in): nie ein Bild
-    anchor: anchorOf(e.slide?.placeholder, presentationId),
+    // (aus der PPTX; sonst die Kennung im Seitentext – falls der Export Tag/Alternativtext verliert)
+    anchor: anchorOf(e.slide?.placeholder ?? (e.pdfPage !== null ? pdfPlaceholders[e.pdfPage] : null), presentationId),
   }));
 
   if (kind === 'file' && plan.mode === 'mismatch') throw mismatchError(titles.length, info);

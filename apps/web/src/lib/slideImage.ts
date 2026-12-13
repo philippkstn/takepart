@@ -43,11 +43,7 @@ export function wantsHires(width: number, ratio: number, net: NetworkInfo | unde
  */
 export function useHiresDecision(): boolean {
   const decide = () =>
-    wantsHires(
-      window.screen.width,
-      window.devicePixelRatio || 1,
-      (navigator as Navigator & { connection?: NetworkInfo }).connection,
-    );
+    wantsHires(window.screen.width, window.devicePixelRatio || 1, (navigator as Navigator & { connection?: NetworkInfo }).connection);
   const [hires, setHires] = useState(decide);
   useEffect(() => {
     const net = (navigator as Navigator & { connection?: NetworkInfo }).connection;

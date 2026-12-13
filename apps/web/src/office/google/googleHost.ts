@@ -16,6 +16,7 @@ const item = (content: PlaceholderContent) => ({
   title: content.title,
   hint: content.hint,
   link: content.link,
+  code: content.code,
 });
 
 export const googleHost: DeckHost = {

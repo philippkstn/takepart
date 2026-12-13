@@ -5,6 +5,8 @@
  * der Abgleich übernimmt das (`SyncPage.anchor` in `sync.ts`).
  *
  * Kennzeichnung (gelesen aus der PPTX, `extractPptxNotes`):
+ *  - überall: die Kennung als kleiner Text `takepart:<Präsentation>:<Folie>` (`placeholderCode`) –
+ *    steht im PDF, für PDF-Import und „Folienbilder aktualisieren“ ohne PPTX
  *  - PowerPoint: Folien-Tag `TAKEPART_SLIDE` = `<Präsentation>:<Folie>` (Office.js `slide.tags`)
  *  - Google Slides (kennt keine Tags): Alternativtext einer Form `takepart:<Präsentation>:<Folie>`
  *    und ein Link `…/admin/p/<Präsentation>?folie=<Folie>&platzhalter=1` (öffnet den Editor);
@@ -41,6 +43,18 @@ export function parsePlaceholderValue(value: string | null | undefined): Placeho
 /** Alternativtext `takepart:12:345` */
 export function parsePlaceholderDescription(value: string | null | undefined): PlaceholderRef | null {
   const m = /^\s*takepart:(\d+):(\d+)\s*$/i.exec(value ?? '');
+  return ref(m?.[1], m?.[2]);
+}
+
+/**
+ * Kennung als sichtbarer Text auf dem Platzhalter (klein, unten rechts) – landet im PDF-Text.
+ * So erkennen auch PDF-Import und „Folienbilder aktualisieren“ ohne PPTX einen Platzhalter.
+ */
+export const placeholderCode = (ref: PlaceholderRef) => `takepart:${placeholderValue(ref)}`;
+
+/** Kennung im Seitentext (pdf.js zerlegt Text gern: Leerzeichen und Umbrüche zwischen den Teilen erlaubt) */
+export function parsePlaceholderText(text: string | null | undefined): PlaceholderRef | null {
+  const m = /takepart\s*:\s*(\d+)\s*:\s*(\d+)/i.exec(text ?? '');
   return ref(m?.[1], m?.[2]);
 }
 

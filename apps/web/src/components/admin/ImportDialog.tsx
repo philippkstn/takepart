@@ -3,7 +3,7 @@ import { BusyIcon } from '../ui.tsx';
 import { useState } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
 import { planNotes, type BuildsConfig, type NotesPlan, type PptxSlideInfo, type RawBuildRegion } from '@slides/shared';
-import { extractPptxNotes, pageBuilds, renderPdfPages } from '../../lib/importDeck.ts';
+import { extractPptxNotes, pageBuilds, pdfPageScan, renderPdfPages } from '../../lib/importDeck.ts';
 import { uploadPage, uploadStartImage } from '../../lib/uploadPage.ts';
 
 interface Props {
@@ -65,13 +65,16 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
         return slide?.regions?.length ? slide.regions : [];
       };
       setPhase({ step: 'pages', done: 0, total: 0 });
+      // TakePart-Platzhalter (aus dem Add-in) sind Live-Folien, keine Bilder: übergehen
+      const { placeholders: pdfPlaceholders } = await pdfPageScan(pdf);
+      const placeholderAt = (i: number) => pdfPlaceholders[i] ?? (plan as NotesPlan | null)?.pages[i]?.slide?.placeholder ?? null;
       const select = (total: number) => {
         plan = planNotes(slides, total, includeHidden);
         const p = plan;
-        return (i: number) => p.pages[i]?.include ?? true;
+        return (i: number) => (p.pages[i]?.include ?? true) && !placeholderAt(i);
       };
       for await (const page of renderPdfPages(pdf, select, raw)) {
-        const wanted = plan!.pages.filter((p) => p.include).length;
+        const wanted = plan!.pages.filter((p, i) => p.include && !placeholderAt(i)).length;
         setPhase({ step: 'pages', done: items.length, total: wanted });
         const asset = await uploadPage(presentationId, page);
         const start = await uploadStartImage(presentationId, page);
@@ -100,6 +103,20 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
         } else if (items.some((it) => it.skipped)) {
           note = `${items.filter((it) => it.skipped).length} Folien sind ausgeblendet wie in der Präsentation – „Weiter“ überspringt sie.`;
         }
+      }
+      const skippedPlaceholders = (plan as NotesPlan | null)?.pages.map((_, i) => placeholderAt(i)).filter((r) => r !== null) ?? [];
+      if (skippedPlaceholders.length > 0) {
+        const foreign = skippedPlaceholders.filter((r) => r.presentationId !== presentationId).length;
+        note = [
+          note,
+          `${skippedPlaceholders.length} TakePart-Platzhalter übersprungen – die Live-Folien dazu ${
+            foreign > 0
+              ? 'gehören zu einer anderen TakePart-Präsentation. Am besten die Präsentation mit dem Add-in bzw. der Google-Seitenleiste verbinden und dort neu einfügen.'
+              : 'gibt es hier schon; ein Abgleich rückt sie an ihre Stelle.'
+          }`,
+        ]
+          .filter(Boolean)
+          .join(' ');
       }
       if (animated > 0) note = [note, `${animated} Folien mit Animationen übernommen.`].filter(Boolean).join(' ');
       if (skippedRegions > 0) {

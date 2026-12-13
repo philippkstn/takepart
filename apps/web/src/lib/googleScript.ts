@@ -105,6 +105,12 @@ function draw_(slide, item, w, h) {
   text.getTextStyle().setFontSize(12).setForegroundColor('#6b6b6b');
   var link = text.getRange(item.hint.length + 1, text.asString().length - 1);
   link.getTextStyle().setLinkUrl(item.link).setForegroundColor(ORANGE);
+
+  // Kennung als Text: steht im PDF (PDF-Import, „Folienbilder aktualisieren“ ohne PPTX)
+  var code = slide.insertTextBox(item.code, w - pad - 200, h - pad - 26, 190, 20);
+  code.setTitle('takepart-code');
+  code.getText().getTextStyle().setFontSize(9).setForegroundColor('#8a8a8a');
+  code.getText().getParagraphStyle().setParagraphAlignment(SlidesApp.ParagraphAlignment.END);
 }
 
 /** Platzhalter hinter der ausgewählten Folie einfügen (ohne Auswahl am Ende) */
