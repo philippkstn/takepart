@@ -385,7 +385,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           ],
         },
         notes:
-          'Beschreibung, Unteraufgaben und ggf. „Aufgabe je Gruppe“ im Editor anpassen, Unterlagen anhängen. Die Phasen starten beim Öffnen der Folie, die laufende Unteraufgabe ist überall hervorgehoben. Teilnehmende haken auf dem Handy ab – Beamer und Steuerpult zeigen, wer fertig ist.',
+          'Beschreibung, Unteraufgaben und ggf. „Aufgabe je Gruppe“ im Editor anpassen, Dateien anhängen. Die Phasen starten beim Öffnen der Folie, die laufende Unteraufgabe ist überall hervorgehoben. Teilnehmende haken auf dem Handy ab – Beamer und Steuerpult zeigen, wer fertig ist.',
         schedule: { autoCountdown: true },
       },
       {
@@ -460,7 +460,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           roles: ['Moderation', 'Zeit', 'Protokoll', 'Präsentation'],
         },
         notes:
-          'Die Fälle unter „Aufgabe je Gruppe“ kurz benennen und als Unterlagen anhängen. Die Rollen werden in jeder Gruppe verteilt: Moderation hält das Gespräch am Laufen, Zeit achtet auf die Phasen, Protokoll schreibt mit, Präsentation stellt vor.',
+          'Die Fälle unter „Aufgabe je Gruppe“ kurz benennen und als Dateien anhängen. Die Rollen werden in jeder Gruppe verteilt: Moderation hält das Gespräch am Laufen, Zeit achtet auf die Phasen, Protokoll schreibt mit, Präsentation stellt vor.',
         schedule: { autoCountdown: true },
       },
       {
@@ -573,7 +573,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           releaseOnShow: true,
         },
         notes:
-          'Unterlagen (Dateien oder Links) im Editor anhängen – sie werden beim Erreichen der Folie freigegeben. Die letzte Unteraufgabe hat keine feste Zeit: weiterschalten, wenn die meisten fertig sind. Das Steuerpult zeigt, wer noch arbeitet. Als Hausaufgabe: Folie am Ende zeigen, abgehakt wird bis zum nächsten Termin.',
+          'Dateien oder Links im Editor anhängen – sie werden beim Erreichen der Folie freigegeben. Die letzte Unteraufgabe hat keine feste Zeit: weiterschalten, wenn die meisten fertig sind. Das Steuerpult zeigt, wer noch arbeitet. Als Hausaufgabe: Folie am Ende zeigen, abgehakt wird bis zum nächsten Termin.',
         schedule: { autoCountdown: true },
       },
     ],

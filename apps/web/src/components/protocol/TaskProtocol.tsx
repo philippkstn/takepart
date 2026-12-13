@@ -93,7 +93,7 @@ export function TaskProtocol({ summary }: { summary: TaskSummary }) {
           ))}
         </div>
       )}
-      {summary.materials.length > 0 && <p className="small muted">Unterlagen: {summary.materials.join(', ')}</p>}
+      {summary.materials.length > 0 && <p className="small muted">Dateien: {summary.materials.join(', ')}</p>}
     </div>
   );
 }

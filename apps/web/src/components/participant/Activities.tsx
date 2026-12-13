@@ -77,10 +77,18 @@ function Info({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
-function Question({ kicker, text, task = '' }: { kicker: string; text: string; task?: string }) {
+/** `aside`: kleiner Knopf oben rechts in der Zeile der Kennzeile (z. B. Hilfe bei Aufgaben) – der Titel behält die volle Breite */
+function Question({ kicker, text, task = '', aside }: { kicker: string; text: string; task?: string; aside?: ReactNode }) {
   return (
     <div className="stack-s anim-rise">
-      <span className="p-kicker">{kicker}</span>
+      {aside ? (
+        <div className="p-question-head">
+          <span className="p-kicker">{kicker}</span>
+          {aside}
+        </div>
+      ) : (
+        <span className="p-kicker">{kicker}</span>
+      )}
       {text && <h1 className={`p-question ${headlineSize(text)}`}>{text}</h1>}
       {task && <p className="p-task">{task}</p>}
     </div>
@@ -274,7 +282,7 @@ function Teams({ view, slide, token }: Props<'teams'>) {
 
 /**
  * Aufgabe auf dem Handy: zuerst die eigene Gruppe (mit ihrer Aufgabe), dann Titel und
- * Beschreibung, die Unteraufgaben zum Abhaken (laufende hervorgehoben) und die Unterlagen.
+ * Beschreibung (Hilfe-Knopf oben rechts), die Unteraufgaben zum Abhaken (laufende hervorgehoben) und die Dateien.
  */
 function Tasks({ view, slide, token }: Props<'tasks'>) {
   const [offset] = useState(() => view.serverTime - Date.now());
@@ -290,7 +298,7 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
   return (
     <div className="stack">
       {team && <TaskGroupCard view={view} slideId={slide.id} config={{ ...slide.config, groupTasks }} team={team} offset={offset} />}
-      <Question kicker="Aufgabe" text={title} task={body} />
+      <Question kicker="Aufgabe" text={title} task={body} aside={<TaskHelpButton view={view} slideId={slide.id} token={token} />} />
       {!team && <TaskGroupCard view={view} slideId={slide.id} config={{ ...slide.config, groupTasks }} team={null} offset={offset} />}
       <div className="stack-s">
         <TaskSteps
@@ -304,16 +312,15 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
         />
         {checkable && <TaskCheckStatus allDone={allDone} byGroup={view.task?.byGroup ?? false} />}
       </div>
-      <TaskHelpButton view={view} slideId={slide.id} token={token} />
       {released ? (
         <div className="stack-s">
-          <span className="p-kicker">Unterlagen</span>
+          <span className="p-kicker">Dateien</span>
           <DownloadList item={released} token={token} />
         </div>
       ) : (
         hasFiles && (
           <Info icon={<Download size={20} />}>
-            Die Unterlagen kommen gleich – sobald sie freigegeben sind, hier und oben unter „Dateien“.
+            Die Dateien kommen gleich – sobald sie freigegeben sind, hier und oben unter „Dateien“.
           </Info>
         )
       )}
@@ -929,7 +936,7 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
             </>
           ) : (
             <Info icon={<Download size={20} />}>
-              {slide.config.files.length + slide.config.links.length === 1 ? 'Die Datei kommt' : 'Die Unterlagen kommen'} gleich – sobald
+              {slide.config.files.length + slide.config.links.length === 1 ? 'Die Datei kommt' : 'Die Dateien kommen'} gleich – sobald
               sie freigegeben sind, hier und oben unter „Dateien“.
             </Info>
           )}

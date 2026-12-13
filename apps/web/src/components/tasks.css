@@ -318,11 +318,10 @@
 
 /* „Wir brauchen Hilfe“: Knopf auf dem Handy, Liste im Steuerpult */
 .task-help {
-  display: grid;
-  justify-items: start;
-  gap: 0.35em;
+  flex: none;
+  white-space: nowrap;
 }
-.task-help .btn svg {
+.task-help svg {
   width: 1.1em;
   height: 1.1em;
 }

@@ -271,7 +271,7 @@ export function ParticipantList({ view, offset, compact = false }: { view: HostV
               {itemTotal > 0 && (
                 <span
                   className={`small tabular presence-downloads ${opened.get(p.name) ? '' : 'faint'}`}
-                  title={`${opened.get(p.name) ?? 0} von ${itemTotal} Unterlagen geöffnet`}
+                  title={`${opened.get(p.name) ?? 0} von ${itemTotal} Dateien und Links geöffnet`}
                 >
                   <Download aria-hidden /> {opened.get(p.name) ?? 0}/{itemTotal}
                 </span>

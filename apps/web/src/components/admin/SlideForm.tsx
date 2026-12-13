@@ -1024,12 +1024,12 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
       />
       {more(
         <Toggle
-          label="Unterlagen beim Zeigen der Folie freigeben"
+          label="Dateien beim Zeigen der Folie freigeben"
           hint="Sonst gibst du sie im Steuerpult frei."
           checked={value.releaseOnShow}
           onChange={(releaseOnShow) => onChange({ ...value, releaseOnShow })}
         />,
-        [value.releaseOnShow && 'Unterlagen automatisch freigeben'],
+        [value.releaseOnShow && 'Dateien automatisch freigeben'],
       )}
     </>
   );
@@ -1049,7 +1049,7 @@ function TaskCheckFields({ value, onChange }: { value: SlideConfigs['tasks']; on
         hint={
           checkable
             ? 'Beamer und Steuerpult zeigen, wer fertig ist.'
-            : 'Nur anzeigen: Aufgabe, Zeitleiste und Unterlagen, ohne Kästchen und ohne Fertig-Zählung.'
+            : 'Nur anzeigen: Aufgabe, Zeitleiste und Dateien, ohne Kästchen und ohne Fertig-Zählung.'
         }
         checked={checkable}
         onChange={(on) => onChange({ ...value, checkable: on })}

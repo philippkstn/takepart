@@ -107,6 +107,7 @@ export function TaskHelpButton({ view, slideId, token }: { view: ParticipantView
     setBusy(true);
     try {
       await api('/api/p/task-help', { body: { slideId, help: !help }, participant: token });
+      toast(help ? 'Hilfe zurückgenommen.' : 'Die Moderation weiß Bescheid und kommt vorbei. Nochmal tippen nimmt es zurück.');
     } catch (err) {
       toast(errorMessage(err), 'error');
     } finally {
@@ -114,13 +115,15 @@ export function TaskHelpButton({ view, slideId, token }: { view: ParticipantView
     }
   };
   return (
-    <div className="task-help">
-      <button className={`btn ${help ? 'btn-on' : ''}`} aria-pressed={help} aria-busy={busy} disabled={busy} onClick={() => void toggle()}>
-        <LifeBuoy aria-hidden /> {group ? 'Wir brauchen Hilfe' : 'Ich brauche Hilfe'}
-      </button>
-      <span className="small faint" aria-live="polite">
-        {help ? 'Die Moderation weiß Bescheid und kommt vorbei. Nochmal tippen nimmt es zurück.' : 'Nur die Moderation sieht das.'}
-      </span>
-    </div>
+    <button
+      className={`btn btn-small task-help ${help ? 'btn-on' : ''}`}
+      aria-pressed={help}
+      aria-busy={busy}
+      disabled={busy}
+      title={help ? 'Die Moderation weiß Bescheid. Nochmal tippen nimmt es zurück.' : 'Nur die Moderation sieht das.'}
+      onClick={() => void toggle()}
+    >
+      <LifeBuoy aria-hidden /> {help ? 'Hilfe angefragt' : group ? 'Wir brauchen Hilfe' : 'Ich brauche Hilfe'}
+    </button>
   );
 }

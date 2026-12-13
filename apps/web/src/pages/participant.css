@@ -343,6 +343,14 @@
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
+/* Kennzeile mit kleinem Knopf rechts daneben (Hilfe bei Aufgaben) */
+.p-question-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .p-kicker {
   font-size: 0.85rem;
   font-weight: 600;

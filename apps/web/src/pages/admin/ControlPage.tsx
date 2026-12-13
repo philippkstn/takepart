@@ -986,7 +986,7 @@ function DownloadRelease({
   return (
     <div className="stack download-panel">
       <div className="row-between">
-        <h3>Unterlagen</h3>
+        <h3>Dateien</h3>
         {count > 0 && (
           <span className={`pill download-state ${released ? 'is-released' : ''}`}>
             {released ? (

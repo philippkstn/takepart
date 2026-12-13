@@ -66,9 +66,9 @@ export const SLIDE_TYPE_HINTS: Record<SlideType, string> = {
   sentence: 'Satzanfang vorgeben, das häufigste Wort wird angehängt',
   board: 'Karten sammeln, clustern, zuordnen, punkten und bewerten',
   teams: 'Alle nennen ihren Namen, du teilst automatisch in Gruppen ein',
-  tasks: 'Arbeitsauftrag mit Unteraufgaben als Phasen, Aufgaben je Gruppe und Unterlagen',
+  tasks: 'Arbeitsauftrag mit Unteraufgaben als Phasen, Aufgaben je Gruppe und Dateien',
   pause: 'Pause mit voreingestellter Dauer – startet beim Erreichen der Folie',
-  download: 'Unterlagen zum Herunterladen – nach der Freigabe bei allen Teilnehmenden',
+  download: 'Dateien und Links zum Herunterladen – nach der Freigabe bei allen Teilnehmenden',
   image: 'Importierte Folie aus PDF/PowerPoint',
 };
 
@@ -316,7 +316,7 @@ export const downloadLink = z
   // Ohne Bezeichnung nur der Hostname: Bezeichnungen sieht der Beamer schon vor der Freigabe, Pfade wie /s/<Freigabe> nie
   .transform((l) => ({ url: l.url, label: l.label || (/^https?:\/\/([^/?#:@]+)/i.exec(l.url)?.[1] ?? 'Link').slice(0, 120) }));
 export const downloadConfig = z.object({
-  title: text(200).default('Unterlagen'),
+  title: text(200).default('Dateien'),
   files: z.array(downloadFile).max(MAX_DOWNLOAD_FILES).default([]),
   links: z.array(downloadLink).max(MAX_DOWNLOAD_FILES).default([]),
   /** Beim Erreichen der Folie automatisch freigeben */

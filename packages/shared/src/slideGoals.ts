@@ -93,7 +93,7 @@ export const SLIDE_GOALS: SlideGoal[] = [
   {
     id: 'show',
     label: 'Inhalt zeigen',
-    description: 'Text, Beitritts-Code, Unterlagen zum Herunterladen oder eine Pause – ohne Beteiligung',
+    description: 'Text, Beitritts-Code, Dateien zum Herunterladen oder eine Pause – ohne Beteiligung',
     items: [t('content'), t('download'), t('pause')],
     blocks: ['closing', 'self-study'],
   },
