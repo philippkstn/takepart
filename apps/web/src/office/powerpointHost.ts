@@ -146,8 +146,11 @@ export const powerpointHost: DeckHost = {
   async insertPlaceholders(items) {
     const api = ppt();
     if (!api) throw new Error('PowerPoint ist nicht verfügbar');
-    const movable = supports('1.8');
-    return api.run(async (context: Ctx) => {
+    const run = api.run.bind(api);
+    let moved = supports('1.8');
+    // Je Schritt ein eigenes `PowerPoint.run`: PowerPoint im Web kann eine eben angelegte Folie im
+    // selben Durchgang nicht ansprechen („GeneralException bei SlideCollection.getItem“)
+    const prep = await run(async (context: Ctx) => {
       const size = await slideSize(context);
       const layout = await blankLayout(context);
       const selected = context.presentation.getSelectedSlides();
@@ -155,17 +158,21 @@ export const powerpointHost: DeckHost = {
       const slides = context.presentation.slides;
       slides.load('items/id');
       await context.sync();
+      const ids: string[] = slides.items.map((s: { id: string }) => s.id);
       const last = selected.items.at(-1)?.id as string | undefined;
-      let at = last ? slides.items.findIndex((s: { id: string }) => s.id === last) + 1 : slides.items.length;
-      if (at <= 0) at = slides.items.length;
-      const atEnd = at === slides.items.length;
-      const ids: string[] = [];
-      let moved = movable;
-      for (const item of items) {
-        // Pflicht: Folie anlegen (mit Layout, sonst ohne) und kennzeichnen
-        const before = slides.items.length;
+      const index = last ? ids.indexOf(last) + 1 : ids.length;
+      return { size, layout, ids, at: index <= 0 ? ids.length : index };
+    });
+    let { at } = prep;
+    const atEnd = at === prep.ids.length;
+    let known = prep.ids;
+    const placed: string[] = [];
+    for (const item of items) {
+      // 1. Folie anlegen (mit leerem Layout, sonst ohne)
+      const id = await run(async (context: Ctx) => {
+        const slides = context.presentation.slides;
         try {
-          slides.add(layout ? { slideMasterId: layout.masterId, layoutId: layout.layoutId } : undefined);
+          slides.add(prep.layout ? { slideMasterId: prep.layout.masterId, layoutId: prep.layout.layoutId } : undefined);
           await context.sync();
         } catch {
           try {
@@ -177,32 +184,45 @@ export const powerpointHost: DeckHost = {
         }
         slides.load('items/id');
         await context.sync();
-        if (slides.items.length <= before) throw new Error('Folie anlegen: PowerPoint hat keine neue Folie angelegt');
-        // Neue Folien hängt PowerPoint ans Ende
-        const slide = slides.items[slides.items.length - 1];
+        const ids: string[] = slides.items.map((s: { id: string }) => s.id);
+        const fresh = ids.find((x) => !known.includes(x));
+        known = ids;
+        if (!fresh) throw new Error('Folie anlegen: PowerPoint hat keine neue Folie angelegt');
+        return fresh;
+      });
+      // 2. Kennzeichnen – Pflicht; PowerPoint im Web braucht dafür manchmal einen Moment
+      let tagged: unknown = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 400 * attempt));
         try {
-          slide.tags.add(PLACEHOLDER_TAG, placeholderValue(item.ref));
-          await context.sync();
+          await run(async (context: Ctx) => {
+            context.presentation.slides.getItem(id).tags.add(PLACEHOLDER_TAG, placeholderValue(item.ref));
+            await context.sync();
+          });
+          tagged = true;
+          break;
         } catch (err) {
-          // Ohne Kennzeichnung wäre es nur eine leere Folie – wieder weg damit
-          await step(context, () => slide.delete());
-          throw new Error(`Folie kennzeichnen: ${officeError(err)}`);
+          tagged = err;
         }
-        await drawPlaceholder(context, slide, item, size);
+      }
+      if (tagged !== true) {
+        // Ohne Kennzeichnung wäre es nur eine leere Folie – wieder weg damit
+        await run(async (context: Ctx) => step(context, () => context.presentation.slides.getItem(id).delete())).catch(() => undefined);
+        throw new Error(`Folie kennzeichnen: ${officeError(tagged)}`);
+      }
+      // 3. Gestalten und an die Stelle hinter der Auswahl schieben – beides darf scheitern
+      await run(async (context: Ctx) => {
+        const slide = context.presentation.slides.getItem(id);
+        await drawPlaceholder(context, slide, item, prep.size);
         if (moved && !(await step(context, () => slide.moveTo(at)))) moved = false;
-        if (moved) at++;
-        ids.push(slide.id);
-      }
-      if (ids[0]) {
-        try {
-          context.presentation.setSelectedSlides([ids[0]]);
-          await context.sync();
-        } catch {
-          /* Auswahl ist Komfort */
-        }
-      }
-      return { placed: moved || atEnd };
-    });
+      }).catch(() => undefined);
+      if (moved) at++;
+      placed.push(id);
+    }
+    if (placed[0]) {
+      await run(async (context: Ctx) => step(context, () => context.presentation.setSelectedSlides([placed[0]]))).catch(() => undefined);
+    }
+    return { placed: moved || atEnd };
   },
 
   async selectedSlide(): Promise<SelectedSlide | null> {
