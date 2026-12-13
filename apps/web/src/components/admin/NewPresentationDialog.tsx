@@ -1,4 +1,4 @@
-import { BLANK_TEMPLATE_ID, DEFAULT_TEMPLATE_ID, templateMinutes, TEMPLATES } from '@slides/shared';
+import { BLANK_TEMPLATE_ID, templateMinutes, TEMPLATES } from '@slides/shared';
 import { useMutation } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import { BusyIcon } from '../ui.tsx';
@@ -20,7 +20,7 @@ const OPTIONS = [
 export function NewPresentationDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
-  const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
+  const [templateId, setTemplateId] = useState<string>(BLANK_TEMPLATE_ID);
   const [error, setError] = useState<string | null>(null);
   useEscape(onClose);
 
