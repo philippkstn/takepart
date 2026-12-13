@@ -1837,7 +1837,7 @@ fieldset.schedule-fields {
   stroke-linejoin: round;
 }
 .type-sketch .sk-mark.is-on-accent {
-  stroke: var(--accent-ink);
+  stroke: var(--chart-ink);
 }
 
 /* Übungsbausteine im Einfügen-Dialog und in der Seitenleiste */
