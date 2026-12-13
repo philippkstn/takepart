@@ -5,6 +5,8 @@ import {
   downloadMime,
   downloadStats,
   fileUrl,
+  inlineDisposition,
+  opensInBrowser,
   publicDownloadConfig,
   releaseOnShow,
   releasedDownloads,
@@ -167,7 +169,7 @@ describe('fileUrl – der Name der Folie bestimmt den Dateinamen beim Herunterla
   it('freigegebene Dateien zeigen auf ihren (umbenannten) Namen', () => {
     const slide = download(1, [{ id: fid('a'), name: 'Übungsblatt.pdf', size: 10 }]);
     const [item] = releasedDownloads([slide], [1]);
-    expect(item!.files[0]!.url).toBe(fileUrl(fid('a'), 'Übungsblatt.pdf'));
+    expect(item!.files[0]!.url).toBe(fileUrl(fid('a'), 'Übungsblatt.pdf', true));
   });
 });
 
@@ -239,5 +241,45 @@ describe('downloadStats – wer hat welche Unterlagen geöffnet (nur Steuerpult)
     const rows = [{ participantId: 10, slideId: 3, item: `f:${fid('d')}` }];
     expect(downloadStats([content(0), slide, other, third], [1], rows, names).map((s) => s.slideId)).toEqual([1, 3]);
     expect(downloadStats([third, slide], [], [], names)).toEqual([]);
+  });
+});
+
+/**
+ * PDFs im Browser öffnen statt herunterladen (je Datei wählbar). Was schiefgehen kann:
+ *  - eine HTML-, SVG- oder sonstige Datei wird im Browser geöffnet (liefe auf unserer Domain)
+ *  - ein PDF öffnet nicht, obwohl nichts gewählt ist (Standard: im Browser)
+ *  - die Wahl „Herunterladen“ wird ignoriert
+ *  - ein umbenanntes PDF ohne Endung im Folien-Namen verliert die Möglichkeit
+ *  - der Link auf dem Handy trägt die Wahl nicht (Server entscheidet nur über die Adresse)
+ */
+describe('Dateien im Browser öffnen', () => {
+  it('PDFs öffnen ohne Wahl im Browser, mit „Herunterladen“ nicht', () => {
+    expect(opensInBrowser({ name: 'Skript.pdf' })).toBe(true);
+    expect(opensInBrowser({ name: 'Skript.PDF', open: true })).toBe(true);
+    expect(opensInBrowser({ name: 'Skript.pdf', open: false })).toBe(false);
+  });
+
+  it('andere Dateitypen werden immer heruntergeladen, auch wenn „öffnen“ gesetzt ist', () => {
+    for (const name of ['seite.html', 'bild.svg', 'daten.xml', 'tabelle.xlsx', 'text.txt', 'ohne-endung']) {
+      expect(opensInBrowser({ name, open: true })).toBe(false);
+    }
+  });
+
+  it('freigegebene Datei: Adresse und Angabe tragen die Wahl', () => {
+    const slide = download(1, [
+      { id: fid('a'), name: 'Skript.pdf', size: 1 },
+      { id: fid('b'), name: 'Folien.pdf', size: 1, open: false } as never,
+      { id: fid('c'), name: 'Liste.xlsx', size: 1 },
+    ]);
+    const [item] = releasedDownloads([slide], [1]);
+    expect(item!.files.map((f) => f.open)).toEqual([true, false, false]);
+    expect(item!.files[0]!.url).toBe(`${fileUrl(fid('a'), 'Skript.pdf')}?open=1`);
+    expect(item!.files[1]!.url).toBe(fileUrl(fid('b'), 'Folien.pdf'));
+  });
+
+  it('der Server öffnet nur PDFs inline – nach dem hochgeladenen Namen, nicht nach dem in der Folie', () => {
+    expect(inlineDisposition('Skript.pdf', 'Skript.pdf')).toMatch(/^inline;/);
+    expect(inlineDisposition('Skript.pdf', 'Skript.html')).toMatch(/^attachment;/);
+    expect(inlineDisposition('Skript.html', 'Skript.pdf')).toMatch(/^attachment;/);
   });
 });

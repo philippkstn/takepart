@@ -20,6 +20,7 @@ import {
   sentenceState,
   slideHeadline,
   SLIDE_TYPE_LABELS,
+  hasDownloads,
   type HandoutData,
   type HandoutSlide,
   type HostCommand,
@@ -447,6 +448,17 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
           const slide = slides.find((s) => s.id === cmd.slideId);
           if (slide?.type !== 'board') throw new CommandError('Keine Kartenwand');
           await applyBoardOp(db, id, slides, slide, cmd.op);
+          return;
+        }
+        if (cmd.action === 'file-open') {
+          // Gehört zur Datei der Folie (gilt auch für spätere Durchführungen) – wie Freigeben ein
+          // Moderationsschritt, deshalb mit Recht „durchführen“; nur dieses eine Feld
+          const slide = slides.find((s) => s.id === cmd.slideId);
+          if (!slide || !hasDownloads(slide)) throw new CommandError('Keine Folie mit Dateien');
+          const files = slide.config.files as SlideConfigs['download']['files'];
+          if (!files.some((f) => f.id === cmd.fileId)) throw new CommandError('Datei nicht gefunden');
+          const config = { ...slide.config, files: files.map((f) => (f.id === cmd.fileId ? { ...f, open: cmd.open } : f)) };
+          await exec(db, 'UPDATE slides SET config = ?, rev = rev + 1 WHERE id = ?', [JSON.stringify(config), slide.id]);
           return;
         }
         if (cmd.action === 'clear-responses') {

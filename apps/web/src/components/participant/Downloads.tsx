@@ -98,11 +98,17 @@ export function DownloadList({ item, token }: { item: DownloadItem; token: strin
     <ul className="downloads-list">
       {item.files.map((f) => (
         <li key={f.url}>
-          <a className="downloads-item" href={f.url} download={f.name} onClick={() => reportOpened(token, item.slideId, f.key)}>
+          <a
+            className="downloads-item"
+            href={f.url}
+            // PDFs je nach Wahl der Moderation im neuen Tab (`?open=1` in der Adresse), sonst herunterladen
+            {...(f.open ? { target: '_blank', rel: 'noopener noreferrer' } : { download: f.name })}
+            onClick={() => reportOpened(token, item.slideId, f.key)}
+          >
             <FileText aria-hidden />
             <span className="grow downloads-name">{f.name}</span>
             <span className="small faint tabular">{formatBytes(f.size)}</span>
-            <Download aria-hidden className="downloads-action" />
+            {f.open ? <ExternalLink aria-hidden className="downloads-action" /> : <Download aria-hidden className="downloads-action" />}
           </a>
         </li>
       ))}

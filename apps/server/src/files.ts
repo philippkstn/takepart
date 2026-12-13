@@ -1,6 +1,7 @@
 import {
   cleanFileName,
   contentDisposition,
+  inlineDisposition,
   downloadItemKey,
   downloadMime,
   remapTaskTargets,
@@ -84,7 +85,12 @@ export async function checkedDownloadFiles(
   const byId = new Map(rows.map((r) => [r.public_id, r]));
   if (files.some((f) => !byId.has(f.id))) return null;
   // Name aus der Folie (umbenannt), aber immer mit der echten Endung; Größe nur aus der Tabelle
-  return files.map((f) => ({ id: f.id, name: renamedFile(f.name, byId.get(f.id)!.name), size: Number(byId.get(f.id)!.size) }));
+  return files.map((f) => ({
+    id: f.id,
+    name: renamedFile(f.name, byId.get(f.id)!.name),
+    size: Number(byId.get(f.id)!.size),
+    ...(f.open !== undefined && { open: f.open }),
+  }));
 }
 
 /** Dateien in eine andere Präsentation kopieren (neue Kennungen); liefert alte → neue */
@@ -293,11 +299,18 @@ export function fileRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     const row = await loadFile(db, parsed.data.file);
     if (!row) return reply.code(404).send({ error: 'Nicht gefunden' });
     const name = parsed.data.name ? renamedFile(parsed.data.name, row.name) : row.name;
+    // `?open=1`: PDFs im Browser (neuer Tab) – alles andere bleibt ein Anhang
+    const open = (request.query as { open?: string } | undefined)?.open === '1';
+    const disposition = open ? inlineDisposition(row.name, name) : contentDisposition(name);
+    const inline = disposition.startsWith('inline;');
     return reply
       .header('Content-Type', downloadMime(row.name))
-      .header('Content-Disposition', contentDisposition(name))
+      .header('Content-Disposition', disposition)
       .header('X-Content-Type-Options', 'nosniff')
-      .header('Content-Security-Policy', "default-src 'none'; sandbox")
+      // Im Browser geöffnete PDFs ohne `sandbox` – Safari (iPhone) und Firefox zeigen PDFs in einem
+      // Sandbox-Dokument teils nicht an. Sicher bleibt es, weil inline nur `application/pdf` mit
+      // `nosniff` ausgeliefert wird (nie als Seite gedeutet); alles andere bleibt Anhang mit Sandbox.
+      .header('Content-Security-Policy', inline ? "default-src 'none'; frame-ancestors 'none'" : "default-src 'none'; sandbox")
       .header('Cache-Control', 'private, max-age=86400')
       .send(row.data);
   };

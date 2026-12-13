@@ -264,6 +264,13 @@ export const hostCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('jump'), index: z.number().int().min(-1).max(10000), edge: z.boolean().optional() }),
   /** Dateien einer Datei-Folie freigeben oder zurückziehen (schon geladene Links bleiben gültig) */
   z.object({ action: z.literal('downloads'), slideId: z.number().int(), released: z.boolean() }),
+  /** PDF im Browser öffnen oder herunterladen (bleibt an der Datei der Folie, `opensInBrowser`) */
+  z.object({
+    action: z.literal('file-open'),
+    slideId: z.number().int(),
+    fileId: z.string().regex(/^[A-Za-z0-9_-]{32}$/),
+    open: z.boolean(),
+  }),
   z.object({ action: z.literal('results'), visible: z.boolean() }),
   z.object({ action: z.literal('lock'), slideId: z.number().int(), locked: z.boolean() }),
   z.object({ action: z.literal('spotlight'), postId: z.number().int().nullable() }),

@@ -30,7 +30,8 @@ export function publicDownloadConfig<C extends Pick<SlideConfigs['download'], 'f
  * Der Name im Pfad wird zum Dateinamen: so gilt der in der Folie umbenannte Name, auch wenn
  * zwei Folien (Kopie) dieselbe Datei verschieden benennen.
  */
-export const fileUrl = (id: string, name: string) => `/api/files/${id}/${encodeURIComponent(name)}`;
+/** `open`: im Browser öffnen (`?open=1`, der Server prüft selbst, ob das geht) */
+export const fileUrl = (id: string, name: string, open = false) => `/api/files/${id}/${encodeURIComponent(name)}${open ? '?open=1' : ''}`;
 
 /** Dateinamen bereinigen: keine Steuerzeichen, keine Pfade, höchstens `max` Zeichen */
 export function cleanFileName(name: string, max = 200): string {
@@ -69,7 +70,8 @@ export function downloadItemKey(item: { id: string } | { url: string }): string 
 export interface DownloadItem {
   slideId: number;
   title: string;
-  files: { name: string; size: number; url: string; key: string }[];
+  /** `open`: im Browser (neuer Tab) statt herunterladen – nur PDFs (`opensInBrowser`) */
+  files: { name: string; size: number; url: string; key: string; open: boolean }[];
   links: { label: string; url: string; key: string }[];
 }
 
@@ -185,7 +187,10 @@ export function releasedDownloads(
       {
         slideId: s.id,
         title: s.config.title,
-        files: files.map((f) => ({ name: f.name, size: f.size, url: fileUrl(f.id, f.name), key: downloadItemKey(f) })),
+        files: files.map((f) => {
+          const open = opensInBrowser(f);
+          return { name: f.name, size: f.size, url: fileUrl(f.id, f.name, open), key: downloadItemKey(f), open };
+        }),
         links: links.map(({ label, url }) => ({ label, url, key: downloadItemKey({ url }) })),
       },
     ];
@@ -275,6 +280,25 @@ export function releaseOnShow(state: RunState, slide: Slide | undefined) {
 }
 
 /** `Content-Disposition`: immer als Anhang; ASCII-Ersatz plus RFC 5987 für Umlaute */
+const isPdf = (name: string) => downloadMime(name) === 'application/pdf';
+
+/** Lässt sich die Datei im Browser öffnen (neuer Tab)? Nur PDFs – alles andere liefe auf unserer Domain. */
+export const canOpenInBrowser = (name: string) => isPdf(name);
+
+/** Datei im Browser öffnen statt herunterladen: PDFs ohne Wahl ja, `open: false` = herunterladen */
+export function opensInBrowser(file: { name: string; open?: boolean }): boolean {
+  return canOpenInBrowser(file.name) && (file.open ?? true);
+}
+
+/**
+ * `Content-Disposition` für `?open=1`: inline nur, wenn die hochgeladene Datei (`stored`, bestimmt den
+ * Inhaltstyp) und der gezeigte Name PDFs sind – sonst wie immer als Anhang.
+ */
+export function inlineDisposition(stored: string, name: string): string {
+  const header = contentDisposition(name);
+  return isPdf(stored) && isPdf(name) ? header.replace(/^attachment;/, 'inline;') : header;
+}
+
 export function contentDisposition(name: string): string {
   const clean = cleanFileName(name) || 'datei';
   const ascii =

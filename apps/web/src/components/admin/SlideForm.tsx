@@ -24,6 +24,7 @@ import {
   usesGroups,
   isCheckable,
 } from '@slides/shared';
+import { FileOpenSelect } from './FileOpenSelect.tsx';
 import { Check, FileText, GripVertical, Link2, Plus, TimerOff, Upload, X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from '../../lib/api.ts';
@@ -635,6 +636,12 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
                   }
                 />
                 <span className="small faint tabular">{formatBytes(f.size)}</span>
+                <FileOpenSelect
+                  file={f}
+                  onChange={(open) =>
+                    onChange({ ...latest.current, files: latest.current.files.map((x) => (x.id === f.id ? { ...x, open } : x)) })
+                  }
+                />
                 <button
                   type="button"
                   className="icon-btn"
@@ -649,7 +656,9 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
           </ul>
         )}
         {value.files.length > 0 && (
-          <p className="small faint">Namen anklicken zum Umbenennen – so heißen die Dateien beim Herunterladen.</p>
+          <p className="small faint">
+            Namen anklicken zum Umbenennen – so heißen die Dateien beim Herunterladen. PDFs öffnen auf Wunsch im Browser.
+          </p>
         )}
         {room > 0 && (
           <label

@@ -1,4 +1,5 @@
 import {
+  canOpenInBrowser,
   activeAnnouncement,
   PRESENCE_LABELS,
   buildSteps,
@@ -17,6 +18,7 @@ import {
   usesGroups,
   isCheckable,
 } from '@slides/shared';
+import { FileOpenSelect } from '../../components/admin/FileOpenSelect.tsx';
 import { TaskPlace } from '../../components/TaskGroupParts.tsx';
 import {
   ArrowLeft,
@@ -982,6 +984,8 @@ function DownloadRelease({
 }) {
   const released = view.state.downloads?.includes(slide.id) ?? false;
   const count = slide.config.files.length + slide.config.links.length;
+  // PDFs: im Browser öffnen oder herunterladen (gilt sofort, auch nach der Freigabe)
+  const pdfs = slide.config.files.filter((f) => canOpenInBrowser(f.name));
   const toggle = (next: boolean) => command({ action: 'downloads', slideId: slide.id, released: next });
   return (
     <div className="stack download-panel">
@@ -999,6 +1003,22 @@ function DownloadRelease({
           </span>
         )}
       </div>
+      {pdfs.length > 0 && (
+        <ul className="download-open-list">
+          {pdfs.map((f) => (
+            <li key={f.id}>
+              <span className="grow download-open-name" title={f.name}>
+                {f.name}
+              </span>
+              <FileOpenSelect
+                file={f}
+                disabled={busy}
+                onChange={(open) => command({ action: 'file-open', slideId: slide.id, fileId: f.id, open })}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
       {count === 0 ? (
         <p className="small muted">Diese Folie hat noch keine Dateien oder Links – im Editor hinzufügen.</p>
       ) : released ? (

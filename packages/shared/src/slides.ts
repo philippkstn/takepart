@@ -301,6 +301,8 @@ export const downloadFile = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{32}$/, 'Ungültige Dateikennung'),
   name: z.string().trim().min(1).max(200),
   size: z.number().int().min(0),
+  /** Im Browser öffnen statt herunterladen (nur PDFs, fehlt = öffnen; `opensInBrowser`) */
+  open: z.boolean().optional(),
 });
 export const MAX_DOWNLOAD_FILES = 10;
 /** Link zu Unterlagen anderswo (SharePoint, OneDrive …) – nur http(s); ohne Bezeichnung die Adresse */
