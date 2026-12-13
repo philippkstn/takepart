@@ -169,8 +169,11 @@ export const powerpointHost: DeckHost = {
     let known = prep.ids;
     const placed: string[] = [];
     for (const item of items) {
-      // 1. Folie anlegen (mit leerem Layout, sonst ohne)
-      const id = await run(async (context: Ctx) => {
+      // 1. Folie anlegen (mit leerem Layout, sonst ohne). PowerPoint hängt sie ans Ende; im Web
+      // trägt sie zunächst eine vorläufige ID, die danach ersetzt wird – deshalb merken wir uns die
+      // Position und lesen die echte ID erst im nächsten Durchgang
+      const before = known;
+      const index = await run(async (context: Ctx) => {
         const slides = context.presentation.slides;
         try {
           slides.add(prep.layout ? { slideMasterId: prep.layout.masterId, layoutId: prep.layout.layoutId } : undefined);
@@ -185,29 +188,24 @@ export const powerpointHost: DeckHost = {
         }
         slides.load('items/id');
         await context.sync();
-        const ids: string[] = slides.items.map((s: { id: string }) => s.id);
-        const fresh = ids.find((x) => !known.includes(x));
-        known = ids;
-        if (!fresh) throw new Error('Folie anlegen: PowerPoint hat keine neue Folie angelegt');
-        return fresh;
+        if (slides.items.length <= before.length) throw new Error('Folie anlegen: PowerPoint hat keine neue Folie angelegt');
+        return slides.items.length - 1;
       });
-      // 2. Kennzeichnen – Pflicht. Neue Folien stehen am Ende; PowerPoint im Web findet sie über ihre
-      // ID (`getItem`) teils nicht („5010“), über die Position schon
-      const slideRef = (context: Ctx) => {
-        const slides = context.presentation.slides;
-        return { slides, at: () => slides.getItemAt(known.indexOf(id)) };
-      };
+      const slideRef = (context: Ctx) => context.presentation.slides.getItemAt(index);
+      // 2. Kennzeichnen – Pflicht
+      let id = '';
       let tagged: unknown = null;
       for (let attempt = 0; attempt < 4; attempt++) {
         if (attempt > 0) await new Promise((r) => setTimeout(r, 400 * attempt));
         try {
-          await run(async (context: Ctx) => {
-            const slide = slideRef(context).at();
+          id = await run(async (context: Ctx) => {
+            const slide = slideRef(context);
             slide.load('id');
             await context.sync();
-            if (slide.id !== id) throw new Error(`andere Folie (${slide.id})`);
+            if (before.includes(slide.id)) throw new Error(`Folie ${index + 1} ist nicht die neue`);
             slide.tags.add(PLACEHOLDER_TAG, placeholderValue(item.ref));
             await context.sync();
+            return slide.id as string;
           });
           tagged = true;
           break;
@@ -217,17 +215,28 @@ export const powerpointHost: DeckHost = {
       }
       if (tagged !== true) {
         // Ohne Kennzeichnung wäre es nur eine leere Folie – wieder weg damit
-        await run(async (context: Ctx) => step(context, () => slideRef(context).at().delete())).catch(() => undefined);
+        await run(async (context: Ctx) => {
+          const slide = slideRef(context);
+          slide.load('id');
+          await context.sync();
+          if (!before.includes(slide.id)) await step(context, () => slide.delete());
+        }).catch(() => undefined);
         throw new Error(`Folie kennzeichnen: ${officeError(tagged)}`);
       }
       // 3. Gestalten und an die Stelle hinter der Auswahl schieben – beides darf scheitern
       await run(async (context: Ctx) => {
-        const slide = slideRef(context).at();
+        const slide = slideRef(context);
         await drawPlaceholder(context, slide, item, prep.size);
         if (moved && !(await step(context, () => slide.moveTo(at)))) moved = false;
       }).catch(() => undefined);
       if (moved) at++;
       placed.push(id);
+      known = await run(async (context: Ctx) => {
+        const slides = context.presentation.slides;
+        slides.load('items/id');
+        await context.sync();
+        return slides.items.map((s: { id: string }) => s.id) as string[];
+      });
     }
     if (placed[0]) {
       await run(async (context: Ctx) => step(context, () => context.presentation.setSelectedSlides([placed[0]]))).catch(() => undefined);
