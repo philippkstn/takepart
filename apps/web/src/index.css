@@ -4,8 +4,11 @@
  * keine farbigen Balken am linken Rand. Animationen kurz, prefers-reduced-motion
  * wird beachtet.
  *
- * Farben ohne Branding: Tinte für Primär-Aktionen (Teilnehmer-Seiten: TakePart-Orange), ein ruhiges Blau für Auswahl
- * und Diagramme (mit dem dataviz-Validator geprüft, hell und dunkel).
+ * Farben ohne Branding: Tinte für Primär-Aktionen (Teilnehmer-Seiten: TakePart-Orange),
+ * TakePart-Orange als Akzent für Auswahl, Fokus, Schalter, Links und Ladeanzeigen
+ * (hell #c0401e: 4.5:1 auch als Text auf --accent-soft und --bg; dunkel #f0794f mit
+ * Tinte als Schrift darauf), ein ruhiges Blau nur für Diagramme (--chart, mit dem
+ * dataviz-Validator geprüft, hell und dunkel).
  * Ein Branding überschreibt --accent, --chart und --primary (siehe lib/brand.ts).
  */
 
@@ -20,10 +23,10 @@
   --ink: #18181a;
   --ink-2: #505157;
   --ink-3: #7a7b81;
-  --accent: #2563c9;
-  --accent-hover: #1d50a6;
+  --accent: #c0401e;
+  --accent-hover: #a8371a;
   --accent-ink: #ffffff;
-  --accent-soft: color-mix(in srgb, #2563c9 10%, #ffffff);
+  --accent-soft: color-mix(in srgb, #c0401e 10%, #ffffff);
   --primary: #18181a;
   --primary-hover: #34343a;
   --primary-ink: #ffffff;
@@ -68,10 +71,10 @@
     --ink: #f2f2f0;
     --ink-2: #b8b8bc;
     --ink-3: #8a8a90;
-    --accent: #4f86e0;
-    --accent-hover: #6b9be8;
-    --accent-ink: #ffffff;
-    --accent-soft: color-mix(in srgb, #4f86e0 18%, #1b1b1e);
+    --accent: #f0794f;
+    --accent-hover: #f48a63;
+    --accent-ink: #18181a;
+    --accent-soft: color-mix(in srgb, #f0794f 18%, #1b1b1e);
     --primary: #f2f2f0;
     --primary-hover: #d9d9d6;
     --primary-ink: #18181a;
@@ -146,7 +149,8 @@ select {
 }
 
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  /* 80 %: als Fokusanzeige mindestens 3:1 gegen Fläche und Hintergrund, hell und dunkel */
+  outline: 3px solid color-mix(in srgb, var(--accent) 80%, transparent);
   outline-offset: 2px;
 }
 
