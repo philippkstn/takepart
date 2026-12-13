@@ -77,7 +77,14 @@ describe('taskSchedule – Unteraufgaben sind die Phasen', () => {
     const steps = Array.from({ length: 9 }, (_, i) => ({ label: `Schritt ${i}`, minutes: 1 }));
     expect(() => parseConfig('tasks', { steps })).toThrow();
     expect(() => parseConfig('tasks', { steps: [] })).toThrow();
-    expect(() => parseConfig('tasks', { steps: [{ label: 'a', minutes: 120 }, { label: 'b', minutes: 121 }] })).toThrow();
+    expect(() =>
+      parseConfig('tasks', {
+        steps: [
+          { label: 'a', minutes: 120 },
+          { label: 'b', minutes: 121 },
+        ],
+      }),
+    ).toThrow();
   });
 });
 
@@ -211,7 +218,11 @@ describe('Aufgabe je Gruppe – lange Prompts', () => {
 
   it('nimmt einen Prompt mit Absätzen an und behält die Zeilenumbrüche', () => {
     expect(prompt.length).toBeGreaterThan(1000);
-    const config = parseConfig('tasks', { title: 'Prompts testen', steps: [{ label: 'Ausprobieren', minutes: 10 }], groupTasks: [prompt, 'Kurz'] });
+    const config = parseConfig('tasks', {
+      title: 'Prompts testen',
+      steps: [{ label: 'Ausprobieren', minutes: 10 }],
+      groupTasks: [prompt, 'Kurz'],
+    });
     expect(groupTask(config as never, 0, 0)).toBe(prompt.trim());
   });
 

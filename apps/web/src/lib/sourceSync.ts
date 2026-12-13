@@ -1,6 +1,7 @@
 import {
   anchorKey,
   anchorOf,
+  usableSourceKey,
   planNotes,
   syncEntries,
   planSync,
@@ -126,15 +127,25 @@ export async function syncFromGoogle(options: SyncOptions): Promise<SyncResult> 
   // ausgeblendete Folien – Aus-/Einblenden ändert es nicht, nur die PPTX sagt es.
   if (pdf.hash === baseHash && !force) {
     const images = slides.filter((s) => s.type === 'image').length;
-    const { hidden, shown } = await syncVisibility(options, pptx.file, pdf.hash);
-    return { replaced: 0, inserted: 0, removed: 0, kept: 0, unchanged: images, hidden, shown, noChange: hidden + shown === 0 };
+    const visibility = await syncVisibility(options, pptx.file, pdf.hash);
+    if (visibility) {
+      const { hidden, shown } = visibility;
+      return { replaced: 0, inserted: 0, removed: 0, kept: 0, unchanged: images, hidden, shown, noChange: hidden + shown === 0 };
+    }
+    // Noch alte Positions-Kennungen gespeichert: einmal richtig abgleichen (Bilder bleiben, `samePdf`)
   }
   return syncDeck(options, { pdf: pdf.file, pptx: pptx.file, hash: pdf.hash, kind: 'google' });
 }
 
 /** Nur die Sichtbarkeit verknüpfter Folien aus der PPTX übernehmen (Google, PDF unverändert) */
-async function syncVisibility(options: SyncOptions, pptx: File, hash: string): Promise<{ hidden: number; shown: number }> {
+async function syncVisibility(options: SyncOptions, pptx: File, hash: string): Promise<{ hidden: number; shown: number } | null> {
   const info = await extractPptxNotes(pptx);
+  const pageKeys = info.map((s) => s.sourceKey ?? null);
+  const stale = options.slides.some((s) => {
+    const key = options.sources[s.id]?.key;
+    return !!key && usableSourceKey(key, pageKeys) !== key;
+  });
+  if (stale) return null;
   const hiddenOf = new Map(info.flatMap((s) => (s.sourceKey && !s.placeholder ? [[s.sourceKey, s.hidden] as const] : [])));
   // Platzhalter (verknüpfte TakePart-Folien) über die ID der Folie
   const anchoredHidden = new Map(
@@ -286,7 +297,7 @@ function mismatchError(pages: number, info: PptxSlideInfo[]): Error {
 const SOURCE_NAME = { google: 'Google', file: 'der PowerPoint-Datei' } as const;
 
 async function syncDeck(
-  { presentationId, slides, sources, baseHash, onProgress, confirmRemoval, force = false }: SyncOptions,
+  { presentationId, slides, sources: storedSources, baseHash, onProgress, confirmRemoval, force = false }: SyncOptions,
   files: { pdf: File; pptx: File; hash: string; kind: 'google' | 'file'; name?: string },
 ): Promise<SyncResult> {
   const { pdf, pptx, kind } = files;
@@ -302,7 +313,7 @@ async function syncDeck(
   // geladenen Dateien und wären nach dem Duplizieren einer Folie doppelt
   const keyOf = (slide: PptxSlideInfo | null | undefined) =>
     (kind === 'google' ? slide?.sourceKey : (slide?.pptKey ?? slide?.sourceKey)) ?? null;
-  const keyedSlides = slides.some((s) => sources[s.id]?.key);
+  const keyedSlides = slides.some((s) => storedSources[s.id]?.key);
   // Folien der Quelle in ihrer Reihenfolge; ausgeblendete ohne Seite im PDF (PowerPoint) nur,
   // wenn schon verknüpft ist – sie halten dann ihre Folie fest und blenden sie aus
   const entries = syncEntries(plan, info, keyedSlides);
@@ -314,6 +325,13 @@ async function syncDeck(
     // (aus der PPTX; sonst die Kennung im Seitentext – falls der Export Tag/Alternativtext verliert)
     anchor: anchorOf(e.slide?.placeholder ?? (e.pdfPage !== null ? pdfPlaceholders[e.pdfPage] : null), presentationId),
   }));
+
+  // Google: alte Positions-Kennungen („p13“) gelten als noch nicht verknüpft (siehe `usableSourceKey`)
+  const pageKeys = syncPages.map((p) => p.key);
+  const sources: SyncOptions['sources'] =
+    kind === 'google'
+      ? Object.fromEntries(Object.entries(storedSources).map(([id, src]) => [id, { ...src, key: usableSourceKey(src.key, pageKeys) }]))
+      : storedSources;
 
   if (kind === 'file' && plan.mode === 'mismatch') throw mismatchError(titles.length, info);
   // Ohne verlässliche Zuordnung von Seiten zu Folien lieber abbrechen, als gekennzeichnete

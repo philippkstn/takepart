@@ -349,7 +349,13 @@ export const MAX_TASK_ROLES = 6;
 export const taskDownloadTarget = z.object({
   key: z.string().min(3).max(40),
   group: z.number().int().min(0).max(11).nullable().default(null),
-  step: z.number().int().min(0).max(MAX_TASK_STEPS - 1).nullable().default(null),
+  step: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_TASK_STEPS - 1)
+    .nullable()
+    .default(null),
 });
 export const tasksConfig = z.object({
   title: text(200).default('Aufgabe'),
@@ -386,7 +392,10 @@ export const tasksConfig = z.object({
   files: z.array(downloadFile).max(MAX_DOWNLOAD_FILES).default([]),
   links: z.array(downloadLink).max(MAX_DOWNLOAD_FILES).default([]),
   /** Unterlagen nur für eine Gruppe bzw. ab einer Unteraufgabe; ohne Eintrag für alle */
-  targets: z.array(taskDownloadTarget).max(MAX_DOWNLOAD_FILES * 2).default([]),
+  targets: z
+    .array(taskDownloadTarget)
+    .max(MAX_DOWNLOAD_FILES * 2)
+    .default([]),
   releaseOnShow: z.boolean().default(false),
 });
 

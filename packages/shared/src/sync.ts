@@ -43,6 +43,19 @@ export interface SyncPage {
  * Zugeordnet wird über die ID im Platzhalter, nicht über diesen Schlüssel.
  */
 export const anchorKey = (slideId: number) => `tp:${slideId}`;
+
+/**
+ * Gespeicherte Google-Kennung, sofern noch brauchbar. Ältere Abgleiche lasen die Kennung aus den
+ * Formnamen der Folie – dort steht bei neueren Google-Folien nur die Position („p13“), die sich beim
+ * Einfügen davor verschiebt. Kommt so eine Kennung im aktuellen Export nicht mehr vor, gilt die
+ * Folie als noch nicht verknüpft (Zuordnung dann der Reihe nach bzw. über die Überschrift) und
+ * bekommt ihre echte Kennung. Echte Kennungen bleiben – fehlen sie, wurde die Folie gelöscht.
+ */
+export function usableSourceKey(stored: string | null | undefined, pageKeys: readonly (string | null)[]): string | null {
+  if (!stored) return null;
+  if (/^p\d+$/.test(stored) && !pageKeys.includes(stored)) return null;
+  return stored;
+}
 export const isAnchorKey = (key: string | null | undefined): boolean => !!key?.startsWith('tp:');
 
 export type SyncInsert = { page: number } & ({ before: number } | { after: number } | { end: true });

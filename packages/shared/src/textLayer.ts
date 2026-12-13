@@ -46,7 +46,13 @@ export function textRuns(
     if (size <= 0 || w <= 0) continue;
     chars += text.length;
     if (chars > MAX_TEXT_CHARS) break;
-    runs.push([text, round(m[4]! / viewport.width), round(m[5]! / viewport.height), round(w / viewport.width), round(size / viewport.height)]);
+    runs.push([
+      text,
+      round(m[4]! / viewport.width),
+      round(m[5]! / viewport.height),
+      round(w / viewport.width),
+      round(size / viewport.height),
+    ]);
   }
   return runs;
 }

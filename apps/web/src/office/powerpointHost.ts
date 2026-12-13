@@ -88,7 +88,7 @@ function drawPlaceholder(slide: Ctx, item: PlaceholderContent, size: { w: number
   hint.textFrame.textRange.font.color = '#6B6B6B';
 
   // Kennung als Text: steht im PDF (PDF-Import, „Folienbilder aktualisieren“ ohne PPTX)
-  const code = slide.shapes.addTextBox(item.code, { left: size.w - pad - 200, top: size.h - pad - 26, width: 190, height: 20 });
+  const code = slide.shapes.addTextBox(item.code, { left: size.w - inner - 190, top: size.h - pad - 28, width: 190, height: 20 });
   code.name = 'TakePart Kennung';
   code.textFrame.textRange.font.size = 9;
   code.textFrame.textRange.font.color = '#8A8A8A';

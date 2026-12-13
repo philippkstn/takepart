@@ -33,7 +33,7 @@ export function normalizeSlideXml(xml: string, tableStyles: Map<string, string>)
     .replace(/(<p:cNvPr\b[^>]*?\sid=")(\d+)"/g, (_, head: string, id: string) => `${head}${mapped(id)}"`)
     .replace(/(<a:(?:stCxn|endCxn)\b[^>]*?\sid=")(\d+)"/g, (_, head: string, id: string) => `${head}${mapped(id)}"`)
     .replace(/(\sspid=")(\d+)"/g, (_, head: string, id: string) => `${head}${mapped(id)}"`)
-    .replace(/name="Google Shape;\d+;/g, 'name="Google Shape;;')
+    .replace(/name="Google Shape;\d+;[A-Za-z0-9_:]*"/g, 'name="Google Shape"')
     .replace(/name="Shape \d+"/g, 'name="Shape"')
     .replace(/<a:tableStyleId>(\{[^}]+\})<\/a:tableStyleId>/g, (all, guid: string) => {
       const style = tableStyles.get(guid);

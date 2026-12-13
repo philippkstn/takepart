@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { manualBuildsOutcome, markBuildsOrigin, planSync, syncedImageConfig, type SyncPage, type SyncSlide } from './index.ts';
+import {
+  manualBuildsOutcome,
+  markBuildsOrigin,
+  planSync,
+  syncedImageConfig,
+  usableSourceKey,
+  type SyncPage,
+  type SyncSlide,
+} from './index.ts';
 
 /**
  * Abgleich einer mit Google Slides verknüpften Präsentation: Die Seiten des
@@ -370,5 +378,60 @@ describe('Herkunft der Animationen', () => {
       expect(syncedImageConfig(legacy, fromSource, true)?.builds).toBeUndefined();
       expect(manualBuildsOutcome(legacy, fromSource, true)).toBeNull();
     });
+  });
+});
+
+/**
+ * Google exportiert die Kennung einer Folie verlässlich nur an der Notizseite („<ID>:notes“).
+ * Die Formen auf der Folie tragen bei neueren Folien (IDs wie „h6741…_0_0“) nur die Position
+ * („p13“, „p14“ …) – ältere Verknüpfungen haben genau diese gespeichert.
+ *
+ * Was schiefgehen kann:
+ *  - eine Folie wird vorn eingefügt, alle dahinter bekommen eine neue Positions-Kennung → sie werden
+ *    gelöscht und neu angelegt (Ergebnisse, Animationen und Notizen der TakePart-Folien wären weg)
+ *  - beim Umzug auf die echten IDs gilt die Präsentation als „fremd“ (keine Kennung passt) → Abbruch
+ *  - eine echte Kennung einer in Google gelöschten Folie wird für veraltet gehalten → Folie bleibt stehen
+ *  - PowerPoint- oder Platzhalter-Kennungen werden angefasst
+ */
+describe('veraltete Positions-Kennungen aus Google', () => {
+  it('vergisst gespeicherte Positions-Kennungen, die im Export nicht mehr vorkommen', () => {
+    expect(usableSourceKey('p13', ['p', 'h6741427f7713a486_0_0'])).toBeNull();
+    expect(usableSourceKey('p14', ['p', 'h6741427f7713a486_0_0'])).toBeNull();
+  });
+
+  it('behält echte Kennungen – auch wenn die Folie in Google gelöscht wurde', () => {
+    expect(usableSourceKey('g2f1c_0_5', ['p'])).toBe('g2f1c_0_5');
+    expect(usableSourceKey('h6741427f7713a486_0_0', ['p'])).toBe('h6741427f7713a486_0_0');
+    expect(usableSourceKey('p13', ['p13', 'p14'])).toBe('p13');
+  });
+
+  it('lässt PowerPoint- und Platzhalter-Kennungen in Ruhe', () => {
+    expect(usableSourceKey('ppt:256:1234', [])).toBe('ppt:256:1234');
+    expect(usableSourceKey('tp:12', [])).toBe('tp:12');
+    expect(usableSourceKey(null, ['p'])).toBeNull();
+  });
+
+  it('zieht eine alte Verknüpfung ohne Löschen auf die echten IDs um – auch mit neuer Folie davor', () => {
+    const slides: SyncSlide[] = [
+      { id: 1, type: 'image', title: 'Willkommen', sourceKey: 'p13' },
+      { id: 2, type: 'image', title: 'Agenda', sourceKey: 'p14' },
+    ];
+    const pages: SyncPage[] = [
+      { key: 'p', title: 'Willkommen' },
+      { key: 'g9_0_1', title: 'Neu' },
+      { key: 'h6741427f7713a486_0_0', title: 'Agenda' },
+    ];
+    const keys = pages.map((p) => p.key);
+    const plan = planSync(
+      slides.map((s) => ({ ...s, sourceKey: usableSourceKey(s.sourceKey, keys) })),
+      pages,
+    );
+    expect(plan.foreign).toBe(false);
+    expect(plan.remove).toEqual([]);
+    expect(plan.replace).toEqual([
+      { slideId: 1, page: 0 },
+      { slideId: 2, page: 2 },
+    ]);
+    expect(plan.insert.map((i) => i.page)).toEqual([1]);
   });
 });

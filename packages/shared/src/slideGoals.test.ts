@@ -43,6 +43,21 @@ describe('Ziele im Einfügen-Dialog', () => {
     }
   });
 
+  it('Suche findet Typen auch über gängige andere Wörter (sonst „Kein Folientyp passt“)', () => {
+    const finds = (query: string, key: string) => expect(searchGoalItems(query).map(goalItemKey), query).toContain(key);
+    finds('Abstimmung', 'choice');
+    finds('Umfrage', 'choice');
+    finds('Poll', 'choice');
+    finds('Multiple Choice', 'choice');
+    finds('Word Cloud', 'wordcloud');
+    finds('Fragerunde', 'qa');
+    finds('Test', 'quiz');
+    finds('Bewertung', 'scale');
+    finds('Freitext', 'open');
+    finds('Gruppenarbeit', 'teams');
+    finds('Unterlagen', 'download');
+  });
+
   it('Suche: leere Eingabe und Unsinn liefern nichts, jeder Treffer nur einmal', () => {
     expect(searchGoalItems('')).toEqual([]);
     expect(searchGoalItems('   ')).toEqual([]);

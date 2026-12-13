@@ -70,7 +70,19 @@ export const SLIDE_GOALS: SlideGoal[] = [
     id: 'workshop',
     label: 'Gruppenarbeit & Workshop',
     description: 'Gruppen bilden, Karten sammeln, clustern, punkten und Ergebnisse festhalten',
-    items: [t('teams'), b('collect'), b('cluster'), b('place'), b('dots'), b('rate'), b('choose'), b('table'), t('tasks'), t('download'), t('pause')],
+    items: [
+      t('teams'),
+      b('collect'),
+      b('cluster'),
+      b('place'),
+      b('dots'),
+      b('rate'),
+      b('choose'),
+      b('table'),
+      t('tasks'),
+      t('download'),
+      t('pause'),
+    ],
     blocks: [
       'groupwork',
       'assignment',
@@ -116,6 +128,22 @@ export const ALL_GOAL_ITEMS: GoalItem[] = [
 /** Kleinschreibung, Umlaute wie „ue“, damit „pruefen“ auch „prüfen“ findet */
 const normalize = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
 
+/** Wörter, unter denen Leute einen Typ suchen, auch wenn er bei uns anders heißt */
+const SEARCH_ALIASES: Partial<Record<string, string>> = {
+  choice: 'Abstimmung Umfrage Poll Multiple Choice Mehrfachauswahl Einfachauswahl',
+  wordcloud: 'Word Cloud Begriffe',
+  qa: 'Fragerunde Fragen Publikumsfragen',
+  quiz: 'Test Wissenstest Prüfung',
+  scale: 'Bewertung Rating Zustimmung',
+  open: 'Freitext Textantwort',
+  teams: 'Gruppenarbeit Gruppeneinteilung Breakout',
+  download: 'Unterlagen Downloads Links Material',
+  ranking: 'Reihenfolge Priorisierung',
+  feedback: 'Rückmeldung Sterne',
+  pause: 'Kaffeepause Break',
+  tasks: 'Arbeitsauftrag Gruppenarbeit',
+};
+
 const haystacks = new Map(
   ALL_GOAL_ITEMS.map((item) => {
     const key = goalItemKey(item);
@@ -125,6 +153,7 @@ const haystacks = new Map(
       goalItemHint(item),
       item.type === 'board' ? SLIDE_TYPE_LABELS.board : '',
       ...goals.map((g) => g.label),
+      SEARCH_ALIASES[key] ?? '',
     ];
     return [key, normalize(words.join(' '))];
   }),

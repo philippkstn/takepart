@@ -526,11 +526,15 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
     const slide = await xml(slidePath);
     const hidden = slide?.documentElement.getAttribute('show') === '0';
     const builds = { ...(slide ? parseBuilds(slide.documentElement, slideW, slideH) : { regions: [], steps: 0 }), aspect: slideW / slideH };
-    // Google-Slides-Exporte benennen jede Form „Google Shape;<n>;<Kennung der Folie>“ – stabil über Exporte hinweg
-    const sourceKey = Array.from(slide?.getElementsByTagNameNS('*', 'cNvPr') ?? [])
-      .map((el) => /^Google Shape;\d+;([A-Za-z0-9_]{1,100})$/.exec(el.getAttribute('name') ?? '')?.[1])
-      .find(Boolean);
-    if (sourceKey) Object.assign(builds, { sourceKey });
+    // Google-Slides-Exporte benennen jede Form „Google Shape;<n>;<Kennung>“. Verlässlich ist nur die
+    // Notizseite („<ID der Folie>:notes“, unten) – auf der Folie steht bei neueren Folien (IDs wie
+    // „h6741…_0_0“) nur die Position („p13“), die sich beim Einfügen davor verschiebt
+    const shapeKey = (doc: Document | null | undefined, suffix: string) =>
+      Array.from(doc?.getElementsByTagNameNS('*', 'cNvPr') ?? [])
+        .map((el) => new RegExp(`^Google Shape;\\d+;([A-Za-z0-9_]{1,100})${suffix}$`).exec(el.getAttribute('name') ?? '')?.[1])
+        .find(Boolean);
+    const slideShapeKey = shapeKey(slide, '');
+    if (slideShapeKey) Object.assign(builds, { sourceKey: slideShapeKey });
     // PowerPoint: Folienkennung (`p:sldId@id`, bleibt beim Umsortieren) plus die zufällige
     // `p14:creationId` – nur die Nummer allein beginnt in jeder Präsentation bei 256
     const sldNumber = sldId.getAttribute('id');
@@ -568,6 +572,8 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
       continue;
     }
     const notesDoc = await xml(resolve(slidePath, notesRel.target));
+    const notesKey = shapeKey(notesDoc, ':notes');
+    if (notesKey) Object.assign(builds, { sourceKey: notesKey });
     const paragraphs: string[] = [];
     for (const shape of Array.from(notesDoc?.getElementsByTagNameNS('*', 'sp') ?? [])) {
       const ph = shape.getElementsByTagNameNS('*', 'ph')[0];

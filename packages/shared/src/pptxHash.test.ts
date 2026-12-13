@@ -13,6 +13,8 @@ import { normalizeSlideXml, showsSlideNumber, tableStyleKeys } from './index.ts'
  *  - eine echte Änderung (Text, Lage, andere Tabellenvorlage) gilt als unverändert –
  *    dann bliebe das alte Bild stehen, auch bei „Jetzt abgleichen“
  *  - die Foliennummer (`‹#›`-Feld) ändert sich mit jeder eingefügten Folie davor, das XML nicht
+ *  - neuere Google-Folien tragen in den Formnamen ihre Position („Google Shape;54;p13“) – eine Folie
+ *    davor einfügen hieße, alle folgenden neu einzulesen
  */
 const slide = (shapes: string, timing = '') =>
   `<p:sld><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name="Shape 1"/></p:nvGrpSpPr>${shapes}</p:spTree></p:cSld>${timing}</p:sld>`;
@@ -29,6 +31,14 @@ describe('Folien-XML für die Prüfsumme', () => {
     const a = slide(shape(687, 'Hallo') + shape(688, 'Welt') + connector(689, 687, 688), anim(688));
     const b = slide(shape(699, 'Hallo', 12) + shape(700, 'Welt', 13) + connector(701, 699, 700), anim(700));
     expect(normalizeSlideXml(a, none)).toBe(normalizeSlideXml(b, none));
+  });
+
+  it('eine Folie, die eine Stelle weiterrückt (p13 → p14), bleibt dieselbe', () => {
+    const at = (page: string) =>
+      slide(
+        `<p:sp><p:nvSpPr><p:cNvPr id="54" name="Google Shape;54;${page}"/></p:nvSpPr><p:txBody><a:p><a:r><a:t>Agenda</a:t></a:r></a:p></p:txBody></p:sp>`,
+      );
+    expect(normalizeSlideXml(at('p13'), none)).toBe(normalizeSlideXml(at('p14'), none));
   });
 
   it('eine Animation auf einer anderen Form bleibt eine Änderung', () => {

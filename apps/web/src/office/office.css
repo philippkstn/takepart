@@ -10,6 +10,20 @@ body {
   margin: 0 auto;
 }
 
+/* Schmal (Google-Seitenleiste ~290 px): Grid-Spalten dürfen nie über die Breite wachsen –
+   sonst zieht das breiteste Kind (Reiter, Formularzeilen) alle Felder mit über den Rand */
+.taskpane,
+.taskpane .stack,
+.taskpane .stack-s {
+  grid-template-columns: minmax(0, 1fr);
+}
+.taskpane input,
+.taskpane textarea,
+.taskpane select {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .taskpane-head {
   gap: 8px;
   padding-bottom: 12px;
@@ -78,6 +92,11 @@ body {
 }
 .taskpane-tabs button {
   flex: 1;
+  min-width: 0;
+  padding-inline: 0.4em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* TakePart-Folien einfügen: Karten zweispaltig auch im schmalen Seitenbereich */

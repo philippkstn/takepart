@@ -3,10 +3,7 @@ export const TRASH_DAYS = 30;
 
 /** Für die Suche: klein, ohne Akzente/Umlaut-Punkte („Übung“ findet sich auch mit „ubung“) */
 function fold(text: string): string {
-  return text
-    .toLocaleLowerCase('de')
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '');
+  return text.toLocaleLowerCase('de').normalize('NFKD').replace(/[̀-ͯ]/g, '');
 }
 
 /** Suche auf der Startseite: jedes Wort muss in Titel, Eigentümer oder Branding vorkommen */

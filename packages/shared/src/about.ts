@@ -27,15 +27,22 @@ export const ABOUT = {
   ],
   features: [
     { id: 'vote', title: 'Abstimmen', text: 'Umfragen, Skalen, Wortwolken und Rangfolgen – das Ergebnis wächst live mit.' },
-    { id: 'qa', title: 'Fragen aus dem Publikum', text: 'Alle fragen und stimmen ab, die wichtigsten Fragen stehen oben. Auf Wunsch erst nach Freigabe.' },
+    {
+      id: 'qa',
+      title: 'Fragen aus dem Publikum',
+      text: 'Alle fragen und stimmen ab, die wichtigsten Fragen stehen oben. Auf Wunsch erst nach Freigabe.',
+    },
     { id: 'quiz', title: 'Quiz', text: 'Fragen mit Timer und Punkten, am Ende eine Rangliste.' },
     { id: 'board', title: 'Kartenwand', text: 'Ideen sammeln, clustern, mit Punkten gewichten und als Ergebnistabelle festhalten.' },
     { id: 'teams', title: 'Gruppenarbeit', text: 'Gruppen einteilen, Breakout-Phasen mit Countdown, Sammelruf zurück ins Plenum.' },
-    { id: 'import', title: 'Eigene Folien', text: 'PowerPoint oder PDF importieren, mit Sprechernotizen, Animationen und Referentenansicht.' },
+    {
+      id: 'import',
+      title: 'Eigene Folien',
+      text: 'PowerPoint oder PDF importieren, mit Sprechernotizen, Animationen und Referentenansicht.',
+    },
   ] satisfies readonly AboutFeature[],
   /** Für Vortragende: Größe, Ergebnisse, Betrieb */
-  presenters:
-    'Für Gruppen bis rund 300 Personen. Ergebnisse als CSV und Fotoprotokoll, Laserpointer und Zeichnen auf der Folie.',
+  presenters: 'Für Gruppen bis rund 300 Personen. Ergebnisse als CSV und Fotoprotokoll, Laserpointer und Zeichnen auf der Folie.',
   selfHosting: 'Open Source (AGPL-3.0), selbst hostbar mit Docker und MariaDB.',
 } as const;
 

@@ -23,7 +23,9 @@ describe('Textebene', () => {
   });
 
   it('lässt beim Prüfen nur gültige Einträge durch', () => {
-    expect(cleanTextRuns([['a', 0.1, 0.2, 0.3, 0.04], ['b', 'x', 0, 0, 0], 'kaputt', ['c', 9, 0, 0, 0]])).toEqual([['a', 0.1, 0.2, 0.3, 0.04]]);
+    expect(cleanTextRuns([['a', 0.1, 0.2, 0.3, 0.04], ['b', 'x', 0, 0, 0], 'kaputt', ['c', 9, 0, 0, 0]])).toEqual([
+      ['a', 0.1, 0.2, 0.3, 0.04],
+    ]);
     expect(cleanTextRuns(null)).toEqual([]);
   });
 });

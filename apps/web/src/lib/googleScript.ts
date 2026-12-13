@@ -107,7 +107,7 @@ function draw_(slide, item, w, h) {
   link.getTextStyle().setLinkUrl(item.link).setForegroundColor(ORANGE);
 
   // Kennung als Text: steht im PDF (PDF-Import, „Folienbilder aktualisieren“ ohne PPTX)
-  var code = slide.insertTextBox(item.code, w - pad - 200, h - pad - 26, 190, 20);
+  var code = slide.insertTextBox(item.code, w - inner - 190, h - pad - 28, 190, 20);
   code.setTitle('takepart-code');
   code.getText().getTextStyle().setFontSize(9).setForegroundColor('#8a8a8a');
   code.getText().getParagraphStyle().setParagraphAlignment(SlidesApp.ParagraphAlignment.END);
