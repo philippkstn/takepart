@@ -133,16 +133,19 @@ export function PowerPointSourceDialog({
           </button>
         </div>
         <p className="muted small">
-          PowerPoint-Datei und ein daraus exportiertes PDF wählen oder hierher ziehen. Folien, Notizen und Animationen werden übernommen,
-          eigene Abstimmungen bleiben an ihrem Platz.
+          Direkt aus PowerPoint über das Add-in – oder die PowerPoint-Datei und ein daraus exportiertes PDF wählen bzw. hierher ziehen.
+          Folien, Notizen und Animationen werden übernommen, eigene Abstimmungen bleiben an ihrem Platz.
         </p>
 
-        <div className="row-between small muted addin-hint">
-          <span>Einfacher direkt aus PowerPoint:</span>
-          <button type="button" className="btn btn-ghost btn-small" onClick={onConnectAddin} disabled={busy}>
-            <Plug /> Add-in verbinden
-          </button>
-        </div>
+        <button type="button" className="file-drop file-drop-action" onClick={onConnectAddin} disabled={busy}>
+          <Plug />
+          <span className="grow">
+            <strong>Add-in verbinden</strong>
+            <span className="small faint" style={{ display: 'block' }}>
+              Direkt aus PowerPoint schicken – ohne PDF-Export
+            </span>
+          </span>
+        </button>
 
         {linked && (
           <span className="small source-status">

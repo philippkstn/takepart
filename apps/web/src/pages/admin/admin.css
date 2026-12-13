@@ -2237,12 +2237,20 @@ ol.addin-howto {
   color: var(--good);
   flex-shrink: 0;
 }
-.addin-hint {
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 8px 12px;
-  border-radius: var(--radius-s);
-  background: var(--surface-2);
+/* PowerPoint-Dialog: „Add-in verbinden“ als Kachel wie die Dateiauswahl daneben */
+.file-drop-action {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+}
+.file-drop-action:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+.file-drop-action:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 /*
