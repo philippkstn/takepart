@@ -404,6 +404,12 @@ export const teamsConfig = z.object({
   /** Frage zur Kennzeichnung, z. B. „Deine Rolle“ – nur mit Kennzeichnungen */
   tagLabel: text(60).default('Deine Rolle'),
   tags: z.array(shortLabel(40)).max(8).default([]),
+  /** Voreinstellung fürs Steuerpult (dort änderbar): Gruppen à `groupSize` Personen oder `groupCount` Gruppen */
+  splitBy: z.enum(['size', 'count']).default('size'),
+  groupSize: z.number().int().min(2).max(10).default(4),
+  groupCount: z.number().int().min(2).max(20).default(4),
+  /** Nur mit Kennzeichnungen: gemischt, je Kategorie getrennt oder zufällig */
+  compose: z.enum(['mix', 'same', 'random']).default('mix'),
   task,
 });
 

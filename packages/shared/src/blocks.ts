@@ -250,9 +250,14 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     slides: (board, { boards }) => [
       {
         type: 'teams',
-        config: { title: 'Paare bilden', tagLabel: 'Deine Rolle', tags: ['Innendienst', 'Außendienst', 'Key Account', 'Führung'] },
+        config: {
+          title: 'Paare bilden',
+          tagLabel: 'Deine Rolle',
+          tags: ['Innendienst', 'Außendienst', 'Key Account', 'Führung'],
+          groupSize: 2,
+        },
         notes:
-          'Rollen im Editor an die Gruppe anpassen. Im Steuerpult Gruppengröße 2 und „Rollen mischen“ wählen – bei ungerader Zahl entsteht ein Dreierteam. Die Paare gehen in Breakout-Räume. Der Phasen-Countdown startet erst auf der Sammel-Folie.',
+          'Rollen im Editor an die Gruppe anpassen. Paare mit gemischten Rollen sind voreingestellt, im Steuerpult nur noch einteilen – bei ungerader Zahl entsteht ein Dreierteam. Die Paare gehen in Breakout-Räume. Der Phasen-Countdown startet erst auf der Sammel-Folie.',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -333,9 +338,9 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     slides: (board) => [
       {
         type: 'teams',
-        config: { title: 'Gruppen bilden' },
+        config: { title: 'Gruppen bilden', groupSize: 4 },
         notes:
-          'Alle geben ihren Namen ein, dann im Steuerpult Gruppengröße wählen und einteilen. Online gehen die Gruppen danach in Breakout-Räume.',
+          'Alle geben ihren Namen ein, dann im Steuerpult einteilen (voreingestellt: Gruppen zu viert, im Editor änderbar). Online gehen die Gruppen danach in Breakout-Räume.',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -369,8 +374,8 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     slides: (board) => [
       {
         type: 'teams',
-        config: { title: 'Gruppen bilden' },
-        notes: 'Alle geben ihren Namen ein, dann im Steuerpult Gruppengröße wählen und einteilen.',
+        config: { title: 'Gruppen bilden', groupSize: 4 },
+        notes: 'Alle geben ihren Namen ein, dann im Steuerpult einteilen (voreingestellt: Gruppen zu viert, im Editor änderbar).',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -410,9 +415,9 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     slides: () => [
       {
         type: 'teams',
-        config: { title: 'Paare bilden' },
+        config: { title: 'Paare bilden', groupSize: 2 },
         notes:
-          'Alle geben ihren Namen ein, dann im Steuerpult Gruppengröße 2 wählen und einteilen – bei ungerader Zahl entsteht eine Dreiergruppe. Im Raum genügt auch „mit der Nachbarin, dem Nachbarn“.',
+          'Alle geben ihren Namen ein, dann im Steuerpult in Paare einteilen – bei ungerader Zahl entsteht eine Dreiergruppe. Im Raum genügt auch „mit der Nachbarin, dem Nachbarn“.',
         schedule: { plannedMinutes: 2 },
       },
       {
@@ -441,8 +446,8 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     slides: (board) => [
       {
         type: 'teams',
-        config: { title: 'Gruppen bilden' },
-        notes: 'Alle geben ihren Namen ein, dann im Steuerpult Gruppengröße 4 wählen und einteilen – vier Rollen, vier Personen.',
+        config: { title: 'Gruppen bilden', groupSize: 4 },
+        notes: 'Alle geben ihren Namen ein, dann im Steuerpult in Vierergruppen einteilen – vier Rollen, vier Personen.',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -492,9 +497,9 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     slides: (board) => [
       {
         type: 'teams',
-        config: { title: 'Gruppen für die Stationen' },
+        config: { title: 'Gruppen für die Stationen', splitBy: 'count', groupCount: 3 },
         notes:
-          'Alle geben ihren Namen ein, dann im Steuerpult drei Gruppen bilden – so viele wie Stationen. Jede Station bekommt einen Tisch oder ein Flipchart, online einen eigenen Breakout-Raum.',
+          'Alle geben ihren Namen ein, dann im Steuerpult einteilen – voreingestellt sind drei Gruppen, so viele wie Stationen (im Editor änderbar). Jede Station bekommt einen Tisch oder ein Flipchart, online einen eigenen Breakout-Raum.',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -753,9 +758,9 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     slides: (board) => [
       {
         type: 'teams',
-        config: { title: 'Vierergruppen bilden' },
+        config: { title: 'Vierergruppen bilden', groupSize: 4 },
         notes:
-          'Im Steuerpult Gruppengröße 4 wählen – bei Rest entstehen einzelne Dreier- oder Fünfergruppen. In jeder Gruppe finden sich gleich zwei Paare. Online gehen die Gruppen in Breakout-Räume, die Paare bilden sich dort.',
+          'Im Steuerpult in Vierergruppen einteilen – bei Rest entstehen einzelne Dreier- oder Fünfergruppen. In jeder Gruppe finden sich gleich zwei Paare. Online gehen die Gruppen in Breakout-Räume, die Paare bilden sich dort.',
         schedule: { plannedMinutes: 3 },
       },
       {

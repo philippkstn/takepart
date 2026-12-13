@@ -691,9 +691,11 @@ export const TEMPLATES: PresentationTemplate[] = [
           title: 'Gruppen bilden',
           tagLabel: 'Dein Bereich',
           tags: ['Vertrieb', 'Technik', 'Verwaltung', 'Produktion'],
+          groupSize: 4,
+          compose: 'mix',
         },
         notes:
-          'Bereiche im Editor anpassen. Im Steuerpult Gruppen zu viert bilden und die Bereiche mischen – so lernen sich Leute aus verschiedenen Bereichen kennen.',
+          'Bereiche im Editor anpassen. Voreingestellt sind Gruppen zu viert mit gemischten Bereichen – so lernen sich Leute aus verschiedenen Bereichen kennen.',
         schedule: { plannedMinutes: 3 },
       },
       {

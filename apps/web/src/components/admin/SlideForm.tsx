@@ -1181,8 +1181,49 @@ function TeamsForm({ value, onChange, more }: FormProps<'teams'>) {
   return (
     <>
       <Text label="Überschrift" value={value.title} max={200} onChange={(title) => onChange({ ...value, title })} autoFocus />
+      <div className="field">
+        <span>Einteilen in</span>
+        <div className="row">
+          <div className="segmented" role="group" aria-label="Einteilen nach">
+            <button type="button" aria-pressed={value.splitBy === 'size'} onClick={() => onChange({ ...value, splitBy: 'size' })}>
+              Gruppengröße
+            </button>
+            <button type="button" aria-pressed={value.splitBy === 'count'} onClick={() => onChange({ ...value, splitBy: 'count' })}>
+              Anzahl Gruppen
+            </button>
+          </div>
+          {value.splitBy === 'size' ? (
+            <select
+              className="select select-small"
+              aria-label="Personen je Gruppe"
+              value={value.groupSize}
+              onChange={(e) => onChange({ ...value, groupSize: Number(e.target.value) })}
+            >
+              {Array.from({ length: 9 }, (_, i) => i + 2).map((v) => (
+                <option key={v} value={v}>
+                  {v === 2 ? 'Paare' : `je ${v} Personen`}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <select
+              className="select select-small"
+              aria-label="Anzahl Gruppen"
+              value={value.groupCount}
+              onChange={(e) => onChange({ ...value, groupCount: Number(e.target.value) })}
+            >
+              {Array.from({ length: 19 }, (_, i) => i + 2).map((v) => (
+                <option key={v} value={v}>
+                  {v} Gruppen
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      </div>
       <p className="small faint">
-        Alle geben auf dem Handy ihren Namen ein. Im Steuerpult wählst du Anzahl oder Größe der Gruppen; jede Person sieht dann ihre Gruppe.
+        Alle geben auf dem Handy ihren Namen ein, im Steuerpult teilst du mit einem Klick ein (dort lässt sich die Einteilung noch ändern).
+        {value.splitBy === 'size' && ' Bleibt jemand übrig, wird eine Gruppe größer.'}
       </p>
       {more(
         <>
@@ -1196,12 +1237,28 @@ function TeamsForm({ value, onChange, more }: FormProps<'teams'>) {
             onChange={(tags) => onChange({ ...value, tags })}
           />
           {value.tags.length > 0 && (
-            <Text label="Frage dazu" value={value.tagLabel} max={60} onChange={(tagLabel) => onChange({ ...value, tagLabel })} />
+            <>
+              <Text label="Frage dazu" value={value.tagLabel} max={60} onChange={(tagLabel) => onChange({ ...value, tagLabel })} />
+              <label className="field">
+                <span>Zusammensetzung</span>
+                <select
+                  className="select"
+                  value={value.compose}
+                  onChange={(e) => onChange({ ...value, compose: e.target.value as typeof value.compose })}
+                >
+                  <option value="mix">Gemischt – Kennzeichnungen verteilen</option>
+                  <option value="same">Getrennt – je Kennzeichnung eigene Gruppen</option>
+                  <option value="random">Zufällig – Kennzeichnungen egal</option>
+                </select>
+              </label>
+            </>
           )}
         </>,
         [
           ...basics(value),
           value.tags.length > 0 && `${value.tags.length} ${value.tags.length === 1 ? 'Kennzeichnung' : 'Kennzeichnungen'}`,
+          value.tags.length > 0 && value.compose === 'same' && 'getrennt',
+          value.tags.length > 0 && value.compose === 'random' && 'zufällig',
         ],
       )}
     </>

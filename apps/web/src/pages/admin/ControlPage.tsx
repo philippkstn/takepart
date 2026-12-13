@@ -770,7 +770,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
       return <BoardPanel view={view} command={command} busy={busy} onClear={clear} />;
 
     case 'teams':
-      return <TeamsPanel view={view} command={command} busy={busy} />;
+      return <TeamsPanel key={slide.id} view={view} command={command} busy={busy} />;
 
     case 'download':
       return <DownloadRelease view={view} slide={slide} command={command} busy={busy} />;

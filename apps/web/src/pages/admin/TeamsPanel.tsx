@@ -15,10 +15,15 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
   const slide = view.slide as TeamsSlide;
   const teams = view.teams ?? { groups: [], unassigned: [], unnamed: 0 };
   const { tags } = slide.config;
-  const [mode, setMode] = useState<'count' | 'size'>('size');
-  const [n, setN] = useState(2);
+  // Startwerte aus der Folie (Editor), hier für diese Durchführung änderbar
+  const [mode, setMode] = useState<'count' | 'size'>(slide.config.splitBy ?? 'size');
+  const [sizes, setSizes] = useState({ size: slide.config.groupSize ?? 4, count: slide.config.groupCount ?? 4 });
+  const n = sizes[mode];
+  const setN = (v: number) => setSizes({ ...sizes, [mode]: v });
   // Zusammensetzung: zufällig, gemischt, je Kategorie getrennt oder eigene Töpfe
-  const [strategy, setStrategy] = useState<'random' | 'mix' | 'same' | 'custom'>(tags.length > 0 ? 'mix' : 'random');
+  const [strategy, setStrategy] = useState<'random' | 'mix' | 'same' | 'custom'>(
+    tags.length > 0 ? (slide.config.compose ?? 'mix') : 'random',
+  );
   const [custom, setCustom] = useState<Record<string, number>>({});
   const poolKeys = [...tags.map((_, i) => String(i)), 'none'];
   const [guest, setGuest] = useState('');
