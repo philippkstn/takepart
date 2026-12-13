@@ -93,7 +93,8 @@ body {
 .taskpane-tabs button {
   flex: 1;
   min-width: 0;
-  padding-inline: 0.4em;
+  padding-inline: 0.3em;
+  font-size: 0.8125rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
