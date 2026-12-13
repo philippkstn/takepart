@@ -53,46 +53,84 @@ async function blankLayout(context: Ctx): Promise<{ masterId: string; layoutId: 
   return layout ? { masterId: master.id, layoutId: layout.id } : null;
 }
 
-function drawPlaceholder(slide: Ctx, item: PlaceholderContent, size: { w: number; h: number }) {
-  const pad = size.w * 0.06;
-  const frame = slide.shapes.addGeometricShape('RoundRectangle', {
-    left: pad,
-    top: pad,
-    width: size.w - 2 * pad,
-    height: size.h - 2 * pad,
-  });
-  frame.name = 'TakePart Rahmen';
-  frame.fill.clear();
-  frame.lineFormat.color = ORANGE;
-  frame.lineFormat.weight = 2;
-  frame.lineFormat.dashStyle = 'Dash';
+/** Fehlertext aus Office.js (Code und, falls vorhanden, die Stelle) */
+function officeError(err: unknown): string {
+  const e = err as { code?: string; message?: string; debugInfo?: { errorLocation?: string } };
+  return [e?.code ?? e?.message ?? String(err), e?.debugInfo?.errorLocation].filter(Boolean).join(' bei ');
+}
 
+/**
+ * Ein Schritt mit eigenem `sync`: PowerPoint bricht sonst den ganzen Stapel mit einer
+ * „GeneralException“ ab, und man weiß nicht, woran es lag. Gestaltung ist Kür – scheitert sie
+ * (je nach Fassung fehlt z. B. Strichart oder Ausrichtung), bleibt die Folie trotzdem.
+ */
+async function step(context: Ctx, apply: () => void): Promise<boolean> {
+  try {
+    apply();
+    await context.sync();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function drawPlaceholder(context: Ctx, slide: Ctx, item: PlaceholderContent, size: { w: number; h: number }) {
+  const pad = size.w * 0.06;
   const inner = pad * 2;
   const width = size.w - 2 * inner;
-  const kind = slide.shapes.addTextBox(item.kind, { left: inner, top: size.h * 0.22, width, height: 32 });
-  kind.name = KIND_SHAPE;
-  kind.textFrame.textRange.font.size = 18;
-  kind.textFrame.textRange.font.bold = true;
-  kind.textFrame.textRange.font.color = ORANGE;
 
-  const title = slide.shapes.addTextBox(item.title, { left: inner, top: size.h * 0.22 + 44, width, height: size.h * 0.3 });
-  title.name = TITLE_SHAPE;
-  title.textFrame.wordWrap = true;
-  title.textFrame.textRange.font.size = item.title.length > 90 ? 24 : 32;
-  title.textFrame.textRange.font.bold = true;
+  let frame: Ctx = null;
+  if (
+    await step(context, () => {
+      frame = slide.shapes.addGeometricShape('RoundRectangle', { left: pad, top: pad, width: size.w - 2 * pad, height: size.h - 2 * pad });
+    })
+  ) {
+    await step(context, () => {
+      frame.name = 'TakePart Rahmen';
+    });
+    await step(context, () => frame.fill.clear());
+    await step(context, () => {
+      frame.lineFormat.color = ORANGE;
+      frame.lineFormat.weight = 2;
+    });
+    await step(context, () => {
+      frame.lineFormat.dashStyle = 'Dash';
+    });
+  }
 
-  const hint = slide.shapes.addTextBox(item.hint, { left: inner, top: size.h - pad - 70, width, height: 44 });
-  hint.name = 'TakePart Hinweis';
-  hint.textFrame.wordWrap = true;
-  hint.textFrame.textRange.font.size = 12;
-  hint.textFrame.textRange.font.color = '#6B6B6B';
+  /** Textfeld: Text und Lage sind Pflicht, Name und Schrift Kür */
+  const text = async (
+    value: string,
+    box: { left: number; top: number; width: number; height: number },
+    name: string,
+    style: (shape: Ctx) => void,
+  ) => {
+    let shape: Ctx = null;
+    if (!(await step(context, () => (shape = slide.shapes.addTextBox(value, box))))) return;
+    await step(context, () => {
+      shape.name = name;
+    });
+    await step(context, () => style(shape));
+  };
 
+  await text(item.kind, { left: inner, top: size.h * 0.22, width, height: 32 }, KIND_SHAPE, (s) => {
+    s.textFrame.textRange.font.size = 18;
+    s.textFrame.textRange.font.bold = true;
+    s.textFrame.textRange.font.color = ORANGE;
+  });
+  await text(item.title, { left: inner, top: size.h * 0.22 + 44, width, height: size.h * 0.3 }, TITLE_SHAPE, (s) => {
+    s.textFrame.textRange.font.size = item.title.length > 90 ? 24 : 32;
+    s.textFrame.textRange.font.bold = true;
+  });
+  await text(item.hint, { left: inner, top: size.h - pad - 70, width, height: 44 }, 'TakePart Hinweis', (s) => {
+    s.textFrame.textRange.font.size = 12;
+    s.textFrame.textRange.font.color = '#6B6B6B';
+  });
   // Kennung als Text: steht im PDF (PDF-Import, „Folienbilder aktualisieren“ ohne PPTX)
-  const code = slide.shapes.addTextBox(item.code, { left: size.w - inner - 190, top: size.h - pad - 28, width: 190, height: 20 });
-  code.name = 'TakePart Kennung';
-  code.textFrame.textRange.font.size = 9;
-  code.textFrame.textRange.font.color = '#8A8A8A';
-  code.textFrame.textRange.paragraphFormat.horizontalAlignment = 'Right';
+  await text(item.code, { left: size.w - inner - 190, top: size.h - pad - 28, width: 190, height: 20 }, 'TakePart Kennung', (s) => {
+    s.textFrame.textRange.font.size = 9;
+    s.textFrame.textRange.font.color = '#8A8A8A';
+  });
 }
 
 export const powerpointHost: DeckHost = {
@@ -122,17 +160,37 @@ export const powerpointHost: DeckHost = {
       if (at <= 0) at = slides.items.length;
       const atEnd = at === slides.items.length;
       const ids: string[] = [];
+      let moved = movable;
       for (const item of items) {
-        slides.add(layout ? { slideMasterId: layout.masterId, layoutId: layout.layoutId } : undefined);
-        await context.sync();
+        // Pflicht: Folie anlegen (mit Layout, sonst ohne) und kennzeichnen
+        const before = slides.items.length;
+        try {
+          slides.add(layout ? { slideMasterId: layout.masterId, layoutId: layout.layoutId } : undefined);
+          await context.sync();
+        } catch {
+          try {
+            slides.add();
+            await context.sync();
+          } catch (err) {
+            throw new Error(`Folie anlegen: ${officeError(err)}`);
+          }
+        }
         slides.load('items/id');
         await context.sync();
+        if (slides.items.length <= before) throw new Error('Folie anlegen: PowerPoint hat keine neue Folie angelegt');
         // Neue Folien hängt PowerPoint ans Ende
         const slide = slides.items[slides.items.length - 1];
-        slide.tags.add(PLACEHOLDER_TAG, placeholderValue(item.ref));
-        drawPlaceholder(slide, item, size);
-        if (movable) slide.moveTo(at++);
-        await context.sync();
+        try {
+          slide.tags.add(PLACEHOLDER_TAG, placeholderValue(item.ref));
+          await context.sync();
+        } catch (err) {
+          // Ohne Kennzeichnung wäre es nur eine leere Folie – wieder weg damit
+          await step(context, () => slide.delete());
+          throw new Error(`Folie kennzeichnen: ${officeError(err)}`);
+        }
+        await drawPlaceholder(context, slide, item, size);
+        if (moved && !(await step(context, () => slide.moveTo(at)))) moved = false;
+        if (moved) at++;
         ids.push(slide.id);
       }
       if (ids[0]) {
@@ -143,7 +201,7 @@ export const powerpointHost: DeckHost = {
           /* Auswahl ist Komfort */
         }
       }
-      return { placed: movable || atEnd };
+      return { placed: moved || atEnd };
     });
   },
 
