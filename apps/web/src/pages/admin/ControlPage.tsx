@@ -19,7 +19,7 @@ import {
   isCheckable,
 } from '@slides/shared';
 import { FileOpenSelect } from '../../components/admin/FileOpenSelect.tsx';
-import { TaskPlace } from '../../components/TaskGroupParts.tsx';
+import { GroupTaskText, TaskPlace } from '../../components/TaskGroupParts.tsx';
 import {
   ArrowLeft,
   PanelLeftClose,
@@ -1128,7 +1128,12 @@ function TasksPanel({
                     {g.name}
                     {g.task ? ':' : ''}
                   </span>{' '}
-                  {g.index === undefined ? g.task : groupTask({ ...slide.config, groupTasks }, g.index, step?.index ?? 0)}
+                  {g.task && (
+                    <GroupTaskText
+                      lines={3}
+                      text={g.index === undefined ? g.task : groupTask({ ...slide.config, groupTasks }, g.index, step?.index ?? 0)}
+                    />
+                  )}
                   {g.place && (
                     <span className="task-group-place">
                       <TaskPlace place={g.place} />
@@ -1153,7 +1158,8 @@ function TasksPanel({
             <ul className="task-groups">
               {groupTasks.map((_, i) => (
                 <li key={i}>
-                  <span className="task-group-name">Gruppe {i + 1}:</span> {groupTask({ ...slide.config, groupTasks }, i, step?.index ?? 0)}
+                  <span className="task-group-name">Gruppe {i + 1}:</span>{' '}
+                  <GroupTaskText lines={3} text={groupTask({ ...slide.config, groupTasks }, i, step?.index ?? 0)} />
                 </li>
               ))}
             </ul>

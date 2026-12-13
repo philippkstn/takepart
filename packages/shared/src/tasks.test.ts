@@ -193,3 +193,29 @@ describe('taskOpen – wer ist noch nicht fertig (nur Steuerpult)', () => {
     ]);
   });
 });
+
+/**
+ * Aufgabe je Gruppe als ausführlicher Arbeitsauftrag, z. B. ein angepasster Prompt für ein KI-Werkzeug.
+ * Was schiefgehen kann: ein Prompt mit einigen Absätzen wird abgelehnt, oder seine Zeilenumbrüche
+ * gehen verloren (dann ist er beim Kopieren unbrauchbar).
+ */
+describe('Aufgabe je Gruppe – lange Prompts', () => {
+  const prompt = [
+    'Du bist Assistent für die Einkaufsabteilung.',
+    '',
+    'Aufgabe: Fasse die drei Angebote im Anhang in einer Tabelle zusammen (Preis, Lieferzeit, Zahlungsziel).',
+    'Markiere Abweichungen von unseren Standardkonditionen.',
+  ]
+    .join('\n')
+    .repeat(8);
+
+  it('nimmt einen Prompt mit Absätzen an und behält die Zeilenumbrüche', () => {
+    expect(prompt.length).toBeGreaterThan(1000);
+    const config = parseConfig('tasks', { title: 'Prompts testen', steps: [{ label: 'Ausprobieren', minutes: 10 }], groupTasks: [prompt, 'Kurz'] });
+    expect(groupTask(config as never, 0, 0)).toBe(prompt.trim());
+  });
+
+  it('begrenzt die Länge weiterhin', () => {
+    expect(() => parseConfig('tasks', { title: 'x', steps: [{ label: 'a', minutes: 1 }], groupTasks: ['x'.repeat(2001)] })).toThrow();
+  });
+});

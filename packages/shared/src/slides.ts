@@ -305,6 +305,8 @@ export const downloadFile = z.object({
   open: z.boolean().optional(),
 });
 export const MAX_DOWNLOAD_FILES = 10;
+/** Zeichen je „Aufgabe je Gruppe“ – reicht für einen ausführlichen Prompt */
+export const MAX_GROUP_TASK = 2000;
 /** Link zu Unterlagen anderswo (SharePoint, OneDrive …) – nur http(s); ohne Bezeichnung die Adresse */
 export const downloadLink = z
   .object({
@@ -369,7 +371,8 @@ export const tasksConfig = z.object({
    */
   groups: z.boolean().default(true),
   /** Aufgabe je Gruppe (reihum: Gruppe 1 → erste, Gruppe 2 → zweite …); leer = alle dasselbe */
-  groupTasks: z.array(z.string().trim().min(1, 'Aufgabe darf nicht leer sein').max(120)).max(12).default([]),
+  /** Auch ausführliche Arbeitsaufträge, z. B. angepasste Prompts je Gruppe (mehrzeilig) */
+  groupTasks: z.array(z.string().trim().min(1, 'Aufgabe darf nicht leer sein').max(MAX_GROUP_TASK)).max(12).default([]),
   /** Aufgaben je Gruppe wechseln mit jeder Unteraufgabe reihum (Stationen, World Café) */
   rotate: z.boolean().default(false),
   /** Rollen in jeder Gruppe (Moderation, Zeit, Protokoll …), automatisch verteilt */

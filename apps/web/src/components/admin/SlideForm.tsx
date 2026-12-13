@@ -23,10 +23,11 @@ import {
   type SlideType,
   usesGroups,
   isCheckable,
+  MAX_GROUP_TASK,
 } from '@slides/shared';
 import { FileOpenSelect } from './FileOpenSelect.tsx';
 import { Check, FileText, GripVertical, Link2, Plus, TimerOff, Upload, X } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { type KeyboardEvent, useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from '../../lib/api.ts';
 import { uploadFile } from '../../lib/uploadPage.ts';
 import { BusyIcon } from '../ui.tsx';
@@ -148,6 +149,7 @@ function OptionList({
   marker,
   placeholder = 'Option',
   maxLength = 120,
+  multiline = false,
 }: {
   label: string;
   options: string[];
@@ -157,6 +159,8 @@ function OptionList({
   marker?: (i: number) => ReactNode;
   placeholder?: string;
   maxLength?: number;
+  /** Mehrzeilig (z. B. Prompts je Gruppe): Textfeld, Enter macht eine neue Zeile */
+  multiline?: boolean;
 }) {
   const move = (i: number, d: number) => {
     const next = [...options];
@@ -171,17 +175,23 @@ function OptionList({
         {options.map((o, i) => (
           <li key={i}>
             {marker ? marker(i) : <GripVertical size={16} className="faint" aria-hidden />}
-            <input
-              className="input"
-              value={o}
-              maxLength={maxLength}
-              placeholder={`${placeholder} ${i + 1}`}
-              onChange={(e) => onChange(options.map((x, j) => (j === i ? e.target.value : x)))}
-              onKeyDown={(e) => {
-                if (e.altKey && e.key === 'ArrowUp' && i > 0) move(i, -1);
-                if (e.altKey && e.key === 'ArrowDown' && i < options.length - 1) move(i, 1);
-              }}
-            />
+            {(() => {
+              const props = {
+                value: o,
+                maxLength,
+                placeholder: `${placeholder} ${i + 1}`,
+                onChange: (e: { target: { value: string } }) => onChange(options.map((x, j) => (j === i ? e.target.value : x))),
+                onKeyDown: (e: KeyboardEvent) => {
+                  if (e.altKey && e.key === 'ArrowUp' && i > 0) move(i, -1);
+                  if (e.altKey && e.key === 'ArrowDown' && i < options.length - 1) move(i, 1);
+                },
+              };
+              return multiline ? (
+                <textarea className="textarea option-edit-multiline" rows={Math.min(8, Math.max(2, o.split('\n').length))} {...props} />
+              ) : (
+                <input className="input" {...props} />
+              );
+            })()}
             <button
               type="button"
               className="icon-btn"
@@ -1015,12 +1025,15 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
             min={0}
             max={12}
             placeholder="Gruppe"
+            maxLength={MAX_GROUP_TASK}
+            multiline
             marker={(i) => <span className="faint tabular small">G{i + 1}</span>}
             onChange={(groupTasks) => onChange({ ...value, groupTasks })}
           />
           <p className="small faint">
             Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite – gibt es mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle
-            haben dieselbe Aufgabe.
+            haben dieselbe Aufgabe. Auch ausführlich, z. B. ein Prompt je Gruppe: Auf dem Handy steht er vollständig mit „Kopieren“, auf
+            dem Beamer nur der Anfang.
           </p>
           <TaskGroupFields value={value} onChange={onChange} />
         </>

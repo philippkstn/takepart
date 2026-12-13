@@ -62,11 +62,13 @@ export function TaskProtocol({ summary }: { summary: TaskSummary }) {
               {summary.rotate && g.tasks.length > 0 ? (
                 <ol className="small">
                   {g.tasks.map((t, i) => (
-                    <li key={i}>{t}</li>
+                    <li key={i} className="group-task-text">
+                      {t}
+                    </li>
                   ))}
                 </ol>
               ) : (
-                g.tasks[0] && <p className="small">{g.tasks[0]}</p>
+                g.tasks[0] && <p className="small group-task-text">{g.tasks[0]}</p>
               )}
               {g.place && <p className="small muted">Treffpunkt: {g.place}</p>}
               {summary.checkable &&

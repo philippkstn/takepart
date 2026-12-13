@@ -183,6 +183,30 @@
   padding-top: 0.5em;
   border-top: 1px solid var(--border);
   font-weight: 600;
+  display: grid;
+  justify-items: start;
+  gap: 0.5em;
+}
+.task-own .is-long {
+  font-weight: 400;
+}
+.task-own-copy svg {
+  width: 1em;
+  height: 1em;
+}
+
+/* „Aufgabe je Gruppe“ (auch lange Prompts): Zeilenumbrüche bleiben; gekürzt mit `data-clamp` */
+.group-task-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+/* Gekürzt: Zeilen zusammenziehen – sonst kostet eine Leerzeile eine der wenigen sichtbaren Zeilen */
+.group-task-text[data-clamp] {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--clamp, 2);
+  overflow: hidden;
 }
 
 /* Abhaken auf dem Handy */

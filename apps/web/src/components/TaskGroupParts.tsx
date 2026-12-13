@@ -8,7 +8,8 @@ import {
   type ParticipantView,
   type PublicTasksConfig,
 } from '@slides/shared';
-import { MapPin, Video } from 'lucide-react';
+import { Copy, MapPin, Video } from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
 import { useServerNow } from '../lib/serverNow.ts';
 import './tasks.css';
 import './taskGroups.css';
@@ -99,10 +100,15 @@ export function TaskGroupCard({
         )}
         {extra?.place && <TaskPlace place={extra.place} />}
         {own && (
-          <p className="task-own">
-            {own}
-            {next && <span className="task-own-next">Danach: {next}</span>}
-          </p>
+          <div className="task-own">
+            <GroupTaskText text={own} className={worthCopying(own) ? 'is-long' : ''} />
+            <CopyTask text={own} />
+            {next && (
+              <span className="task-own-next">
+                Danach: <GroupTaskText text={next} lines={2} />
+              </span>
+            )}
+          </div>
         )}
       </div>
     );
@@ -114,10 +120,53 @@ export function TaskGroupCard({
       <ul className="task-groups">
         {config.groupTasks.map((_, i) => (
           <li key={i}>
-            <span className="task-group-name">Gruppe {i + 1}:</span> {groupTask(config, i, step)}
+            <span className="task-group-name">Gruppe {i + 1}:</span> <GroupTaskText text={groupTask(config, i, step)} lines={4} />
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * „Aufgabe je Gruppe“ – kann ein ausführlicher Prompt sein: Zeilenumbrüche bleiben, mit `lines`
+ * gekürzt (Beamer, Steuerpult, Liste aller Gruppen; ganzer Text im Tooltip).
+ */
+export function GroupTaskText({ text, lines, className = '' }: { text: string | null; lines?: number; className?: string }) {
+  if (!text) return null;
+  return (
+    <span
+      className={`group-task-text ${className}`}
+      data-clamp={lines ? '' : undefined}
+      style={lines ? ({ '--clamp': lines } as CSSProperties) : undefined}
+      title={lines ? text : undefined}
+    >
+      {text}
+    </span>
+  );
+}
+
+/** Lange oder mehrzeilige Aufgaben (Prompts) auf dem Handy mit einem Knopf kopieren */
+const worthCopying = (text: string) => text.length > 80 || text.includes('\n');
+
+function CopyTask({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  if (!worthCopying(text)) return null;
+  return (
+    <button
+      type="button"
+      className="btn btn-small task-own-copy"
+      onClick={() => {
+        void navigator.clipboard
+          .writeText(text)
+          .then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          })
+          .catch(() => undefined);
+      }}
+    >
+      <Copy aria-hidden /> {copied ? 'Kopiert' : 'Aufgabe kopieren'}
+    </button>
   );
 }

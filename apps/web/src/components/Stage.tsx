@@ -32,7 +32,7 @@ import { SentenceStage } from './SentenceStage.tsx';
 import { StageText, useStageEdit } from './stageEdit.tsx';
 import { TaskFinished, TaskSteps } from './TaskSteps.tsx';
 import { groupTask, isGroupDone, openGroupsFirst } from '@slides/shared';
-import { TaskPlace, useTaskStep } from './TaskGroupParts.tsx';
+import { GroupTaskText, TaskPlace, useTaskStep } from './TaskGroupParts.tsx';
 import { formatCode, joinHost, joinUrl, QrCode } from './ui.tsx';
 import './stage.css';
 
@@ -433,9 +433,11 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
                         )}
                       </span>
                       {g.task && (
-                        <span className="task-group-task">
-                          {g.index === undefined ? g.task : groupTask({ ...slide.config, groupTasks }, g.index, step)}
-                        </span>
+                        <GroupTaskText
+                          className="task-group-task"
+                          lines={2}
+                          text={g.index === undefined ? g.task : groupTask({ ...slide.config, groupTasks }, g.index, step)}
+                        />
                       )}
                       {g.place && (
                         <span className="task-group-place">
