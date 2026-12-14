@@ -12,6 +12,7 @@ import {
   DEFAULT_TASK_ROLES,
   downloadItemKey,
   downloadLink,
+  fileUrl,
   formatBytes,
   MAX_DOWNLOAD_FILES,
   MAX_TASK_ROLES,
@@ -26,7 +27,7 @@ import {
   MAX_GROUP_TASK,
 } from '@slides/shared';
 import { FileOpenSelect } from './FileOpenSelect.tsx';
-import { Check, FileText, GripVertical, Link2, Plus, TimerOff, Upload, X } from 'lucide-react';
+import { Check, Download, FileText, GripVertical, Link2, Plus, TimerOff, Upload, X } from 'lucide-react';
 import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from '../../lib/api.ts';
 import { uploadFile } from '../../lib/uploadPage.ts';
@@ -727,6 +728,15 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
                     onChange({ ...latest.current, files: latest.current.files.map((x) => (x.id === f.id ? { ...x, open } : x)) })
                   }
                 />
+                <a
+                  className="icon-btn"
+                  href={fileUrl(f.id, f.name)}
+                  download={f.name}
+                  aria-label={`${f.name} herunterladen`}
+                  title="Herunterladen"
+                >
+                  <Download />
+                </a>
                 <button
                   type="button"
                   className="icon-btn"

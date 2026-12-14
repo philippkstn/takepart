@@ -1,5 +1,7 @@
 import {
   canOpenInBrowser,
+  fileUrl,
+  formatBytes,
   activeAnnouncement,
   PRESENCE_LABELS,
   buildSteps,
@@ -984,8 +986,6 @@ function DownloadRelease({
 }) {
   const released = view.state.downloads?.includes(slide.id) ?? false;
   const count = slide.config.files.length + slide.config.links.length;
-  // PDFs: im Browser öffnen oder herunterladen (gilt sofort, auch nach der Freigabe)
-  const pdfs = slide.config.files.filter((f) => canOpenInBrowser(f.name));
   const toggle = (next: boolean) => command({ action: 'downloads', slideId: slide.id, released: next });
   return (
     <div className="stack download-panel">
@@ -1003,18 +1003,46 @@ function DownloadRelease({
           </span>
         )}
       </div>
-      {pdfs.length > 0 && (
+      {count > 0 && (
         <ul className="download-open-list">
-          {pdfs.map((f) => (
+          {/* Die Moderation kommt immer an alle Dateien – auch vor der Freigabe */}
+          {slide.config.files.map((f) => (
             <li key={f.id}>
-              <span className="grow download-open-name" title={f.name}>
+              <a
+                className="grow download-open-name"
+                href={fileUrl(f.id, f.name, canOpenInBrowser(f.name))}
+                target="_blank"
+                rel="noreferrer"
+                title={`${f.name} öffnen`}
+              >
                 {f.name}
-              </span>
-              <FileOpenSelect
-                file={f}
-                disabled={busy}
-                onChange={(open) => command({ action: 'file-open', slideId: slide.id, fileId: f.id, open })}
-              />
+              </a>
+              <span className="small faint tabular">{formatBytes(f.size)}</span>
+              {/* PDFs: bei den Teilnehmenden im Browser öffnen oder herunterladen (gilt sofort, auch nach der Freigabe) */}
+              {canOpenInBrowser(f.name) && (
+                <FileOpenSelect
+                  file={f}
+                  disabled={busy}
+                  onChange={(open) => command({ action: 'file-open', slideId: slide.id, fileId: f.id, open })}
+                />
+              )}
+              <a
+                className="icon-btn"
+                href={fileUrl(f.id, f.name)}
+                download={f.name}
+                aria-label={`${f.name} herunterladen`}
+                title="Herunterladen"
+              >
+                <Download />
+              </a>
+            </li>
+          ))}
+          {slide.config.links.map((l, i) => (
+            <li key={`${l.url}-${i}`}>
+              <a className="grow download-open-name" href={l.url} target="_blank" rel="noreferrer" title={l.url}>
+                {l.label}
+              </a>
+              <ExternalLink className="download-open-link" aria-hidden />
             </li>
           ))}
         </ul>
