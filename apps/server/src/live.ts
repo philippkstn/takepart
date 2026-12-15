@@ -51,6 +51,8 @@ type Client =
       hidden?: boolean;
       /** Seit wann verdeckt – für „inaktiv seit …“ im Steuerpult */
       hiddenAt?: number;
+      /** Eintrag übernommen (`forget`) – das Schließen zählt nicht als Weggehen */
+      forgotten?: boolean;
     }
   | {
       ws: WebSocket;
@@ -122,6 +124,24 @@ export class LiveHub {
     for (const c of this.rooms.get(runId)?.clients ?? []) if (c.role === 'host' || c.role === 'display') return true;
     return false;
   }
+  /** Hat diese Person gerade ein Gerät verbunden? (Wiederkommen unter demselben Namen nur ohne) */
+  connected(runId: number, participantId: number): boolean {
+    for (const c of this.rooms.get(runId)?.clients ?? []) if (c.role === 'participant' && c.participantId === participantId) return true;
+    return false;
+  }
+
+  /**
+   * Eintrag gelöscht (Gerät hat einen bestehenden übernommen): Das Gerät verbindet sich
+   * gleich mit dem neuen Token neu; seine alte Verbindung zählt beim Schließen nicht als
+   * „weg“ für den Beitritts-Hinweis. Nicht selbst schließen – ein 4xxx vor der Antwort
+   * ließe das Handy „beendet“ anzeigen.
+   */
+  forget(runId: number, participantId: number) {
+    const room = this.rooms.get(runId);
+    if (!room) return;
+    for (const c of room.clients) if (c.role === 'participant' && c.participantId === participantId) c.forgotten = true;
+    room.left.delete(participantId);
+  }
   private pinger: NodeJS.Timeout;
 
   private db: Db;
@@ -190,7 +210,7 @@ export class LiveHub {
     client.ws.on('pong', () => (client.alive = true));
     client.ws.on('close', () => {
       room.clients.delete(client);
-      if (client.role === 'participant') this.markLeft(runId, room, client.participantId);
+      if (client.role === 'participant' && !client.forgotten) this.markLeft(runId, room, client.participantId);
       if (room.clients.size === 0 && !room.timer) {
         if (room.quizTimer) clearTimeout(room.quizTimer);
         if (room.stepTimer) clearTimeout(room.stepTimer);

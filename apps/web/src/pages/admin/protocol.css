@@ -207,3 +207,33 @@
     print-color-adjust: exact;
   }
 }
+
+/*
+ * PDF-Download (`lib/protocolPdf.ts`): Kopie in Druckbreite wie beim Drucken – je Abschnitt
+ * eine Seite, die Seitenränder setzt das PDF.
+ */
+.protocol.is-pdf {
+  width: 100%;
+  padding: 0;
+  gap: 0;
+  font-size: 11pt;
+  background: #fff;
+}
+.protocol.is-pdf > .protocol-cover,
+.protocol.is-pdf > .protocol-page {
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 4px;
+  background: #fff;
+}
+.protocol.is-pdf > .protocol-cover {
+  min-height: 0;
+}
+.protocol.is-pdf .print-only {
+  display: grid;
+}
+.protocol.is-pdf .protocol-slide {
+  width: min(100%, calc(150mm * 16 / 9));
+  margin: 0 auto;
+  background: #fff;
+}

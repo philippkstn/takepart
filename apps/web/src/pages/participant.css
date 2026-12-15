@@ -531,6 +531,25 @@
   flex-shrink: 0;
 }
 
+/* Name schon vergeben: „Bist du das?“ unter dem Namensfeld */
+.name-taken {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.name-taken p {
+  margin: 0;
+}
+.name-taken-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.name-taken-actions > :only-child {
+  grid-column: 1 / -1;
+}
+
 /* Beiträge (Q&A, Brainstorming, Pinnwand) */
 .post-list {
   list-style: none;

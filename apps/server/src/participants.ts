@@ -8,6 +8,7 @@ import {
   FINAL_RESPONSE_TYPES,
   isAnytimeSlide,
   qaSlideIds,
+  sameName,
   isPostType,
   isResponseType,
   participantName,
@@ -20,12 +21,13 @@ import {
 } from '@slides/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { exec, isDuplicateKey, json, one, transaction, type Db } from './db.ts';
+import { exec, isDuplicateKey, json, one, query, transaction, type Db } from './db.ts';
 import { applyBoardOp, collectSlideIds, loadBoard, targetsOf } from './board.ts';
 import { teamForNewCard } from './breakout.ts';
 import { CommandError } from './errors.ts';
 import type { LiveHub } from './live.ts';
-import { withRunLock } from './runs.ts';
+import { loadRunState, saveRunState, withRunLock } from './runs.ts';
+import { placeLatecomer } from './teams.ts';
 import { pauseRoutes } from './pause.ts';
 import { effectiveQuiz, loadSlides } from './snapshot.ts';
 
@@ -142,14 +144,61 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
 
   pauseRoutes(app, db, live, { auth, rateLimit: perParticipant(30) });
 
+  /**
+   * Name setzen. Wer aus Versehen ein neues Token bekommen hat (anderer Browser, Daten
+   * gelöscht) und denselben Namen eingibt, wird gefragt, ob er schon dabei war (409 mit
+   * `nameTaken`). Mit `as: 'existing'` übernimmt das Gerät den alten Eintrag samt Stimmen,
+   * Karten, Gruppe und Quizpunkten – nur solange dort kein Gerät verbunden ist (sonst könnte
+   * jeder per Name fremde Einträge kapern). Der frische Eintrag wird dabei gelöscht.
+   * Gefragt wird nur beim ersten Namen eines Eintrags, nie beim Umbenennen.
+   */
   app.post('/api/p/name', perParticipant(20), async (request, reply) => {
     const p = await auth(request, reply);
     if (!p) return;
-    const parsed = z.object({ name: participantName }).safeParse(request.body);
+    const parsed = z.object({ name: participantName, as: z.enum(['new', 'existing']).optional() }).safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? 'Ungültiger Name' });
-    await exec(db, 'UPDATE participants SET name = ? WHERE id = ?', [parsed.data.name, p.id]);
-    live.notify(p.runId);
-    return { name: parsed.data.name };
+    const { name, as } = parsed.data;
+    return withRunLock(p.runId, async () => {
+      let id = p.id;
+      let token: string | undefined;
+      let saved = name;
+      if (!p.name && as !== 'new') {
+        const others = (
+          await query<{ id: number; name: string; token: string }>(
+            db,
+            'SELECT id, name, token FROM participants WHERE run_id = ? AND id <> ? AND fake = 0 AND name IS NOT NULL ORDER BY id',
+            [p.runId, p.id],
+          )
+        ).filter((o) => sameName(o.name, name));
+        const free = others.find((o) => !live.connected(p.runId, o.id));
+        if (others.length > 0 && as !== 'existing') {
+          return reply.code(409).send({ error: `„${others[0]!.name}“ ist schon dabei`, nameTaken: { name: others[0]!.name, busy: !free } });
+        }
+        if (as === 'existing') {
+          if (!free) {
+            return reply.code(409).send({
+              error: others.length
+                ? `„${others[0]!.name}“ ist gerade auf einem anderen Gerät dabei`
+                : 'Diesen Namen gibt es hier noch nicht',
+              nameTaken: others.length ? { name: others[0]!.name, busy: true } : null,
+            });
+          }
+          await exec(db, 'DELETE FROM participants WHERE id = ?', [p.id]);
+          live.forget(p.runId, p.id);
+          id = free.id;
+          token = free.token;
+          saved = free.name;
+        }
+      }
+      if (id === p.id) await exec(db, 'UPDATE participants SET name = ? WHERE id = ?', [name, p.id]);
+      const run = await loadRunState(db, p.runId);
+      if (run && !run.ended) {
+        const next = await placeLatecomer(db, p.runId, run.state, await loadSlides(db, run.presentationId), id);
+        if (next) await saveRunState(db, p.runId, next);
+      }
+      live.notify(p.runId);
+      return { name: saved, ...(token && { token }) };
+    });
   });
 
   app.post('/api/p/respond', perParticipant(60), async (request, reply) => {

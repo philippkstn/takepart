@@ -35,6 +35,24 @@ export function assignmentAt(
   return null;
 }
 
+/**
+ * Wer nach der Einteilung einen Namen bekommt (später beigetreten oder wiedergekommen),
+ * kommt automatisch in die Einteilung, die gerade gilt – liefert deren Folie, sonst null.
+ * Auf einer Gruppen-Folie selbst entscheidet die Moderation („Nachzügler verteilen“),
+ * dort kommt die Kennzeichnung oft erst nach dem Namen.
+ */
+export function latecomerTarget(
+  slides: { id: number; type: string }[],
+  slideIndex: number,
+  teams: Record<string, number[][]> | undefined,
+  participantId: number,
+): number | null {
+  if (slides[slideIndex]?.type === 'teams') return null;
+  const assignment = assignmentAt(slides, slideIndex, teams);
+  if (!assignment || teamIndexOf(assignment, participantId) !== null) return null;
+  return assignment.slideId;
+}
+
 /** Gruppe einer Person in einer Einteilung (null: keiner Gruppe zugeteilt) */
 export function teamIndexOf(assignment: TeamAssignment | null, participantId: number): number | null {
   if (!assignment) return null;

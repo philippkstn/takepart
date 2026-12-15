@@ -16,7 +16,7 @@ import { TurnStrip } from '../components/participant/TurnStrip.tsx';
 import { JoinedNotice, WelcomeName } from '../components/participant/Welcome.tsx';
 import { BrandMark, ConnectionBadge, FullScreenSpinner } from '../components/ui.tsx';
 import { errorMessage } from '../lib/api.ts';
-import { joinRun } from '../lib/join.ts';
+import { AdoptToken, joinRun, writeToken } from '../lib/join.ts';
 import { brandStyle } from '../lib/brand.ts';
 import { useLive } from '../lib/live.ts';
 import { useHeaderFit } from '../lib/headerFit.ts';
@@ -61,6 +61,13 @@ export default function ParticipantPage({ code }: { code: string }) {
   useEffect(() => {
     void join();
   }, [join]);
+  const adopt = useCallback(
+    (next: string) => {
+      writeToken(code, next);
+      setToken(next);
+    },
+    [code],
+  );
 
   const {
     view,
@@ -130,74 +137,78 @@ export default function ParticipantPage({ code }: { code: string }) {
   const welcome = !view.name && view.nameUses.length > 0;
 
   return (
-    <div className="p-shell takepart-scope" style={brandStyle(view.run.brand)}>
-      <div className="p-top">
-        <header className="p-header" ref={headerRef}>
-          <span className="p-brand">
-            {view.run.brand?.logoUrl ? (
-              <img className="p-logo" src={view.run.brand.logoUrl} alt={view.run.brand.name} />
-            ) : (
-              <BrandMark size={24} />
-            )}
-            <span className="p-title">{view.run.title}</span>
-          </span>
-          <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-            {/* Eigene Gruppe auch auf späteren Folien im Blick – nicht, wo sie ohnehin groß steht */}
-            {view.team && view.slide?.type !== 'teams' && view.slide?.type !== 'tasks' && (
-              <span
-                className="pill team-pill"
-                title={view.team.members.length > 0 ? `${view.team.name} mit ${view.team.members.join(', ')}` : view.team.name}
-              >
-                <UsersRound aria-hidden />
-                <span className="team-label">{view.team.name}</span>
-                <span className="team-label-short tabular">{view.team.index + 1}</span>
-              </span>
-            )}
-            <DownloadsButton view={view} token={token} />
-            <AnytimeButtons view={view} token={token} />
-            <SignalButton signals={view.signals} offset={offset} token={token} />
-            {/* Phasen stehen groß darunter (PhaseBanner) */}
-            {!view.countdown?.phases?.length && <CountdownBadge countdown={view.countdown} offset={offset} className="pill p-countdown" />}
-            {handoutUrl && (
-              <Link className="pill" to={handoutUrl} target="_blank">
-                Folien
-              </Link>
-            )}
-            {view.slideCount > 0 && view.slideIndex >= 0 && (
-              <span className="pill tabular">
-                {view.slideIndex + 1} / {view.slideCount}
-              </span>
-            )}
-          </span>
-        </header>
-        {/* In der Pause zählt nur die Pausenzeit */}
-        {!view.pause && <PhaseBanner countdown={view.countdown} offset={offset} />}
-        {!view.pause && <TurnStrip turn={view.myTurn} />}
-      </div>
-      <ConnectionBadge status={status} />
-      {/* Hinweise oben stapeln, statt sich zu überdecken */}
-      <div className="p-alerts">
-        <CountdownAlert countdown={view.countdown} offset={offset} />
-        <PauseAlert pause={view.pause} offset={offset} />
-        <PickedAlert picked={view.picked} />
-        <JoinedNotice code={code} name={view.name} ready={!welcome} />
-      </div>
-      <AnnouncementPopup announcement={view.announcement} />
-      {/* Kartenwand: auf dem Desktop breiter, damit Gruppen und Felder nebeneinander passen */}
-      <main className={`p-main ${view.pause || welcome ? '' : mainWidth(view)}`}>
-        {welcome && <WelcomeName view={view} token={token} />}
-        <CallbackNotice callback={view.callback} offset={offset} />
-        {view.pause && !welcome && (
-          <PauseActivity pause={view.pause} token={token} offset={offset} parking={view.parking.some((p) => p.kind === 'board')} />
-        )}
-        {/* Während der Pause nur versteckt, damit angefangene Eingaben (z. B. eine Karte) erhalten bleiben */}
-        <div className="p-activity" hidden={!!view.pause || welcome}>
-          <ParticipantActivity key={activityKey(view)} view={view} token={token} ink={ink} />
+    <AdoptToken value={adopt}>
+      <div className="p-shell takepart-scope" style={brandStyle(view.run.brand)}>
+        <div className="p-top">
+          <header className="p-header" ref={headerRef}>
+            <span className="p-brand">
+              {view.run.brand?.logoUrl ? (
+                <img className="p-logo" src={view.run.brand.logoUrl} alt={view.run.brand.name} />
+              ) : (
+                <BrandMark size={24} />
+              )}
+              <span className="p-title">{view.run.title}</span>
+            </span>
+            <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+              {/* Eigene Gruppe auch auf späteren Folien im Blick – nicht, wo sie ohnehin groß steht */}
+              {view.team && view.slide?.type !== 'teams' && view.slide?.type !== 'tasks' && (
+                <span
+                  className="pill team-pill"
+                  title={view.team.members.length > 0 ? `${view.team.name} mit ${view.team.members.join(', ')}` : view.team.name}
+                >
+                  <UsersRound aria-hidden />
+                  <span className="team-label">{view.team.name}</span>
+                  <span className="team-label-short tabular">{view.team.index + 1}</span>
+                </span>
+              )}
+              <DownloadsButton view={view} token={token} />
+              <AnytimeButtons view={view} token={token} />
+              <SignalButton signals={view.signals} offset={offset} token={token} />
+              {/* Phasen stehen groß darunter (PhaseBanner) */}
+              {!view.countdown?.phases?.length && (
+                <CountdownBadge countdown={view.countdown} offset={offset} className="pill p-countdown" />
+              )}
+              {handoutUrl && (
+                <Link className="pill" to={handoutUrl} target="_blank">
+                  Folien
+                </Link>
+              )}
+              {view.slideCount > 0 && view.slideIndex >= 0 && (
+                <span className="pill tabular">
+                  {view.slideIndex + 1} / {view.slideCount}
+                </span>
+              )}
+            </span>
+          </header>
+          {/* In der Pause zählt nur die Pausenzeit */}
+          {!view.pause && <PhaseBanner countdown={view.countdown} offset={offset} />}
+          {!view.pause && <TurnStrip turn={view.myTurn} />}
         </div>
-      </main>
-      <footer className="p-footer">
-        <LegalLinks imprint={false} />
-      </footer>
-    </div>
+        <ConnectionBadge status={status} />
+        {/* Hinweise oben stapeln, statt sich zu überdecken */}
+        <div className="p-alerts">
+          <CountdownAlert countdown={view.countdown} offset={offset} />
+          <PauseAlert pause={view.pause} offset={offset} />
+          <PickedAlert picked={view.picked} />
+          <JoinedNotice code={code} name={view.name} ready={!welcome} />
+        </div>
+        <AnnouncementPopup announcement={view.announcement} />
+        {/* Kartenwand: auf dem Desktop breiter, damit Gruppen und Felder nebeneinander passen */}
+        <main className={`p-main ${view.pause || welcome ? '' : mainWidth(view)}`}>
+          {welcome && <WelcomeName view={view} token={token} />}
+          <CallbackNotice callback={view.callback} offset={offset} />
+          {view.pause && !welcome && (
+            <PauseActivity pause={view.pause} token={token} offset={offset} parking={view.parking.some((p) => p.kind === 'board')} />
+          )}
+          {/* Während der Pause nur versteckt, damit angefangene Eingaben (z. B. eine Karte) erhalten bleiben */}
+          <div className="p-activity" hidden={!!view.pause || welcome}>
+            <ParticipantActivity key={activityKey(view)} view={view} token={token} ink={ink} />
+          </div>
+        </main>
+        <footer className="p-footer">
+          <LegalLinks imprint={false} />
+        </footer>
+      </div>
+    </AdoptToken>
   );
 }

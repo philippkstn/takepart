@@ -174,3 +174,9 @@ export const cardEditInput = z.object({
 export type PostInput = z.infer<typeof postInput>;
 
 export const participantName = z.string().trim().min(2, 'Bitte mindestens zwei Zeichen').max(40, 'Höchstens 40 Zeichen');
+
+/** Derselbe Name? Groß-/Kleinschreibung, Leerraum und Unicode-Schreibweise egal, Umlaute nicht. */
+export function sameName(a: string, b: string): boolean {
+  const norm = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de');
+  return norm(a) === norm(b);
+}

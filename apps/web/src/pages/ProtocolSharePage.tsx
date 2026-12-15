@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { LegalLinks } from '../components/LegalLinks.tsx';
-import { PrintButton, ProtocolView, type ProtocolData } from '../components/protocol/ProtocolView.tsx';
+import { PdfButton, PrintButton, ProtocolView, type ProtocolData } from '../components/protocol/ProtocolView.tsx';
 import { FullScreenSpinner } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 
@@ -38,8 +38,8 @@ export default function ProtocolSharePage() {
         toolbar={
           <div className="protocol-toolbar no-print">
             <span className="grow" />
-            <span className="small faint">Im Druckdialog „Als PDF speichern“ wählen.</span>
             <PrintButton />
+            <PdfButton run={data.data} />
           </div>
         }
       />

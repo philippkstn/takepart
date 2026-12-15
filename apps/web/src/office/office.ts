@@ -5,7 +5,7 @@
  */
 
 import { extractPptxNotes } from '../lib/importDeck.ts';
-import { imagesToPdf, type ImagePage } from './imagePdf.ts';
+import { imagesToPdf, type ImagePage } from '../lib/imagePdf.ts';
 import { slideHashes } from './slideHashes.ts';
 
 interface AsyncResult<T> {

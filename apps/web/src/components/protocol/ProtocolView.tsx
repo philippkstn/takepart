@@ -17,9 +17,9 @@ import {
   teamLabel,
 } from '@slides/shared';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Printer } from 'lucide-react';
+import { FileDown, Printer } from 'lucide-react';
 import { BarList, SlideResultsView } from '../Results.tsx';
-import { BrandMark, BusyIcon } from '../ui.tsx';
+import { BrandMark, BusyIcon, useToast } from '../ui.tsx';
 import { cardsByGroup, finalRatingScore, finalRatingText, itemsByCell, labelOf, voteCounts } from '../../lib/board.ts';
 import { cardsByTeam } from '../board/Breakout.tsx';
 import { ChooseProtocol } from '../board/BoardProtocol.tsx';
@@ -109,15 +109,12 @@ export async function printProtocol() {
   window.print();
 }
 
-/**
- * „Als PDF speichern“: wartet sichtbar (Spinner, „Bereite Druck vor …“), bis die Bilder dekodiert
- * sind – mit „Folien mitdrucken“ in hoher Auflösung dauert das einige Sekunden.
- */
-export function PrintButton() {
+/** Drucken (bzw. im Druckdialog als PDF sichern) – wartet sichtbar, bis die Bilder dekodiert sind */
+export function PrintButton({ className = 'btn' }: { className?: string }) {
   const [busy, setBusy] = useState(false);
   return (
     <button
-      className="btn btn-primary"
+      className={className}
       disabled={busy}
       onClick={() => {
         setBusy(true);
@@ -127,7 +124,49 @@ export function PrintButton() {
       <BusyIcon busy={busy}>
         <Printer />
       </BusyIcon>{' '}
-      {busy ? 'Bereite Druck vor …' : 'Als PDF speichern'}
+      {busy ? 'Bereite Druck vor …' : 'Drucken'}
+    </button>
+  );
+}
+
+/** Dateiname: „Fotoprotokoll – Titel – 15.12.2026.pdf“ ohne Zeichen, die Dateisysteme stören */
+export function protocolFileName(run: Pick<ProtocolData, 'title' | 'startedAt'>): string {
+  const date = new Date(run.startedAt).toLocaleDateString('de-DE');
+  return `Fotoprotokoll – ${run.title} – ${date}`.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 150) + '.pdf';
+}
+
+/**
+ * PDF direkt herunterladen (ohne Druckdialog): rendert jede Protokollseite im Browser
+ * (`lib/protocolPdf.ts`, erst beim Klick geladen) – mit „3 von 12“ am Knopf.
+ */
+export function PdfButton({ run, className = 'btn btn-primary' }: { run: Pick<ProtocolData, 'title' | 'startedAt'>; className?: string }) {
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const toast = useToast();
+  const download = async () => {
+    const root = document.querySelector<HTMLElement>('.protocol');
+    if (!root || progress) return;
+    setProgress({ done: 0, total: 0 });
+    try {
+      // Bilder fertig dekodieren, sonst fehlen Folien im PDF
+      const images = [...root.querySelectorAll<HTMLImageElement>('img')];
+      await Promise.race([Promise.all(images.map((img) => img.decode().catch(() => undefined))), new Promise((r) => setTimeout(r, 5000))]);
+      const { protocolPdf, saveBlob } = await import('../../lib/protocolPdf.ts');
+      const title = `Fotoprotokoll – ${run.title}`;
+      const blob = await protocolPdf(root, title, (done, total) => setProgress({ done, total }));
+      saveBlob(blob, protocolFileName(run));
+    } catch (err) {
+      console.error(err);
+      toast('Das PDF ließ sich in diesem Browser nicht erzeugen – bitte „Drucken“ und dort „Als PDF sichern“ wählen.', 'error');
+    } finally {
+      setProgress(null);
+    }
+  };
+  return (
+    <button className={className} disabled={!!progress} onClick={() => void download()}>
+      <BusyIcon busy={!!progress}>
+        <FileDown />
+      </BusyIcon>{' '}
+      {progress ? (progress.total ? `Erzeuge PDF … ${progress.done} von ${progress.total}` : 'Erzeuge PDF …') : 'PDF herunterladen'}
     </button>
   );
 }

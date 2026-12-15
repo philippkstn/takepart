@@ -11,8 +11,9 @@ import {
 } from '@slides/shared';
 import { SlideTextLayer } from '../SlideTextLayer.tsx';
 import { Check, ChevronUp, Clock, Download, Hourglass, Lock, MessageCircleQuestion, RotateCcw, Send, Star, Trophy } from 'lucide-react';
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { api, errorMessage } from '../../lib/api.ts';
+import { useContext, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { api, ApiError, errorMessage } from '../../lib/api.ts';
+import { AdoptToken } from '../../lib/join.ts';
 import { useCountdown, type InkState } from '../../lib/live.ts';
 import { useDecodedSlide } from '../../lib/slideImage.ts';
 import { BuildLayer } from '../BuildLayer.tsx';
@@ -110,13 +111,43 @@ export function NameGate({ view, token, reason, children }: { view: ParticipantV
   );
 }
 
-/** Namensfeld mit Erklärung; gespeichert wird über `/api/p/name`, die neue Ansicht kommt per WebSocket. */
+interface NameTaken {
+  name: string;
+  /** Unter dem Namen ist gerade ein anderes Gerät verbunden – übernehmen geht dann nicht */
+  busy: boolean;
+}
+
+/**
+ * Namensfeld mit Erklärung; gespeichert wird über `/api/p/name`, die neue Ansicht kommt per WebSocket.
+ * Gibt es den Namen schon (z. B. nach versehentlichem Abmelden oder in einem anderen Browser),
+ * fragt das Formular, ob die Person schon dabei war – „Das bin ich“ übernimmt den alten Eintrag
+ * samt Stimmen und Gruppe, „Ich bin neu“ tritt mit demselben Namen neu bei.
+ */
 export function NameForm({ token, title = 'Wie heißt du?', reason }: { token: string; title?: string; reason?: ReactNode }) {
   const [name, setName] = useState('');
-  const { send, busy } = useSend(token);
-  const submit = async (e: FormEvent) => {
+  const [taken, setTaken] = useState<NameTaken | null>(null);
+  const [busy, setBusy] = useState<'save' | 'new' | 'existing' | null>(null);
+  const toast = useToast();
+  const adopt = useContext(AdoptToken);
+  const save = async (as?: 'new' | 'existing') => {
+    setBusy(as ?? 'save');
+    try {
+      const res = await api<{ name: string; token?: string }>('/api/p/name', {
+        body: { name, ...(as && { as }) },
+        participant: token,
+      });
+      if (res.token) adopt(res.token);
+    } catch (err) {
+      const conflict = err instanceof ApiError ? (err.data as { nameTaken?: NameTaken | null } | null)?.nameTaken : null;
+      if (conflict) setTaken(conflict);
+      else toast(errorMessage(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    await send('/api/p/name', { name });
+    void save();
   };
   return (
     <form className="stack" onSubmit={submit}>
@@ -127,7 +158,10 @@ export function NameForm({ token, title = 'Wie heißt du?', reason }: { token: s
       <input
         className="input input-large"
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => {
+          setName(e.target.value);
+          setTaken(null);
+        }}
         maxLength={40}
         autoFocus
         autoComplete="given-name"
@@ -135,9 +169,41 @@ export function NameForm({ token, title = 'Wie heißt du?', reason }: { token: s
         placeholder="Dein Name"
         aria-label="Dein Name"
       />
-      <button className="btn btn-primary btn-large" aria-busy={busy} disabled={busy || name.trim().length < 2}>
-        Weiter
-      </button>
+      {taken ? (
+        <div className="name-taken stack-s anim-rise" role="alert">
+          {taken.busy ? (
+            <p>
+              <strong>„{taken.name}“ ist gerade auf einem anderen Gerät dabei.</strong> Bist du jemand anderes, mach mit diesem Namen neu
+              mit – oder ergänze z. B. den Anfangsbuchstaben deines Nachnamens.
+            </p>
+          ) : (
+            <p>
+              <strong>„{taken.name}“ ist schon dabei. Bist du das?</strong> Dann machst du mit deinen bisherigen Antworten und deiner Gruppe
+              weiter.
+            </p>
+          )}
+          <div className="name-taken-actions">
+            <button type="button" className="btn btn-large" aria-busy={busy === 'new'} disabled={!!busy} onClick={() => void save('new')}>
+              {taken.busy ? 'Neu mitmachen' : 'Nein, ich bin neu'}
+            </button>
+            {!taken.busy && (
+              <button
+                type="button"
+                className="btn btn-primary btn-large"
+                aria-busy={busy === 'existing'}
+                disabled={!!busy}
+                onClick={() => void save('existing')}
+              >
+                Ja, das bin ich
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <button className="btn btn-primary btn-large" aria-busy={busy === 'save'} disabled={!!busy || name.trim().length < 2}>
+          Weiter
+        </button>
+      )}
     </form>
   );
 }

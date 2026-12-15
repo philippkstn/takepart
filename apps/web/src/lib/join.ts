@@ -1,3 +1,4 @@
+import { createContext } from 'react';
 import { api } from './api.ts';
 
 /**
@@ -17,7 +18,7 @@ export function readToken(code: string): string | undefined {
   }
 }
 
-function writeToken(code: string, token: string) {
+export function writeToken(code: string, token: string) {
   try {
     localStorage.setItem(storageKey(code), token);
   } catch {
@@ -31,3 +32,9 @@ export async function joinRun(code: string): Promise<string> {
   writeToken(code, res.token);
   return res.token;
 }
+
+/**
+ * Gerät übernimmt einen bestehenden Eintrag (gleicher Name, „Das bin ich“): neues Token
+ * merken und neu verbinden. Stellt die Teilnahme-Seite bereit.
+ */
+export const AdoptToken = createContext<(token: string) => void>(() => undefined);

@@ -10,6 +10,7 @@ import {
   type TaskGroupView,
   type TaskTeamView,
   fillTeams,
+  latecomerTarget,
   makeTeams,
   type HostCommand,
   type ParticipantTeam,
@@ -18,6 +19,7 @@ import {
   type TeamMember,
   type TeamPerson,
   type TeamsView,
+  type Slide,
   usesGroups,
 } from '@slides/shared';
 import { randomBytes } from 'node:crypto';
@@ -66,6 +68,35 @@ async function loadPeople(db: Conn, runId: number, slideId: number): Promise<Tea
   const rows = await query<{ id: number }>(db, 'SELECT id FROM participants WHERE run_id = ? AND name IS NOT NULL ORDER BY id', [runId]);
   const tags = await loadTeamTags(db, runId, slideId);
   return rows.map((r) => ({ id: r.id, tag: tags.get(r.id) ?? null }));
+}
+
+/**
+ * Wer nach der Einteilung einen Namen bekommt (später beigetreten, wiedergekommen), kommt
+ * gleich in die kleinste passende Gruppe der gerade geltenden Einteilung – sonst stünde
+ * die Person bei Aufgaben und Breakout ohne Gruppe da, und die Moderation müsste zurück
+ * auf die Gruppen-Folie. Gibt den neuen Zustand zurück oder null, wenn nichts zu tun ist.
+ */
+export async function placeLatecomer(
+  db: Conn,
+  runId: number,
+  state: RunState,
+  slides: Pick<Slide, 'id' | 'type'>[],
+  participantId: number,
+): Promise<RunState | null> {
+  const index = slides.findIndex((s) => s.id === state.slideId);
+  const target = latecomerTarget(slides, index, state.teams, participantId);
+  if (target === null) return null;
+  const key = String(target);
+  const tags = await loadTeamTags(db, runId, target);
+  const tagOf = (id: number) => tags.get(id) ?? null;
+  const teams = fillTeams(
+    state.teams![key]!,
+    [{ id: participantId, tag: tagOf(participantId) }],
+    tagOf,
+    Math.random,
+    state.teamPools?.[key],
+  );
+  return { ...state, teams: { ...state.teams, [key]: teams } };
 }
 
 /** Neuer Zustand nach einem Gruppen-Befehl (braucht Personen und Kennzeichnungen aus der Datenbank). */
