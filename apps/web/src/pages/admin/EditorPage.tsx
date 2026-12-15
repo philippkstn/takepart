@@ -30,6 +30,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardCopy,
+  ClipboardPaste,
   Copy,
   Eye,
   EyeOff,
@@ -85,6 +87,8 @@ import { useEditSession } from '../../lib/editSession.ts';
 import { onParkedConflict, useSyncedField } from '../../lib/syncedField.ts';
 import { ApiError } from '../../lib/api.ts';
 import { useEditorUndo } from '../../lib/useEditorUndo.ts';
+import { readSlideClip, useSlideClipboardKeys, writeSlideClip, type SlideClip } from '../../lib/slideClipboard.ts';
+import { track } from '../../lib/working.ts';
 import { authStatus } from '../../lib/passkey.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
@@ -136,6 +140,8 @@ export default function EditorPage() {
   const role = pres.data?.role ?? 'view';
   const canEdit = can(role, 'edit');
   const canHost = can(role, 'host');
+  /** Kopieren in die Zwischenablage (auch „Moderieren“ darf duplizieren, nur nicht hier einfügen) */
+  const canCopy = can(role, 'duplicate');
   const isOwner = role === 'owner';
   const runs = useQuery({
     queryKey: ['runs', id],
@@ -353,6 +359,37 @@ export default function EditorPage() {
     },
     onError,
   });
+  /** ⌘/Strg+V: Folien aus der Zwischenablage hinter der Auswahl einfügen – auch aus einer anderen Präsentation */
+  const pasteSlides = useMutation({
+    mutationFn: ({ clip, afterId }: { clip: SlideClip; afterId: number | null }) =>
+      track(api<{ ids: number[] }>(`/api/presentations/${id}/slides/paste`, { body: { from: clip.from, ids: clip.ids, afterId } })),
+    onSuccess: async ({ ids }) => {
+      undo.recordInsert(ids);
+      await refresh();
+      if (ids.length === 1) setSelectedId(ids[0]!);
+      else selection.select(ids);
+      toast(ids.length === 1 ? 'Folie eingefügt' : `${ids.length} Folien eingefügt`);
+    },
+    onError,
+  });
+  const copySlides = (ids: number[]) => {
+    if (ids.length === 0) return;
+    writeSlideClip({ from: id, ids });
+    toast(ids.length === 1 ? 'Folie kopiert' : `${ids.length} Folien kopiert`);
+  };
+  const pasteAfter = (clip: SlideClip, afterId: number | null) => {
+    if (!pasteSlides.isPending) pasteSlides.mutate({ clip, afterId });
+  };
+  useSlideClipboardKeys({
+    copy: canCopy
+      ? () => {
+          if (selection.ids.length === 0) return null;
+          copySlides(selection.ids);
+          return selection.ids;
+        }
+      : null,
+    paste: canEdit ? (clip) => pasteAfter(clip, selection.ids.at(-1) ?? null) : null,
+  });
   /** Folien aus- oder einblenden (eine oder die ganze Auswahl) */
   const setSkipped = useMutation({
     mutationFn: ({ ids, skip }: { ids: number[]; skip: boolean }) =>
@@ -464,6 +501,8 @@ export default function EditorPage() {
     setImporting(true);
   };
   const below = menuBelow;
+  /** Zwischenablage beim Öffnen des Kontextmenüs (kann aus einem anderen Tab stammen) */
+  const menuClip = menu ? readSlideClip() : null;
 
   /** PDF/PPTX aus dem Dateimanager in den Editor ziehen → Import hinter der ausgewählten Folie */
   const hasFiles = (e: ReactDragEvent) => canEdit && e.dataTransfer.types.includes('Files');
@@ -829,6 +868,22 @@ export default function EditorPage() {
               hint: `${modKey}+D`,
               run: () => duplicateMany(menu.ids),
             },
+            {
+              label: menu.ids.length > 1 ? `${menu.ids.length} Folien kopieren` : 'Kopieren',
+              icon: <ClipboardCopy />,
+              hint: `${modKey}+C`,
+              run: () => copySlides(menu.ids),
+            },
+            ...(menuClip
+              ? [
+                  {
+                    label: menuClip.ids.length > 1 ? `${menuClip.ids.length} Folien danach einfügen` : 'Kopie danach einfügen',
+                    icon: <ClipboardPaste />,
+                    hint: `${modKey}+V`,
+                    run: () => pasteAfter(menuClip, menu.slideId),
+                  },
+                ]
+              : []),
             ...(menu.moveUp ? [{ label: 'Nach oben', icon: <ArrowUp />, hint: 'Alt+↑', run: menu.moveUp }] : []),
             ...(menu.moveDown ? [{ label: 'Nach unten', icon: <ArrowDown />, hint: 'Alt+↓', run: menu.moveDown }] : []),
             {

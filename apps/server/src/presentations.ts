@@ -15,8 +15,16 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { z, ZodError } from 'zod';
 import { copyAssets, deleteOrphanAssets, imageAssetIds, withAssetIds } from './assets.ts';
-import { checkedDownloadFiles, clearFileCache, copyFiles, deleteOrphanFiles, downloadFileIds, withFileIds } from './files.ts';
-import { accessOf, ownsBrand, requireAccess, type Role } from './access.ts';
+import {
+  checkedDownloadFiles,
+  clearFileCache,
+  copyFiles,
+  deleteOrphanFiles,
+  downloadFileIds,
+  MAX_PRESENTATION_FILE_BYTES,
+  withFileIds,
+} from './files.ts';
+import { accessOf, hasAccess, ownsBrand, requireAccess, type Role } from './access.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
 import { exec, json, one, query, transaction, type Conn, type Db } from './db.ts';
@@ -56,6 +64,9 @@ export async function insertSlide(
 }
 
 /** Folien neu durchnummerieren (Reihenfolge = übergebene IDs). */
+/** Abbruch beim Einfügen (Transaktion rollt zurück) */
+class PasteError extends Error {}
+
 export async function renumber(conn: Conn, ids: number[]) {
   for (const [i, sid] of ids.entries()) await exec(conn, 'UPDATE slides SET position = ? WHERE id = ?', [i, sid]);
 }
@@ -783,6 +794,80 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       return newIds;
     });
     if (!created) return changedList(reply);
+    await touch(request, id, { structure: true });
+    return { ids: created };
+  });
+
+  /**
+   * Einfügen aus der Zwischenablage des Editors (⌘/Strg+C, ⌘/Strg+V), auch aus einer
+   * anderen Präsentation: Der Client nennt nur Quelle und Folien-IDs, die Folien liest
+   * der Server selbst (Bildkennungen sind Zugriffsrechte, nie vom Client). Quelle
+   * braucht das Recht „duplizieren“ (Nur-Ansehen darf nicht kopieren), sonst 404.
+   * Aus einer anderen Präsentation bekommen Bilder und Dateien eigene Kennungen.
+   * Mit Notizen, Ablaufplan und Ausblenden, ohne Abschnittstitel, Verknüpfung, Ergebnisse.
+   */
+  app.post('/api/presentations/:id/slides/paste', ownPresentation, async (request, reply) => {
+    const { id } = idParam.parse(request.params);
+    const body = slideIds.extend({ from: z.number().int(), afterId: z.number().int().nullable().default(null) }).safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'Keine Folien in der Zwischenablage' });
+    const { from, afterId } = body.data;
+    const foreign = from !== id;
+    if (foreign && !(await hasAccess(db, 'presentation', from, accountOf(request).id, 'duplicate'))) {
+      return reply.code(404).send({ error: 'Die kopierten Folien gibt es nicht mehr' });
+    }
+    const wanted = [...new Set(body.data.ids)];
+    const rows = await query<ScheduleRow & { id: number; type: SlideType; config: string; notes: string | null; skipped: number }>(
+      db,
+      `SELECT id, type, config, notes, skipped, ${SCHEDULE_COLUMNS} FROM slides WHERE presentation_id = ? AND id IN (?) ORDER BY position, id`,
+      [from, wanted],
+    );
+    if (rows.length !== wanted.length) return reply.code(404).send({ error: 'Die kopierten Folien gibt es nicht mehr' });
+    const chosen = rows.map((r) => ({ ...r, config: json<Record<string, unknown>>(r.config) }));
+    const fileIds = foreign ? chosen.flatMap((s) => (hasDownloads(s) ? downloadFileIds(s.config) : [])) : [];
+    if (fileIds.length > 0) {
+      const sizes = await one<{ copied: number | null; used: number | null }>(
+        db,
+        `SELECT (SELECT SUM(size) FROM files WHERE presentation_id = ? AND public_id IN (?)) AS copied,
+                (SELECT SUM(size) FROM files WHERE presentation_id = ?) AS used`,
+        [from, [...new Set(fileIds)], id],
+      );
+      if (Number(sizes?.copied ?? 0) + Number(sizes?.used ?? 0) > MAX_PRESENTATION_FILE_BYTES) {
+        return reply.code(413).send({ error: 'Mit den Dateien dieser Folien wären es zu viele Dateien für diese Präsentation.' });
+      }
+    }
+    const created = await transaction(db, async (conn) => {
+      const order = (
+        await query<{ id: number }>(conn, 'SELECT id FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE', [id])
+      ).map((s) => s.id);
+      const assetMap = foreign
+        ? await copyAssets(
+            conn,
+            from,
+            id,
+            chosen.flatMap((s) => (s.type === 'image' ? imageAssetIds(s.config) : [])),
+          )
+        : null;
+      const fileMap = foreign ? await copyFiles(conn, from, id, fileIds) : null;
+      let at = afterId === null ? order.length : order.indexOf(afterId) + 1 || order.length;
+      const newIds: number[] = [];
+      for (const s of chosen) {
+        let config = s.config;
+        if (assetMap && s.type === 'image') {
+          // Ein fremdes Bild darf nie in der Zielpräsentation landen – fehlt die Kopie, bricht alles ab
+          if (typeof s.config.asset !== 'string' || !assetMap.has(s.config.asset)) throw new PasteError();
+          config = withAssetIds(s.config, (a) => assetMap.get(a));
+        } else if (fileMap && hasDownloads(s)) config = withFileIds(s.config, (f) => fileMap.get(f));
+        const result = await insertSlide(conn, id, 0, s.type, config, s.notes, scheduleFromRow(s), null, s.skipped === 1);
+        order.splice(at++, 0, result.insertId);
+        newIds.push(result.insertId);
+      }
+      await renumber(conn, order);
+      return newIds;
+    }).catch((err: unknown) => {
+      if (err instanceof PasteError) return null;
+      throw err;
+    });
+    if (!created) return reply.code(409).send({ error: 'Ein Folienbild ließ sich nicht kopieren' });
     await touch(request, id, { structure: true });
     return { ids: created };
   });

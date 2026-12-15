@@ -62,7 +62,8 @@ export const initials = (name: string) =>
  * Folienliste des Editors: Abschnitte (einklappbar, umbenennbar), Mehrfachauswahl,
  * Ziehen (auch der ganzen Auswahl oder eines Abschnitts über seine Überschrift) und
  * Tastatur (↑/↓ wählen, Umschalt+↑/↓ erweitern, Alt+↑/↓ verschieben, Entf löschen,
- * ⌘/Strg+D duplizieren, Escape hebt die Auswahl auf).
+ * ⌘/Strg+D duplizieren, Escape hebt die Auswahl auf). ⌘/Strg+C/V (auch zwischen
+ * Präsentationen) hört im ganzen Editor zu: `useSlideClipboardKeys` in `EditorPage`.
  */
 export function SlideList({
   presentationId,

@@ -30,8 +30,8 @@ const CHANGED = 'Die Folienliste wurde inzwischen geändert – das lässt sich 
 
 const sameIds = (a: number[], b: number[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 
-/** Tastendruck in einem Textfeld oder bei offenem Dialog: Browser-Undo bzw. Dialog hat Vorrang */
-const ownsUndo = (target: EventTarget | null) => {
+/** Tastendruck in einem Textfeld oder bei offenem Dialog: Browser bzw. Dialog hat Vorrang (keine Editor-Kürzel) */
+export const editorOwnsKeys = (target: EventTarget | null) => {
   const el = target instanceof HTMLElement ? target : null;
   if (el && (el.isContentEditable || el.closest('input, textarea, select'))) return true;
   return !!document.querySelector('[aria-modal="true"], .dialog-backdrop');
@@ -195,7 +195,7 @@ export function useEditorUndo({
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
-      if (ownsUndo(e.target) || stack.current.length === 0) return;
+      if (editorOwnsKeys(e.target) || stack.current.length === 0) return;
       e.preventDefault();
       void undoRef.current();
     };
