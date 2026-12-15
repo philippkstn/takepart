@@ -85,17 +85,36 @@ export async function placeLatecomer(
 ): Promise<RunState | null> {
   const index = slides.findIndex((s) => s.id === state.slideId);
   const target = latecomerTarget(slides, index, state.teams, participantId);
-  if (target === null) return null;
-  const key = String(target);
-  const tags = await loadTeamTags(db, runId, target);
+  return target === null ? null : fillInto(db, runId, state, target, [participantId]);
+}
+
+/**
+ * Folie hinter der Gruppen-Folie erreicht: Wer dort noch nach der Einteilung beigetreten ist
+ * und keine Gruppe hat, kommt jetzt dazu – nur Verbundene (`online`), damit Gegangene, die
+ * die Moderation herausgenommen hat, nicht zurückkehren.
+ */
+export async function placeLatecomersOnEnter(
+  db: Conn,
+  runId: number,
+  state: RunState,
+  slides: Pick<Slide, 'id' | 'type'>[],
+  online: (participantId: number) => boolean,
+): Promise<RunState | null> {
+  const index = slides.findIndex((s) => s.id === state.slideId);
+  const assignment = slides[index]?.type === 'teams' ? null : assignmentAt(slides, index, state.teams);
+  if (!assignment) return null;
+  const assigned = new Set(assignment.teams.flat());
+  const rows = await query<{ id: number }>(db, 'SELECT id FROM participants WHERE run_id = ? AND name IS NOT NULL ORDER BY id', [runId]);
+  const ids = rows.map((r) => r.id).filter((id) => !assigned.has(id) && online(id));
+  return ids.length ? fillInto(db, runId, state, assignment.slideId, ids) : null;
+}
+
+async function fillInto(db: Conn, runId: number, state: RunState, slideId: number, ids: number[]): Promise<RunState> {
+  const key = String(slideId);
+  const tags = await loadTeamTags(db, runId, slideId);
   const tagOf = (id: number) => tags.get(id) ?? null;
-  const teams = fillTeams(
-    state.teams![key]!,
-    [{ id: participantId, tag: tagOf(participantId) }],
-    tagOf,
-    Math.random,
-    state.teamPools?.[key],
-  );
+  const people = ids.map((id) => ({ id, tag: tagOf(id) }));
+  const teams = fillTeams(state.teams![key]!, people, tagOf, Math.random, state.teamPools?.[key]);
   return { ...state, teams: { ...state.teams, [key]: teams } };
 }
 

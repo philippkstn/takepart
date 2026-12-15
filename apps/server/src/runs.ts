@@ -44,7 +44,7 @@ import { z } from 'zod';
 import { requireAccess } from './access.ts';
 import { touchOf } from './editing.ts';
 import { snapshotVersion } from './versions.ts';
-import { applyTeamsCommand, isTeamsCommand, teamName } from './teams.ts';
+import { applyTeamsCommand, isTeamsCommand, placeLatecomersOnEnter, teamName } from './teams.ts';
 import { applyPauseCommand, endPause, startSlidePause } from './pause.ts';
 import { applyModerationCommand, isModerationCommand } from './moderation.ts';
 import { applyTurnsCommand, isTurnsCommand } from './turns.ts';
@@ -527,6 +527,12 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
             next,
             slides.find((s) => s.id === next.slideId),
           );
+          // Nachzügler, die noch auf der Gruppen-Folie dazukamen, nicht ohne Gruppe zurücklassen
+          const filled = await placeLatecomersOnEnter(db, id, next, slides, (pid) => live.connected(id, pid));
+          if (filled) {
+            await saveRunState(db, id, filled);
+            return;
+          }
         }
         await saveRunState(db, id, next);
       });
