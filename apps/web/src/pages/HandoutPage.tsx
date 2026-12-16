@@ -1,6 +1,5 @@
 import { BOARD_MODE_LABELS, type HandoutData } from '@slides/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Printer } from 'lucide-react';
 import { useParams } from 'react-router';
 import { LegalLinks } from '../components/LegalLinks.tsx';
 import { PdfButton, pdfFileName } from '../components/PdfButton.tsx';
@@ -47,17 +46,15 @@ export default function HandoutPage() {
             <span className="small muted">{new Date(h.date).toLocaleDateString('de-DE', { dateStyle: 'long' })}</span>
           </span>
         </span>
-        <span className="row no-print">
-          <button className="btn" onClick={() => window.print()}>
-            <Printer /> Drucken
-          </button>
-          <PdfButton
-            root=".handout"
-            sections=":scope > .handout-slides > section"
-            title={h.title}
-            fileName={pdfFileName('Folien', h.title, h.date)}
-          />
-        </span>
+        {/* Nur der PDF-Download – „Drucken“ bleibt über das Browsermenü möglich (Druckregeln in handout.css) */}
+        <PdfButton
+          className="btn btn-primary no-print"
+          root=".handout"
+          sections=":scope > .handout-slides > section"
+          title={h.title}
+          fileName={pdfFileName('Folien', h.title, h.date)}
+          failHint="Das PDF ließ sich in diesem Browser nicht erzeugen – bitte über „Drucken“ im Menü des Browsers als PDF sichern."
+        />
       </header>
 
       <main className="handout-slides">

@@ -19,6 +19,7 @@ export function PdfButton({
   title,
   fileName,
   className = 'btn btn-primary',
+  failHint = 'Das PDF ließ sich in diesem Browser nicht erzeugen – bitte „Drucken“ und dort „Als PDF sichern“ wählen.',
 }: {
   /** CSS-Selektor der Wurzel, z. B. `.protocol` */
   root: string;
@@ -28,6 +29,8 @@ export function PdfButton({
   title: string;
   fileName: string;
   className?: string;
+  /** Hinweis, wenn der Browser es nicht schafft (Standard: auf den Knopf „Drucken“ daneben) */
+  failHint?: string;
 }) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const toast = useToast();
@@ -44,7 +47,7 @@ export function PdfButton({
       saveBlob(blob, fileName);
     } catch (err) {
       console.error(err);
-      toast('Das PDF ließ sich in diesem Browser nicht erzeugen – bitte „Drucken“ und dort „Als PDF sichern“ wählen.', 'error');
+      toast(failHint, 'error');
     } finally {
       setProgress(null);
     }
