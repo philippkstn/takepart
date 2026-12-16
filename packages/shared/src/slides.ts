@@ -23,6 +23,8 @@ export const SLIDE_TYPES = [
   'tasks',
   'pause',
   'download',
+  'join',
+  'podium',
   'image',
 ] as const;
 export type SlideType = (typeof SLIDE_TYPES)[number];
@@ -48,6 +50,8 @@ export const SLIDE_TYPE_LABELS: Record<SlideType, string> = {
   tasks: 'Aufgaben',
   pause: 'Pause',
   download: 'Dateien',
+  join: 'Beitritt',
+  podium: 'Quiz-Finale',
   image: 'Folie',
 };
 
@@ -69,6 +73,8 @@ export const SLIDE_TYPE_HINTS: Record<SlideType, string> = {
   tasks: 'Arbeitsauftrag mit Unteraufgaben als Phasen, Aufgaben je Gruppe und Dateien',
   pause: 'Pause mit voreingestellter Dauer – startet beim Erreichen der Folie',
   download: 'Dateien und Links zum Herunterladen – nach der Freigabe bei allen Teilnehmenden',
+  join: 'QR-Code, Link und Code groß, dazu wie viele schon dabei sind',
+  podium: 'Siegerehrung nach dem Quiz: Platz 3, 2 und 1 per Klick aufdecken',
   image: 'Importierte Folie aus PDF/PowerPoint',
 };
 
@@ -84,6 +90,20 @@ export const contentConfig = z.object({
   body: text(2000).default(''),
   showJoin: z.boolean().default(false),
 });
+/** Beitritts-Folie: `welcome` = großer Willkommens-Bildschirm mit Zähler, `classic` = wie die Textfolie mit Beitritts-Code */
+export const JOIN_STYLES = ['welcome', 'classic'] as const;
+export const joinConfig = z.object({
+  title: text(200).default('Mach mit!'),
+  body: text(300).default(''),
+  style: z.enum(JOIN_STYLES).default('welcome'),
+});
+/** Quiz-Finale: Siegerehrung aus der Rangliste aller Quizfragen; `reveal` = Platz 3, 2, 1 per Klick */
+export const podiumConfig = z.object({
+  title: text(200).default('Quiz-Finale'),
+  reveal: z.boolean().default(true),
+});
+/** Aufdeck-Schritte des Quiz-Finales (Platz 3, 2, 1) */
+export const PODIUM_STEPS = 3;
 export const choiceConfig = z.object({
   question: text(300).default(''),
   options: z.array(option).min(2).max(10).default(['Option A', 'Option B']),
@@ -533,6 +553,8 @@ export const slideConfigSchemas = {
   tasks: tasksConfig,
   pause: pauseConfig,
   download: downloadConfig,
+  join: joinConfig,
+  podium: podiumConfig,
   image: imageConfig,
 } satisfies Record<SlideType, z.ZodType>;
 
@@ -573,7 +595,7 @@ export function slideHeadline(slide: Pick<Slide, 'type' | 'config'>): string {
 
 /** Folientypen, auf die das Publikum antwortet (alles außer der Textfolie). */
 export function isInteractive(type: SlideType): boolean {
-  return type !== 'content' && type !== 'image' && type !== 'download';
+  return type !== 'content' && type !== 'image' && type !== 'download' && type !== 'join' && type !== 'podium';
 }
 
 /** Folientypen mit Unterlagen (Dateien und Links, Freigabe über `RunState.downloads`) */
@@ -585,6 +607,7 @@ export function hasDownloads<S extends { type: string }>(slide: S): slide is S &
 
 /** Klicks bis zum Endzustand einer Folie (0 = kein Aufbau). */
 export function buildSteps(slide: { type: string; config: unknown }): number {
+  if (slide.type === 'podium') return (slide.config as { reveal?: boolean }).reveal === false ? 0 : PODIUM_STEPS;
   if (slide.type !== 'image') return 0;
   const b = (slide.config as { builds?: BuildsConfig }).builds;
   return b?.enabled ? b.steps : 0;

@@ -11,6 +11,7 @@ import {
   type HandoutBoardEntry,
   assetUrl,
   buildSteps,
+  PODIUM_STEPS,
   hostCommand,
   initialRunState,
   isPostType,
@@ -107,6 +108,25 @@ export function applyStartHidden(state: RunState, slides: Slide[], previousSlide
  * Anzahl der Aufbau-Klicks (importierte Animationen), `schedule` den Ablaufplan
  * je Folie (Auto-Start des Countdowns beim Betreten, Countdown der Folie).
  */
+/**
+ * Aufdeck-Schritte je Folie. Quiz-Finale: so viele, wie das Treppchen Stufen hat (verschiedene
+ * Punktzahlen, höchstens drei) – sonst gäbe es bei wenigen Mitspielenden Klicks ohne Wirkung.
+ */
+async function stepsWithPodium(db: Db, runId: number, slides: readonly Slide[]): Promise<Map<number, number>> {
+  const steps = new Map(slides.map((s) => [s.id, buildSteps(s)]));
+  const podiums = slides.filter((s) => s.type === 'podium' && buildSteps(s) > 0);
+  if (podiums.length === 0) return steps;
+  const [row] = await query<{ places: number }>(
+    db,
+    `SELECT COUNT(DISTINCT total) AS places FROM (
+       SELECT SUM(JSON_VALUE(r.payload, '$.points')) AS total FROM responses r JOIN slides s ON s.id = r.slide_id
+        WHERE r.run_id = ? AND s.type = 'quiz' GROUP BY r.participant_id) t`,
+    [runId],
+  );
+  for (const p of podiums) steps.set(p.id, Math.min(PODIUM_STEPS, Number(row?.places ?? 0)));
+  return steps;
+}
+
 export function applyCommand(
   state: RunState,
   cmd: HostCommand,
@@ -522,7 +542,7 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
           cmd,
           slides.map((s) => s.id),
           now,
-          new Map(slides.map((s) => [s.id, buildSteps(s)])),
+          await stepsWithPodium(db, id, slides),
           await loadSchedule(db, run.presentationId),
           await loadSkipped(db, run.presentationId),
         );

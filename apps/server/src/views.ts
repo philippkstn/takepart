@@ -9,6 +9,8 @@ import {
   cardKey,
   assetThumbUrl,
   buildSteps,
+  myPodium,
+  podiumView,
   assetUrl,
   sentenceStart,
   sentenceState,
@@ -50,6 +52,10 @@ const buildStepOf = (snap: Snapshot) => {
   if (!slide) return 0;
   return Math.min(snap.run.state.build?.[slide.id] ?? 0, buildSteps(slide));
 };
+
+/** Quiz-Finale auf dem Beamer: nur aufgedeckte Stufen tragen Namen */
+const podiumOf = (snap: Snapshot) =>
+  snap.current?.type === 'podium' ? podiumView(snap.leaderboard, buildStepOf(snap), snap.current.config.reveal) : null;
 
 const handoutUrl = (snap: Snapshot) => (snap.run.handoutToken ? `/h/${snap.run.handoutToken}` : null);
 
@@ -285,6 +291,9 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     if (entry) rank = { rank: entry.rank, points: entry.points, of: snap.leaderboard.length };
   }
 
+  const podium =
+    slide?.type === 'podium' ? myPodium(snap.leaderboard, participantId, buildStepOf(snap), slide.config.reveal) : null;
+
   let response: unknown = own?.payload ?? null;
   // Gruppen bilden: Rolle von einer früheren Gruppen-Folie vorausgewählt
   if (slide?.type === 'teams' && !own && snap.teamTags.has(participantId)) response = { tag: snap.teamTags.get(participantId) };
@@ -308,6 +317,7 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     sentence: sentenceView(snap, false),
     posts,
     rank,
+    podium,
     leaderboard: state.leaderboard,
     handoutUrl: handoutUrl(snap),
     buildStep: buildStepOf(snap),
@@ -403,6 +413,7 @@ export function displayView(snap: Snapshot, participants: number, rejoin: Rejoin
     turns: displayTurns(snap),
     callback: activeCallback(state.callback, snap.now),
     rejoin: rejoinShown(snap, rejoin),
+    podium: podiumOf(snap),
   };
 }
 

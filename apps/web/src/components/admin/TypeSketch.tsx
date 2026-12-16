@@ -194,6 +194,32 @@ const SKETCHES: Record<string, () => ReactNode> = {
       ))}
     </>
   ),
+  join: () => (
+    <>
+      {line(8, 9, 30, 5)}
+      {line(8, 18, 24, 2.5)}
+      {accent(8, 26, 34, 9, 2)}
+      {card(50, 8, 22, 22, 2)}
+      {[0, 1, 2, 3].map((i) => (
+        <g key={i}>
+          {card(53 + (i % 2) * 9, 11 + Math.floor(i / 2) * 9, 7, 7, 1)}
+        </g>
+      ))}
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+        <g key={`d${i}`}>{dot(10 + i * 6, 42, 2, i < 4 ? 'sk-accent' : 'sk-card')}</g>
+      ))}
+    </>
+  ),
+  podium: () => (
+    <>
+      {card(10, 24, 18, 18, 1.5)}
+      {accent(31, 14, 18, 28, 1.5)}
+      {card(52, 30, 18, 12, 1.5)}
+      {line(13, 18, 12, 2.5)}
+      {line(34, 8, 12, 2.5)}
+      {line(55, 24, 12, 2.5)}
+    </>
+  ),
   pause: () => (
     <>
       <circle className="sk-card" cx={40} cy={22} r={12} />

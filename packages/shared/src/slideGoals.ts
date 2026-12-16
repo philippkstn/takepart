@@ -35,7 +35,7 @@ export const SLIDE_GOALS: SlideGoal[] = [
     id: 'arrive',
     label: 'Ankommen & Stimmung',
     description: 'Beitritt zeigen, Stimmung und Vorwissen abfragen, das Eis brechen',
-    items: [t('content'), t('wordcloud'), t('scale'), t('choice'), t('sentence')],
+    items: [t('join'), t('content'), t('wordcloud'), t('scale'), t('choice'), t('sentence')],
     blocks: ['checkin', 'expectations'],
   },
   {
@@ -49,7 +49,7 @@ export const SLIDE_GOALS: SlideGoal[] = [
     id: 'quiz',
     label: 'Wissen prüfen',
     description: 'Quizfragen mit Punkten und Rangliste oder eine schnelle Verständnisfrage',
-    items: [t('quiz'), t('choice'), t('ranking'), t('open')],
+    items: [t('quiz'), t('podium'), t('choice'), t('ranking'), t('open')],
     blocks: [],
   },
   {
@@ -106,7 +106,7 @@ export const SLIDE_GOALS: SlideGoal[] = [
     id: 'show',
     label: 'Inhalt zeigen',
     description: 'Text, Beitritts-Code, Dateien zum Herunterladen oder eine Pause – ohne Beteiligung',
-    items: [t('content'), t('download'), t('pause')],
+    items: [t('content'), t('join'), t('download'), t('pause')],
     blocks: ['closing', 'self-study'],
   },
 ];

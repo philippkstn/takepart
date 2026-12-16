@@ -71,7 +71,7 @@ export function hasContent(s: ProtocolSlide): boolean {
   if (s.note) return true;
   // Aufgabe: sobald abgehakt wurde, Gruppen eingeteilt waren oder es nichts abzuhaken gab
   if (s.type === 'tasks') return !!s.tasks && (s.responses > 0 || !!s.tasks.groups || !s.tasks.checkable);
-  if (s.type === 'content' || s.type === 'image' || s.type === 'download') return false;
+  if (s.type === 'content' || s.type === 'image' || s.type === 'download' || s.type === 'join' || s.type === 'podium') return false;
   if (s.type === 'teams') return (s.teams?.length ?? 0) > 0;
   if (s.board) {
     const { view, cards } = s.board;

@@ -946,6 +946,38 @@ function Leaderboard({ view }: { view: ParticipantView }) {
   );
 }
 
+/** Ein Satz zum eigenen Platz im Quiz-Finale – motivierend, nie herablassend */
+function podiumMessage(rank: number, of: number): string {
+  if (rank === 1) return 'Gewonnen – Platz 1!';
+  if (rank <= 3) return 'Aufs Treppchen geschafft!';
+  if (of >= 8 && rank <= Math.ceil(of / 4)) return 'Stark – im vorderen Viertel.';
+  if (rank <= Math.ceil(of / 2)) return 'Vordere Hälfte – gut gemacht.';
+  return 'Danke fürs Mitspielen!';
+}
+
+function Podium({ view }: { view: ParticipantView }) {
+  const mine = view.podium;
+  if (!mine) return <Info icon={<Trophy size={20} />}>Die Siegerehrung läuft vorne.</Info>;
+  if ('pending' in mine)
+    return (
+      <div className="big-result anim-pop">
+        <Trophy size={40} />
+        <span className="num">Gleich wird’s spannend</span>
+        <span className="muted">Schau nach vorn – die ersten Plätze werden aufgedeckt.</span>
+      </div>
+    );
+  return (
+    <div className="big-result anim-pop">
+      <Trophy size={40} />
+      <span className="num tabular">Platz {mine.rank}</span>
+      <strong>{podiumMessage(mine.rank, mine.of)}</strong>
+      <span className="muted">
+        {mine.points.toLocaleString('de-DE')} Punkte · {mine.of} haben mitgespielt
+      </span>
+    </div>
+  );
+}
+
 export function ParticipantActivity({ view, token, ink }: { view: ParticipantView; token: string; ink?: InkState }) {
   const slide = view.slide;
   if (view.leaderboard) return <Leaderboard view={view} />;
@@ -953,6 +985,16 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
   switch (slide.type) {
     case 'content':
       return <Content slide={slide} />;
+    case 'join':
+      return (
+        <div className="big-result anim-pop">
+          <Check size={40} />
+          <span className="num">{view.name ? `Du bist dabei, ${view.name}!` : 'Du bist dabei!'}</span>
+          <span className="muted">Gleich geht’s los – alles Weitere erscheint hier von selbst.</span>
+        </div>
+      );
+    case 'podium':
+      return <Podium view={view} />;
     case 'image':
       return <ImageSlide slide={slide} step={view.buildStep} ink={ink} />;
     case 'choice':

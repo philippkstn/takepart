@@ -4,6 +4,8 @@ import {
   Coffee,
   FileDown,
   Image,
+  Medal,
+  QrCode,
   LayoutGrid,
   Lightbulb,
   ListChecks,
@@ -39,6 +41,8 @@ export const SLIDE_ICONS: Record<SlideType, LucideIcon> = {
   tasks: ClipboardList,
   pause: Coffee,
   download: FileDown,
+  join: QrCode,
+  podium: Medal,
   image: Image,
 };
 

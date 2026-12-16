@@ -54,8 +54,9 @@ export const DEMO_TITLE = 'TakePart Demo – alle Funktionen';
 /** Ein Foliensatz, der jede Aktivität einmal zeigt – in der Reihenfolge eines echten Vortrags. */
 export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[] = [
   {
-    type: 'content',
-    config: { title: 'Willkommen bei TakePart', body: 'Mach mit – auf dem Handy oder im Browser. Kein Konto nötig.', showJoin: true },
+    type: 'join',
+    config: { title: 'Willkommen bei TakePart', body: 'Mach mit – auf dem Handy oder im Browser. Kein Konto nötig.', style: 'welcome' },
+    notes: 'Unten springt für jede Person, die beitritt, ein Punkt auf. Gestaltung „Schlicht“ im Editor wählbar.',
   },
   { type: 'choice', config: { question: 'Wie bist du heute dabei?', options: ['Am Laptop', 'Am Handy', 'Am Tablet', 'Vor Ort im Raum'] } },
   {
@@ -91,6 +92,11 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
   {
     type: 'quiz',
     config: { question: 'Wie viele Bits hat ein Byte?', options: ['4', '8', '16', '32'], correct: [1], timeLimit: 15 },
+  },
+  {
+    type: 'podium',
+    config: { title: 'Quiz-Finale', reveal: true },
+    notes: 'Jedes „Weiter“ deckt eine Stufe auf: Platz 3, dann 2, dann 1. Auf den Geräten sieht jede Person ihren eigenen Platz.',
   },
   { type: 'brainstorm', config: { question: 'Wie machen wir Vorträge interaktiver?', allowVotes: true } },
   { type: 'pinboard', config: { title: 'Kurze Retro: Wie lief das letzte Projekt?', columns: ['Lief gut', 'Verbessern', 'Ideen'] } },

@@ -1,0 +1,115 @@
+/* Beitritts-Folie „Willkommen“ (JoinWelcomeStage) – Maße in em wie die übrige Bühne */
+.join-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+  column-gap: 2.4em;
+  row-gap: 0.9em;
+  align-items: center;
+}
+.join-stage-intro {
+  display: grid;
+  gap: 0.6em;
+  min-width: 0;
+}
+.join-stage-title {
+  font-size: 3em;
+  line-height: 1.05;
+}
+.join-stage-body {
+  margin-top: -0.2em;
+}
+.join-stage-steps {
+  list-style: none;
+  margin: 0.4em 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35em;
+  font-size: 1.05em;
+  color: var(--ink-2);
+}
+.join-stage-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+}
+.join-stage-steps strong {
+  color: var(--ink);
+}
+.join-stage-num {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  font-size: 0.85em;
+  font-weight: 700;
+  color: var(--accent);
+  border: 2px solid var(--accent);
+}
+.join-stage-code {
+  margin-top: 0.1em;
+  font-size: 4em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: var(--ink);
+}
+.join-stage-qr {
+  width: 13em;
+  height: 13em;
+  padding: 0.7em;
+  border-radius: 0.8em;
+  background: #fff;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-2);
+}
+.join-stage-qr-svg,
+.join-stage-qr .qr {
+  width: 100%;
+  height: 100%;
+}
+.join-stage-crowd {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  min-height: 2.2em;
+  padding-top: 0.9em;
+  border-top: 1px solid var(--border);
+}
+.join-stage-count {
+  flex-shrink: 0;
+  font-size: 1.15em;
+  font-weight: 700;
+}
+.join-stage-dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 0;
+  max-height: 2.4em;
+  overflow: hidden;
+}
+.join-stage-dot {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* Abwechselnd gedämpfter, damit die Reihe lebendig wirkt (ohne Verlauf; nicht über
+   opacity – die setzt motion beim Einblenden) */
+.join-stage-dot:nth-child(3n + 2) {
+  background: color-mix(in srgb, var(--accent) 70%, var(--surface));
+}
+.join-stage-dot:nth-child(3n) {
+  background: color-mix(in srgb, var(--accent) 45%, var(--surface));
+}
+.join-stage-more {
+  font-weight: 700;
+  color: var(--ink-2);
+}

@@ -312,6 +312,52 @@ function ContentForm({ value, onChange, more }: FormProps<'content'>) {
   );
 }
 
+function JoinForm({ value, onChange, more }: FormProps<'join'>) {
+  return (
+    <>
+      <Text label="Titel" value={value.title} max={200} onChange={(title) => onChange({ ...value, title })} autoFocus />
+      <Text label="Untertitel" value={value.body} max={300} multiline onChange={(body) => onChange({ ...value, body })} />
+      <div className="field">
+        <span>Gestaltung</span>
+        <div className="segmented" style={{ justifySelf: 'start' }}>
+          {(
+            [
+              ['welcome', 'Willkommen'],
+              ['classic', 'Schlicht'],
+            ] as const
+          ).map(([style, label]) => (
+            <button type="button" key={style} aria-pressed={value.style === style} onClick={() => onChange({ ...value, style })}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="small faint">
+          {value.style === 'welcome'
+            ? 'Code und QR-Code groß, unten springt für jede Person, die beitritt, ein Punkt auf.'
+            : 'Titel und Text links, QR-Code und Code im Kasten rechts.'}
+        </span>
+      </div>
+      {more(null, [])}
+    </>
+  );
+}
+
+function PodiumForm({ value, onChange, more }: FormProps<'podium'>) {
+  return (
+    <>
+      <Text label="Titel" value={value.title} max={200} onChange={(title) => onChange({ ...value, title })} autoFocus />
+      <Toggle
+        label="Platz 3, 2 und 1 nacheinander aufdecken"
+        hint="Jedes „Weiter“ deckt eine Stufe des Treppchens auf, danach geht es zur nächsten Folie. Aus: alle Plätze stehen sofort da."
+        checked={value.reveal}
+        onChange={(reveal) => onChange({ ...value, reveal })}
+      />
+      <p className="small faint">Die Rangliste zählt alle Quizfragen dieser Durchführung bis hierher. Auf den Geräten sieht jede Person ihren eigenen Platz.</p>
+      {more(null, [])}
+    </>
+  );
+}
+
 function ChoiceForm({ value, onChange, more }: FormProps<'choice'>) {
   return (
     <>
@@ -1872,5 +1918,9 @@ export function SlideForm({
       return <DownloadForm {...props} presentationId={presentationId} />;
     case 'tasks':
       return <TasksForm {...props} presentationId={presentationId} />;
+    case 'join':
+      return <JoinForm {...props} />;
+    case 'podium':
+      return <PodiumForm {...props} />;
   }
 }

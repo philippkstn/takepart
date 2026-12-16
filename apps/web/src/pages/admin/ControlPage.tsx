@@ -165,9 +165,10 @@ export default function ControlPage() {
   const displayUrl = `${location.origin}/d/${view.displayToken}`;
   const slide = view.slide;
   const build = view.display.buildStep;
-  const builds = slide ? buildSteps(slide) : 0;
+  // Quiz-Finale: so viele Schritte wie Stufen auf dem Treppchen (wie `stepsWithPodium` auf dem Server)
+  const builds = slide?.type === 'podium' && buildSteps(slide) > 0 ? (view.display.podium?.places.length ?? 0) : slide ? buildSteps(slide) : 0;
   // Laufende Runde reihum: Weiter/Zurück wählen Personen (wie `stepRound` auf dem Server)
-  const roundOnStage = view.turnsHost.shown || view.leaderboard || slide?.type !== 'image';
+  const roundOnStage = view.turnsHost.shown || view.state.leaderboard || slide?.type !== 'image';
   const round =
     view.turnsHost.current !== null && view.turnsHost.order.length > 0 && !view.blank && !view.pause && roundOnStage ? view.turnsHost : null;
   const roundNext = round ? (round.order[round.current! + 1]?.name ?? null) : null;
@@ -642,6 +643,38 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
   };
 
   switch (slide.type) {
+    case 'join':
+      return (
+        <div className="stack">
+          <h3>Beitritt</h3>
+          <p className="muted small">
+            <span className="tabular">{view.participants}</span> {view.participants === 1 ? 'ist' : 'sind'} verbunden. Mit „Weiter“ geht es
+            los.
+          </p>
+        </div>
+      );
+
+    case 'podium': {
+      const places = view.display.podium?.places ?? [];
+      const steps = slide.config.reveal ? places.length : 0;
+      const shown = places.filter((p) => p !== null).length;
+      return (
+        <div className="stack">
+          <h3>Quiz-Finale</h3>
+          <p className="muted small">
+            {view.leaderboard.length === 0
+              ? 'Noch keine Punkte – die Rangliste entsteht aus den Quizfragen dieser Durchführung.'
+              : steps === 0
+                ? 'Alle Plätze stehen auf dem Beamer.'
+                : shown >= steps
+                  ? 'Alle Plätze aufgedeckt. „Weiter“ geht zur nächsten Folie.'
+                  : `„Weiter“ deckt die nächste Stufe des Treppchens auf (${shown} von ${steps} aufgedeckt).`}
+          </p>
+          <Leaderboard view={view} />
+        </div>
+      );
+    }
+
     case 'image':
     case 'content':
       return (

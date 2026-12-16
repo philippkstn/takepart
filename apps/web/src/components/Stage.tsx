@@ -29,6 +29,8 @@ import { PickOverlay } from './PickOverlay.tsx';
 import { TurnsBadge, TurnsOverlay } from './TurnsOverlay.tsx';
 import { FeedbackResults, SlideResultsView } from './Results.tsx';
 import { SentenceStage } from './SentenceStage.tsx';
+import { JoinWelcomeStage } from './JoinStage.tsx';
+import { PodiumStage } from './PodiumStage.tsx';
 import { StageText, useStageEdit } from './stageEdit.tsx';
 import { TaskFinished, TaskSteps } from './TaskSteps.tsx';
 import { groupTask, isGroupDone, openGroupsFirst } from '@slides/shared';
@@ -148,7 +150,8 @@ export function Stage({
           <PickOverlay name={view.picked} />
 
           <AnimatePresence>
-            {view.showJoin && view.run.code && (
+            {/* Auf der Beitritts-Folie steht der Code schon groß – nicht doppelt */}
+            {view.showJoin && view.run.code && view.slide?.type !== 'join' && (
               <motion.div className="join-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <JoinPanel code={view.run.code} />
               </motion.div>
@@ -569,6 +572,23 @@ function SlideStage({
           </div>
         </div>
       );
+
+    case 'join':
+      if (!view.run.code) return null;
+      return slide.config.style === 'welcome' ? (
+        <JoinWelcomeStage slide={slide} code={view.run.code} participants={view.participants} />
+      ) : (
+        <div className="stage-content with-join">
+          <div className="stack-l">
+            <StageText as="h1" className="stage-title stage-title-xl" field="title" value={slide.config.title} placeholder="Mach mit!" />
+            <StageText as="p" className="stage-body" field="body" value={slide.config.body} multiline placeholder="Text (optional)" />
+          </div>
+          <JoinPanel code={view.run.code} />
+        </div>
+      );
+
+    case 'podium':
+      return <PodiumStage slide={slide} podium={view.podium} />;
 
     case 'content':
       return (

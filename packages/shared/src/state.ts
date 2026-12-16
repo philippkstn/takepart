@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { LeaderboardEntry, SlideResults } from './results.ts';
+import type { MyPodium, PodiumView } from './podium.ts';
 import { BOARD_KEY } from './board.ts';
 import type { Callback } from './breakout.ts';
 import type { DownloadItem, DownloadStats, PublicDownloadConfig, PublicTasksConfig } from './downloads.ts';
@@ -608,6 +609,8 @@ export interface ParticipantView {
   posts: PostView[];
   /** Eigener Platz in der Rangliste, falls die Rangliste gezeigt wird */
   rank: { rank: number; points: number; of: number } | null;
+  /** Quiz-Finale: eigener Platz (auf dem Treppchen erst nach dem Aufdecken) */
+  podium?: MyPodium | null;
   leaderboard: boolean;
   /** Link zu den freigegebenen Folien und Ergebnissen (falls freigegeben) */
   handoutUrl: string | null;
@@ -771,6 +774,8 @@ export interface DisplayView {
   turns?: TurnsDisplayView | null;
   /** Einige haben die Verbindung verloren: Beitritt dezent in der Ecke zeigen (nur Mitmach-Folien) */
   rejoin?: boolean;
+  /** Quiz-Finale: Treppchen (verdeckte Stufen ohne Namen) und die Plätze darunter */
+  podium?: PodiumView | null;
 }
 
 /** Steuerpult: QR-Code in der Ecke bei Verbindungsabbrüchen */
