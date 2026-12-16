@@ -32,21 +32,31 @@
 }
 .join-stage-steps li {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 0.6em;
+  line-height: 1.35;
 }
+/* Hostname nie mitten im Namen (an „-“ oder „.“) umbrechen – lieber als Ganzes in die nächste Zeile */
 .join-stage-steps strong {
   color: var(--ink);
+  white-space: nowrap;
 }
+/* Ziffer optisch mittig im Kreis: Box ohne Zeilenhöhe, Kreis auf die Mitte der ersten Textzeile
+   (Zeilenhöhe 1,35 × Schrift, Kreis 1,5 × 0,85 = 1,275 – Rest halbiert) */
 .join-stage-num {
   flex-shrink: 0;
-  display: inline-grid;
-  place-items: center;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 1.5em;
   height: 1.5em;
+  margin-top: calc((1.35em / 0.85 - 1.5em) / 2);
   border-radius: 50%;
   font-size: 0.85em;
   font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   color: var(--accent);
   border: 2px solid var(--accent);
 }
