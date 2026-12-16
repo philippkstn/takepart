@@ -576,7 +576,7 @@ function SlideStage({
     case 'join':
       if (!view.run.code) return null;
       return slide.config.style === 'welcome' ? (
-        <JoinWelcomeStage slide={slide} code={view.run.code} participants={view.participants} />
+        <JoinWelcomeStage slide={slide} code={view.run.code} participants={view.participants} faces={view.joinFaces} />
       ) : (
         <div className="stage-content with-join">
           <div className="stack-l">

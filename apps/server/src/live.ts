@@ -449,7 +449,7 @@ export class LiveHub {
         if (c.role === 'participant') {
           msg = JSON.stringify({ type: 'view', view: participantView(snap, c.participantId) } satisfies ServerMessage);
         } else if (c.role === 'display') {
-          msg = display ??= JSON.stringify({ type: 'view', view: displayView(snap, participants, rejoin) } satisfies ServerMessage);
+          msg = display ??= JSON.stringify({ type: 'view', view: displayView(snap, participants, rejoin, participantIds) } satisfies ServerMessage);
         } else {
           msg = host ??= JSON.stringify({
             type: 'view',

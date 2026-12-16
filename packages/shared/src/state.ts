@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { LeaderboardEntry, SlideResults } from './results.ts';
 import type { MyPodium, PodiumView } from './podium.ts';
+import type { JoinFaces } from './joinFaces.ts';
 import { BOARD_KEY } from './board.ts';
 import type { Callback } from './breakout.ts';
 import type { DownloadItem, DownloadStats, PublicDownloadConfig, PublicTasksConfig } from './downloads.ts';
@@ -782,6 +783,8 @@ export interface DisplayView {
   rejoin?: boolean;
   /** Quiz-Finale: Treppchen (verdeckte Stufen ohne Namen) und die Plätze darunter */
   podium?: PodiumView | null;
+  /** Beitritts-Folie „Willkommen“: Anfangsbuchstaben der Verbundenen (nie Namen) */
+  joinFaces?: JoinFaces | null;
 }
 
 /** Steuerpult: QR-Code in der Ecke bei Verbindungsabbrüchen */

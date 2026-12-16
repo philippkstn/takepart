@@ -9,6 +9,7 @@ import {
   cardKey,
   assetThumbUrl,
   buildSteps,
+  joinFaces,
   myPodium,
   podiumView,
   assetUrl,
@@ -359,7 +360,13 @@ function rejoinShown(snap: Snapshot, input: RejoinInput): boolean {
   return wanted && invitesParticipation(snap.current) && !state.showJoin && !state.pause && !state.blank;
 }
 
-export function displayView(snap: Snapshot, participants: number, rejoin: RejoinInput = { lost: 0, seen: 0 }): DisplayView {
+export function displayView(
+  snap: Snapshot,
+  participants: number,
+  rejoin: RejoinInput = { lost: 0, seen: 0 },
+  /** Verbundene Teilnehmer-IDs (für die Anfangsbuchstaben auf der Beitritts-Folie) */
+  connected: ReadonlySet<number> = new Set(),
+): DisplayView {
   const { state } = snap.run;
   const slide = snap.current;
   const quiz = quizView(snap);
@@ -414,6 +421,11 @@ export function displayView(snap: Snapshot, participants: number, rejoin: Rejoin
     callback: activeCallback(state.callback, snap.now),
     rejoin: rejoinShown(snap, rejoin),
     podium: podiumOf(snap),
+    // Testteilnehmende im Probelauf haben keine Verbindung, zählen auf der Bühne aber mit
+    joinFaces:
+      snap.current?.type === 'join' && snap.current.config.style === 'welcome'
+        ? joinFaces([...connected, ...snap.fakeIds], snap.names)
+        : null,
   };
 }
 
@@ -474,7 +486,7 @@ export function hostView(
     state,
     displayToken: snap.run.displayToken,
     presentationId: snap.run.presentationId,
-    display: displayView(snap, participants),
+    display: displayView(snap, participants, rejoin, online),
     notes: snap.notes,
     nextSlide: nextSlideOf(snap),
     startedAt: snap.run.startedAt,

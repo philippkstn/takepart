@@ -7,6 +7,7 @@ export * from './slides.ts';
 export * from './responses.ts';
 export * from './results.ts';
 export * from './podium.ts';
+export * from './joinFaces.ts';
 export * from './state.ts';
 export * from './words.ts';
 export * from './deck.ts';
