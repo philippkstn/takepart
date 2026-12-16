@@ -133,9 +133,10 @@ function ScaleColumn({ n, top, label, index }: { n: number; top: number; label: 
       title={`${label}: ${n} Stimmen`}
       style={{ ['--i' as string]: index }}
     >
-      <span className="column-value tabular">{n > 0 ? n : ''}</span>
+      {/* Zahl sitzt direkt auf der Säule; oben bleibt Platz für sie (--column-value) */}
       <div className="column-track">
-        <div className="column-fill" style={{ height: `${(n / top) * 100}%` }} />
+        <span className="column-value tabular">{n > 0 ? n : ''}</span>
+        <div className="column-fill" style={{ height: `calc((100% - var(--column-value)) * ${n / top})` }} />
       </div>
       <span className="column-label tabular">{label}</span>
     </div>

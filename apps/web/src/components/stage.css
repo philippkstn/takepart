@@ -595,16 +595,21 @@
   overflow-wrap: break-word;
   white-space: pre-wrap;
 }
-.stage-post-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6em;
+.stage-post-main {
+  display: grid;
+  gap: 0.35em;
+  min-width: 0;
+}
+.stage-post-author {
   font-size: 0.75em;
   color: var(--ink-3);
   font-weight: 600;
+}
+/* Stimmen (Q&A): in Listen rechts, in Karten unter dem Text */
+.stage-post-votes {
   justify-self: start;
 }
-.post-rows .stage-post-meta {
+.post-rows .stage-post-votes {
   justify-self: end;
 }
 
@@ -1057,7 +1062,7 @@
   grid-template-columns: 1fr;
   align-items: start;
 }
-.stage-scroll[data-dense] > .post-rows .stage-post-meta {
+.stage-scroll[data-dense] > .post-rows .stage-post-votes {
   justify-self: start;
 }
 .stage-scroll[data-dense] > .pinboard {

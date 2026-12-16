@@ -125,17 +125,21 @@
   height: 9em;
 }
 .column {
+  /* Höhe der Zahl über der Säule (Schrift 0,85em × Zeile 1,2 + Abstand) */
+  --column-value: 1.3em;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: 1fr auto;
   height: 100%;
   justify-items: center;
   gap: 0.25em;
 }
 .column-track {
   width: 100%;
+  min-height: 0;
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
   border-bottom: 1px solid var(--border-strong);
 }
 .column-fill {
@@ -153,8 +157,9 @@
 .column-value {
   font-size: 0.85em;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--ink-2);
-  min-height: 1.2em;
+  margin-bottom: 0.15em;
 }
 .column-label {
   font-weight: 650;

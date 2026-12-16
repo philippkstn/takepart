@@ -804,15 +804,14 @@ function PostGrid({ posts, layout, showVotes = false }: { posts: PostView[]; lay
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
             >
-              <span className="stage-post-text">{p.text}</span>
-              {(p.authorName || (showVotes && p.votes > 0)) && (
-                <span className="stage-post-meta">
-                  {p.authorName && <span>{p.authorName}</span>}
-                  {showVotes && p.votes > 0 && (
-                    <span className="stage-pill">
-                      <ChevronUp /> <span className="tabular">{p.votes}</span>
-                    </span>
-                  )}
+              {/* Autor überall links direkt unter dem Text (Karten wie Listen), Stimmen rechts daneben */}
+              <span className="stage-post-main">
+                <span className="stage-post-text">{p.text}</span>
+                {p.authorName && <span className="stage-post-author">{p.authorName}</span>}
+              </span>
+              {showVotes && p.votes > 0 && (
+                <span className="stage-pill stage-post-votes">
+                  <ChevronUp /> <span className="tabular">{p.votes}</span>
                 </span>
               )}
             </motion.li>
