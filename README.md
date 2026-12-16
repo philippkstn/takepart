@@ -50,7 +50,7 @@ The setup token is only needed once and changes on every restart until the first
 
 ### Importing slides
 
-In the editor, click **“PDF importieren”** and choose the PDF export of your deck. Optionally add the same deck as `.pptx` – TakePart reads the speaker notes and entrance animations from it (hidden slides are skipped, just like in PowerPoint's PDF export). Pages are rendered in your browser and uploaded as images. Elements that appear later are covered with their sampled background colour and revealed per click (fade, appear, fly in, zoom); exit, emphasis and motion-path effects, slide transitions and videos are not carried over. Overlapping elements can leave a visible patch – switch animations off for that slide in the editor, where a stepper previews every click. Under “Folien auf Handys zeigen” you decide whether the audience can follow the slides on their phones.
+In the editor, click **“PDF importieren”** and choose the PDF export of your deck. Optionally add the same deck as `.pptx` – TakePart reads the speaker notes and entrance animations from it (hidden slides are skipped, just like in PowerPoint's PDF export). Pages are rendered in your browser and uploaded as images. Elements that appear later are covered with their sampled background colour and revealed per click (fade, appear, fly in, zoom); exit, emphasis and motion-path effects, slide transitions and videos are not carried over. Overlapping elements can leave a visible patch – switch animations off for that slide in the editor, where a stepper previews every click. Under “Folien bei den Teilnehmenden anzeigen” you decide whether the audience can follow the slides on their phones.
 
 ### Exercise blocks
 

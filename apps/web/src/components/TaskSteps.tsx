@@ -106,7 +106,7 @@ export function TaskFinished({ progress, title = 'Fertig', limit }: { progress: 
       </h2>
       {count === 0 ? (
         <p className="small faint" style={{ margin: 0 }}>
-          Noch niemand – auf dem Handy lassen sich die Unteraufgaben abhaken.
+          Noch niemand – die Unteraufgaben lassen sich auf dem eigenen Gerät abhaken.
         </p>
       ) : (
         <ul className="task-finished-names">

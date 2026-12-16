@@ -199,7 +199,7 @@ export function TurnsPanel({ view, command, busy }: { view: HostView; command: C
               onChange={(e) => setName(e.target.value)}
               maxLength={40}
               placeholder="Name"
-              aria-label="Name der Person ohne Handy"
+              aria-label="Name der Person ohne Gerät"
               autoFocus
               onKeyDown={(e) => e.key === 'Escape' && setAdding(false)}
             />
@@ -209,7 +209,7 @@ export function TurnsPanel({ view, command, busy }: { view: HostView; command: C
           </form>
         ) : (
           <button className="btn btn-small" onClick={() => setAdding(true)} disabled={busy} title="Person ohne Gerät hinten anhängen">
-            <UserPlus /> Person ohne Handy
+            <UserPlus /> Person ohne Gerät
           </button>
         )}
       </div>

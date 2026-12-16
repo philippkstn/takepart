@@ -165,7 +165,7 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
       </div>
 
       <form className="stack-s" onSubmit={addGuest}>
-        <span className="label">Person ohne Handy hinzufügen</span>
+        <span className="label">Person ohne Gerät hinzufügen</span>
         <div className="row">
           <input
             className="input grow"
@@ -173,7 +173,7 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
             maxLength={40}
             placeholder="Name"
             onChange={(e) => setGuest(e.target.value)}
-            aria-label="Name der Person ohne Handy"
+            aria-label="Name der Person ohne Gerät"
           />
           {tags.length > 0 && (
             <select

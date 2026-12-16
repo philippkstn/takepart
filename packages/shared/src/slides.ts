@@ -203,7 +203,7 @@ export const boardLane = z.object({
 export const RATING_SOURCES = ['votes', 'tags', 'host'] as const;
 export type RatingSource = (typeof RATING_SOURCES)[number];
 export const RATING_SOURCE_LABELS: Record<RatingSource, string> = {
-  votes: 'Alle (Handys)',
+  votes: 'Alle Teilnehmenden',
   tags: 'Aus den Kennzeichnungen der Karten',
   host: 'Moderation',
 };

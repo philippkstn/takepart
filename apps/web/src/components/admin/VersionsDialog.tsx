@@ -31,7 +31,7 @@ const KIND_LABELS: Record<SlideChangeKind, string> = {
 const META_LABELS: Record<string, string> = {
   title: 'Titel der Präsentation',
   brandId: 'Branding',
-  shareSlides: 'Folien auf Handys',
+  shareSlides: 'Folien bei den Teilnehmenden',
   targetMinutes: 'Dauer',
 };
 

@@ -70,7 +70,7 @@ export function PauseControl({ view, offset, command }: { view: HostView; offset
   const start = (minutes: number) => void command({ action: 'pause-start', seconds: Math.round(minutes * 60), question });
   return (
     <span className="row pause-control">
-      <label className="row" title="Pausenansicht auf Beamer und Handys (Taste Z: 10 Minuten)">
+      <label className="row" title="Pausenansicht auf dem Beamer und bei den Teilnehmenden (Taste Z: 10 Minuten)">
         <Coffee size={16} aria-hidden />
         <select
           className="select select-small"
@@ -93,7 +93,7 @@ export function PauseControl({ view, offset, command }: { view: HostView; offset
           <option value="custom">Eigene Dauer</option>
         </select>
       </label>
-      <label className="row small" style={{ gap: 4 }} title="Auf den Handys fragen: Wie ist deine Energie? (1–5)">
+      <label className="row small" style={{ gap: 4 }} title="Die Teilnehmenden fragen: Wie ist deine Energie? (1–5)">
         <input type="checkbox" checked={question} onChange={(e) => setQuestion(e.target.checked)} /> Energie-Frage
       </label>
     </span>

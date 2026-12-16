@@ -105,7 +105,7 @@ export function PresentationSettingsDialog({
           </select>
           <span className="small faint" style={{ fontWeight: 400 }}>
             {isOwner
-              ? 'Farben und Logo auf Beamer und Handys.'
+              ? 'Farben und Logo auf dem Beamer und bei den Teilnehmenden.'
               : 'Das Branding wählt, wem die Präsentation gehört – es kommt aus dessen Konto.'}
           </span>
         </label>
@@ -118,9 +118,9 @@ export function PresentationSettingsDialog({
             onChange={(e) => onChange({ shareSlides: e.target.checked })}
           />
           <span>
-            Folien auf Handys zeigen
+            Folien bei den Teilnehmenden anzeigen
             <span className="small faint" style={{ display: 'block' }}>
-              Bildfolien erscheinen auch auf den Handys der Teilnehmenden – mit Laserpointer und Zeichnungen.
+              Bildfolien erscheinen auch auf den Geräten der Teilnehmenden – mit Laserpointer und Zeichnungen.
             </span>
           </span>
         </label>

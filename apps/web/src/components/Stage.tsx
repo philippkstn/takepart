@@ -493,7 +493,7 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
           </div>
         ) : named === 0 ? (
           <div className="stage-waiting">
-            <span>Gebt auf dem Handy euren Namen ein – gleich werden die Gruppen gebildet.</span>
+            <span>Gebt auf eurem Gerät euren Namen ein – gleich werden die Gruppen gebildet.</span>
           </div>
         ) : (
           <ul className="teams-names">
@@ -636,7 +636,7 @@ function SlideStage({
           </div>
           {view.posts.length === 0 ? (
             <div className="stage-waiting">
-              <MessageCircleQuestion /> <span>Noch keine Fragen – stellt sie gern über euer Handy</span>
+              <MessageCircleQuestion /> <span>Noch keine Fragen – stellt sie gern über euer Gerät</span>
             </div>
           ) : (
             // Alle offenen Fragen (nach Stimmen); zu viele scrollen langsam durch

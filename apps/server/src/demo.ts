@@ -104,12 +104,12 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
       showJoin: false,
     },
     notes:
-      'Folien mit demselben Wand-Namen teilen sich Karten und Gruppen. Für Arbeitsphasen den Timer im Steuerpult starten – er erscheint auf Beamer und Handys.',
+      'Folien mit demselben Wand-Namen teilen sich Karten und Gruppen. Für Arbeitsphasen den Timer im Steuerpult starten – er erscheint auf dem Beamer und bei den Teilnehmenden.',
   },
   {
     type: 'board',
     config: { board: 'Parkplatz', mode: 'collect', prompt: 'Parkplatz: Lösungsideen für später', maxCards: 10, anytime: true },
-    notes: 'Jederzeit offen: Teilnehmende parken Ideen von jeder Folie aus über den Knopf unten auf dem Handy.',
+    notes: 'Jederzeit offen: Teilnehmende parken Ideen von jeder Folie aus über den Knopf unten auf ihrem Gerät.',
   },
   {
     type: 'board',
@@ -230,7 +230,7 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
       tags: ['Vertrieb', 'Marketing', 'Technik', 'Sonstiges'],
     },
     notes:
-      'Alle geben ihren Namen und ihren Bereich an. Im Steuerpult Anzahl oder Größe der Gruppen wählen, „nach Bereich mischen“ und „Gruppen bilden“. Jede Person sieht ihre Gruppe auf dem Handy.',
+      'Alle geben ihren Namen und ihren Bereich an. Im Steuerpult Anzahl oder Größe der Gruppen wählen, „nach Bereich mischen“ und „Gruppen bilden“. Jede Person sieht ihre Gruppe auf ihrem Gerät.',
   },
   {
     type: 'tasks',
@@ -247,13 +247,13 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
       places: ['Tisch am Fenster', 'Besprechungsraum 2', 'Foyer'],
     },
     notes:
-      'Gruppen kommen von der Folie davor. Im Steuerpult „Phasen starten“ – Beamer und Handys heben die laufende Unteraufgabe hervor, jede Gruppe sieht ihre eigene Aufgabe, ihren Treffpunkt und wer welche Rolle hat. Nach dem Ende steht alles im Fotoprotokoll.',
+      'Gruppen kommen von der Folie davor. Im Steuerpult „Phasen starten“ – Beamer und Teilnehmende sehen die laufende Unteraufgabe hervor, jede Gruppe sieht ihre eigene Aufgabe, ihren Treffpunkt und wer welche Rolle hat. Nach dem Ende steht alles im Fotoprotokoll.',
   },
   {
     type: 'pause',
     config: { title: 'Kurze Pause', minutes: 5, question: true },
     notes:
-      'Startet beim Erreichen der Folie: Countdown auf Beamer und Handys, „Ich bin wieder da“ und Energie-Frage. Weiterblättern beendet die Pause.',
+      'Startet beim Erreichen der Folie: Countdown auf dem Beamer und bei den Teilnehmenden, „Ich bin wieder da“ und Energie-Frage. Weiterblättern beendet die Pause.',
   },
   {
     type: 'download',

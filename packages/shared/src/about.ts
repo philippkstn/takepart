@@ -16,13 +16,13 @@ export const ABOUT = {
   title: 'TakePart – interaktive Vorträge und Workshops, Open Source',
   tagline: 'Interaktive Vorträge und Workshops',
   description:
-    'TakePart ist eine kostenlose Open-Source-App für interaktive Vorträge und Workshops: Abstimmungen, Fragen, Quiz, Kartenwand und Gruppenarbeit live – Teilnehmende machen mit Code oder QR-Code auf dem Handy mit, ohne Konto und ohne App. Selbst hostbar per Docker.',
+    'TakePart ist eine kostenlose Open-Source-App für interaktive Vorträge und Workshops: Abstimmungen, Fragen, Quiz, Kartenwand und Gruppenarbeit live – Teilnehmende machen mit Code oder QR-Code auf dem Handy oder Laptop mit, ohne Konto und ohne App. Selbst hostbar per Docker.',
   /** Unterzeile der Startseite unter der Tagline */
-  lead: 'Abstimmen, Fragen stellen, Ideen sammeln – direkt vom Handy, ohne Konto und ohne App.',
+  lead: 'Abstimmen, Fragen stellen, Ideen sammeln – direkt vom Handy oder Laptop, ohne Konto und ohne App.',
   /** Ablauf aus Sicht des Publikums */
   steps: [
     { title: 'Code ablesen', text: 'Die Präsentation zeigt einen sechsstelligen Code und einen QR-Code.' },
-    { title: 'Am Handy mitmachen', text: 'Code eingeben oder QR-Code scannen. Kein Konto, keine App.' },
+    { title: 'Mitmachen', text: 'Am Handy oder im Browser: Code eingeben oder QR-Code scannen. Kein Konto, keine App.' },
     { title: 'Ergebnis sehen', text: 'Jede Antwort erscheint sofort auf dem Beamer.' },
   ],
   features: [

@@ -51,7 +51,7 @@ export function AnnounceControl({ view, command, offset, disabled }: { view: Hos
           rows={2}
           value={text}
           maxLength={ANNOUNCEMENT_MAX}
-          placeholder="Nachricht an alle Handys, z. B. „Bitte in 5 Minuten zurück in Raum 2“"
+          placeholder="Nachricht an alle Teilnehmenden, z. B. „Bitte in 5 Minuten zurück in Raum 2“"
           aria-label="Nachricht für den Rundruf"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

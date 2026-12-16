@@ -215,9 +215,10 @@ export function ProtocolView({
         </dl>
         {slides.length > 0 && (
           <ol className="protocol-toc">
-            {slides.map((s) => (
+            {/* Sprungmarken zu den Übungen – auch im gedruckten PDF anklickbar */}
+            {slides.map((s, i) => (
               <li key={s.id}>
-                <span>{s.headline || s.typeLabel}</span>
+                <a href={`#uebung-${i + 1}`}>{s.headline || s.typeLabel}</a>
                 <span className="faint">{s.typeLabel}</span>
               </li>
             ))}
@@ -230,7 +231,7 @@ export function ProtocolView({
         if (i === undefined) return <SlidePage key={s.id} slide={s} position={run.slides.indexOf(s)} hires={hiresSlides} />;
         const image = showSlides ? slideImage(s) : null;
         return (
-          <section key={s.id} className="protocol-page">
+          <section key={s.id} id={`uebung-${i + 1}`} className="protocol-page">
             <header className="protocol-page-head">
               <span className="protocol-kicker">
                 {i + 1} · {s.typeLabel}

@@ -101,7 +101,7 @@ function TaskField({ value, onChange }: { value: string; onChange: (v: string) =
         rows={3}
         value={value}
         maxLength={600}
-        placeholder="Was genau sollen die Teilnehmenden tun? Erscheint klein unter der Frage – auf dem Beamer und auf den Handys."
+        placeholder="Was genau sollen die Teilnehmenden tun? Erscheint klein unter der Frage – auf dem Beamer und bei den Teilnehmenden."
         onChange={(e) => onChange(e.target.value)}
       />
     </label>
@@ -597,13 +597,13 @@ function PauseForm({ value, onChange, more }: FormProps<'pause'>) {
         </select>
       </label>
       <Toggle
-        label="Energie-Frage auf den Handys"
+        label="Energie-Frage an die Teilnehmenden"
         hint="„Wie ist deine Energie?“ (1–5) – das Ergebnis siehst du im Steuerpult."
         checked={value.question}
         onChange={(question) => onChange({ ...value, question })}
       />
       <p className="small faint">
-        Beim Erreichen der Folie startet die Pause automatisch: Countdown, „Weiter um … Uhr“ und „Ich bin wieder da“ auf den Handys.
+        Beim Erreichen der Folie startet die Pause automatisch: Countdown, „Weiter um … Uhr“ und „Ich bin wieder da“ bei den Teilnehmenden.
         Weiterblättern beendet sie; im Steuerpult lässt sie sich verlängern.
       </p>
       {more(null, [])}
@@ -1019,7 +1019,7 @@ function TaskGroupFields({ value, onChange }: { value: SlideConfigs['tasks']; on
         onChange={(next) => onChange({ ...value, places: next })}
       />
       {places.length > 0 && (
-        <p className="small faint">Ein Teams- oder Zoom-Link sieht nur die eigene Gruppe auf dem Handy, der Beamer zeigt nur Räume.</p>
+        <p className="small faint">Einen Teams- oder Zoom-Link sieht nur die eigene Gruppe auf ihren Geräten, der Beamer zeigt nur Räume.</p>
       )}
     </>
   );
@@ -1096,8 +1096,8 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
         label="Gruppeneinteilung nutzen"
         hint={
           usesGroups(value)
-            ? 'Handys und Beamer zeigen die Gruppen aus der letzten „Gruppen bilden“-Folie davor.'
-            : 'Keine Gruppen auf Handys und Beamer – alle arbeiten für sich an derselben Aufgabe.'
+            ? 'Teilnehmende und Beamer sehen die Gruppen aus der letzten „Gruppen bilden“-Folie davor.'
+            : 'Keine Gruppen bei den Teilnehmenden und auf dem Beamer – alle arbeiten für sich an derselben Aufgabe.'
         }
         checked={usesGroups(value)}
         onChange={(groups) => onChange({ ...value, groups })}
@@ -1117,7 +1117,7 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
           />
           <p className="small faint">
             Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite – gibt es mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle
-            haben dieselbe Aufgabe. Auch ausführlich, z. B. ein Prompt je Gruppe: Auf dem Handy steht er vollständig mit „Kopieren“, auf dem
+            haben dieselbe Aufgabe. Auch ausführlich, z. B. ein Prompt je Gruppe: Bei den Teilnehmenden steht er vollständig mit „Kopieren“, auf dem
             Beamer nur der Anfang.
           </p>
           <TaskGroupFields value={value} onChange={onChange} />
@@ -1152,7 +1152,7 @@ function TaskCheckFields({ value, onChange }: { value: SlideConfigs['tasks']; on
   return (
     <>
       <Toggle
-        label="Unteraufgaben auf dem Handy abhaken"
+        label="Unteraufgaben abhaken lassen"
         hint={
           checkable
             ? 'Beamer und Steuerpult zeigen, wer fertig ist.'
@@ -1232,7 +1232,7 @@ function TeamsForm({ value, onChange, more }: FormProps<'teams'>) {
         </div>
       </div>
       <p className="small faint">
-        Alle geben auf dem Handy ihren Namen ein, im Steuerpult teilst du mit einem Klick ein (dort lässt sich die Einteilung noch ändern).
+        Alle geben auf ihrem Gerät ihren Namen ein, im Steuerpult teilst du mit einem Klick ein (dort lässt sich die Einteilung noch ändern).
         {value.splitBy === 'size' && ' Bleibt jemand übrig, wird eine Gruppe größer.'}
       </p>
       {more(
@@ -1754,7 +1754,7 @@ function BoardForm({ value, onChange, more, boards = [] }: FormProps<'board'> & 
               />
               <Toggle
                 label="Namen abfragen"
-                hint="Vor der ersten Karte fragt das Handy nach dem Namen – nötig für eine Runde reihum (Reihenfolge im Steuerpult unter „Moderation“)."
+                hint="Vor der ersten Karte werden die Teilnehmenden nach ihrem Namen gefragt – nötig für eine Runde reihum (Reihenfolge im Steuerpult unter „Moderation“)."
                 checked={value.askName}
                 onChange={(askName) => set({ askName })}
               />

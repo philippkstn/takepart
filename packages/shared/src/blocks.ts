@@ -272,7 +272,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           startHidden: true,
         },
         notes:
-          'Der Phasen-Countdown (Interview, Karten schreiben, Nutzen schätzen – zwei Runden) startet beim Öffnen dieser Folie und erscheint auf allen Handys. Die Ergebnisse bleiben auf dem Beamer verborgen, bis du sie aufdeckst. Wer erzählt, schreibt danach seine eigenen Karten (höchstens fünf, je 300 Zeichen).',
+          'Der Phasen-Countdown (Interview, Karten schreiben, Nutzen schätzen – zwei Runden) startet beim Öffnen dieser Folie und erscheint bei allen Teilnehmenden. Die Ergebnisse bleiben auf dem Beamer verborgen, bis du sie aufdeckst. Wer erzählt, schreibt danach seine eigenen Karten (höchstens fünf, je 300 Zeichen).',
         schedule: { phases: PAIR_INTERVIEW_PHASES, autoCountdown: true },
       },
       {
@@ -354,7 +354,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           perTeam: true,
         },
         notes:
-          'Aufgabe im Editor konkret formulieren. Der Countdown startet beim Öffnen der Folie und erscheint auf allen Handys. Fertige Gruppen melden sich selbst; der „Sammelruf“ im Steuerpult holt alle zurück. Danach stellt jede Gruppe ihre Karten vor – die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
+          'Aufgabe im Editor konkret formulieren. Der Countdown startet beim Öffnen der Folie und erscheint bei allen Teilnehmenden. Fertige Gruppen melden sich selbst; der „Sammelruf“ im Steuerpult holt alle zurück. Danach stellt jede Gruppe ihre Karten vor – die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
         schedule: {
           phases: [
             { label: 'In der Gruppe arbeiten', minutes: 15 },
@@ -369,7 +369,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     id: 'assignment',
     name: 'Gruppenarbeit mit Arbeitsauftrag',
     description:
-      'Gruppen bilden, Arbeitsauftrag mit Unteraufgaben als Phasen und Abhaken auf dem Handy, danach Ergebnisse je Gruppe festhalten',
+      'Gruppen bilden, Arbeitsauftrag mit Unteraufgaben als Phasen und Abhaken durch die Teilnehmenden, danach Ergebnisse je Gruppe festhalten',
     board: 'Ergebnisse',
     slides: (board) => [
       {
@@ -390,7 +390,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           ],
         },
         notes:
-          'Beschreibung, Unteraufgaben und ggf. „Aufgabe je Gruppe“ im Editor anpassen, Dateien anhängen. Die Phasen starten beim Öffnen der Folie, die laufende Unteraufgabe ist überall hervorgehoben. Teilnehmende haken auf dem Handy ab – Beamer und Steuerpult zeigen, wer fertig ist.',
+          'Beschreibung, Unteraufgaben und ggf. „Aufgabe je Gruppe“ im Editor anpassen, Dateien anhängen. Die Phasen starten beim Öffnen der Folie, die laufende Unteraufgabe ist überall hervorgehoben. Teilnehmende haken auf ihrem Gerät ab – Beamer und Steuerpult zeigen, wer fertig ist.',
         schedule: { autoCountdown: true },
       },
       {
@@ -517,7 +517,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           checkable: false,
         },
         notes:
-          'Fragen der Stationen unter „Aufgabe je Gruppe“ anpassen – genauso viele Runden wie Stationen. Jede Gruppe sieht auf dem Handy, wo sie gerade dran ist; mit jeder Phase wechselt die Station. Optional bleibt je Station eine Person als Gastgeberin und fasst für die nächste Gruppe zusammen.',
+          'Fragen der Stationen unter „Aufgabe je Gruppe“ anpassen – genauso viele Runden wie Stationen. Jede Gruppe sieht auf ihren Geräten, wo sie gerade dran ist; mit jeder Phase wechselt die Station. Optional bleibt je Station eine Person als Gastgeberin und fasst für die nächste Gruppe zusammen.',
         schedule: { autoCountdown: true },
       },
       {
@@ -1009,7 +1009,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           recall: expectationsBoard(boards),
         },
         notes:
-          'Jedes Handy zeigt die eigenen Karten aus der Erwartungsrunde. Reihum in derselben Reihenfolge wie am Anfang: Sterne, dann ein Satz, was man mitnimmt.',
+          'Alle sehen auf ihrem Gerät die eigenen Karten aus der Erwartungsrunde. Reihum in derselben Reihenfolge wie am Anfang: Sterne, dann ein Satz, was man mitnimmt.',
         schedule: { plannedMinutes: 8 },
       },
       {
@@ -1077,7 +1077,7 @@ export const STARTER_SLIDES: BlockSlide[] = [
       board: PARKING_BOARD,
       mode: 'collect',
       prompt: 'Parkplatz: Fragen und Themen für später',
-      task: 'Was dir zwischendurch einfällt, kannst du jederzeit vom Handy aus hier ablegen – auf jeder Folie.',
+      task: 'Was dir zwischendurch einfällt, kannst du jederzeit hier ablegen – auf jeder Folie.',
       maxCards: 10,
       anytime: true,
     },
@@ -1161,7 +1161,7 @@ export const STARTER_SLIDES: BlockSlide[] = [
       commentLabel: 'Was nimmst du mit?',
       recall: EXPECTATIONS_BOARD,
     },
-    notes: 'Jedes Handy zeigt die eigenen Erwartungen vom Anfang.',
+    notes: 'Alle sehen auf ihrem Gerät die eigenen Erwartungen vom Anfang.',
     schedule: { plannedMinutes: 5 },
   },
   {

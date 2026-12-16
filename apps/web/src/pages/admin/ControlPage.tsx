@@ -1243,7 +1243,7 @@ function DownloadOpened({ view, slideId }: { view: HostView; slideId: number }) 
   return (
     <section className="download-opened" aria-label="Geöffnet">
       <div className="row-between">
-        <span className="control-group-label" title="Gezählt wird das Antippen auf dem Handy, nicht ob der Download fertig wurde">
+        <span className="control-group-label" title="Gezählt wird das Antippen bzw. Anklicken bei den Teilnehmenden, nicht ob der Download fertig wurde">
           Geöffnet
         </span>
         <span className="small muted">
@@ -1334,7 +1334,7 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
           <button
             className="btn btn-small"
             onClick={() => void command({ action: 'countdown-skip' })}
-            title="Aktuelle Phase beenden und mit der nächsten weitermachen – auf Beamer und Handys"
+            title="Aktuelle Phase beenden und mit der nächsten weitermachen – auf dem Beamer und bei den Teilnehmenden"
           >
             <SkipForward /> {lastPhase ? 'Phase beenden' : 'Nächste Phase'}
           </button>
@@ -1357,7 +1357,7 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
   return (
     <span className="row countdown-control">
       <SlideCountdownButton view={view} command={command} />
-      <label className="row countdown-control" title="Countdown auf Beamer und Handys">
+      <label className="row countdown-control" title="Countdown auf dem Beamer und bei den Teilnehmenden">
         <select
           className="select select-small"
           value=""
@@ -1408,7 +1408,7 @@ function EndRunDialog({
         <p className="muted">Teilnehmende können danach nicht mehr antworten. Die Ergebnisse bleiben gespeichert.</p>
         {released ? (
           <p className="small muted">
-            <Check size={14} aria-hidden /> Folien und Ergebnisse sind freigegeben – die Handys zeigen den Link nach dem Ende.
+            <Check size={14} aria-hidden /> Folien und Ergebnisse sind freigegeben – die Teilnehmenden sehen den Link nach dem Ende.
           </p>
         ) : (
           <label className="switch small">
@@ -1416,7 +1416,7 @@ function EndRunDialog({
             <span>
               Folien und Ergebnisse freigeben
               <span className="faint" style={{ display: 'block' }}>
-                Die Handys zeigen nach dem Ende einen Link dazu – ohne Namen, Freitexte und Fragen.
+                Die Teilnehmenden sehen nach dem Ende einen Link dazu – ohne Namen, Freitexte und Fragen.
               </span>
             </span>
           </label>

@@ -126,7 +126,7 @@ export const CHANGE_FIELD_LABELS: Record<string, string> = {
   startHidden: 'Aufdecken',
   showJoin: 'Beitritt',
   brandId: 'Branding',
-  shareSlides: 'Folien auf Handys',
+  shareSlides: 'Folien bei den Teilnehmenden',
   targetMinutes: 'Dauer',
 };
 

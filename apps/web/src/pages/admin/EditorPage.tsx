@@ -562,7 +562,7 @@ export default function EditorPage() {
           className="icon-btn"
           onClick={() => setShowSettings(true)}
           aria-label="Einstellungen der Präsentation"
-          title="Einstellungen: Branding, Folien auf Handys, Dauer"
+          title="Einstellungen: Branding, Folien bei den Teilnehmenden, Dauer"
         >
           <Settings />
         </button>
