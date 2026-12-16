@@ -10,6 +10,7 @@ import {
   type SlideConfigs,
   plannedTotal,
   slidePlannedMinutes,
+  type RejoinHint,
   type SlideSchedule,
   type BrandView,
   type Slide,
@@ -99,6 +100,7 @@ interface Presentation {
   brand: BrandView | null;
   shareSlides: boolean;
   targetMinutes: number | null;
+  rejoinHint: RejoinHint;
   slides: Slide[];
   /** Sprechernotizen je Folien-ID (nur für dich, nie für Beamer/Publikum) */
   notes: Record<string, string>;
@@ -448,7 +450,7 @@ export default function EditorPage() {
     enabled: isOwner,
   });
   const updateSettings = useMutation({
-    mutationFn: (body: { shareSlides?: boolean; targetMinutes?: number | null }) =>
+    mutationFn: (body: { shareSlides?: boolean; targetMinutes?: number | null; rejoinHint?: RejoinHint }) =>
       api(`/api/presentations/${id}`, { method: 'PATCH', body }),
     onSuccess: refresh,
     onError,

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Printer } from 'lucide-react';
 import { useParams } from 'react-router';
 import { LegalLinks } from '../components/LegalLinks.tsx';
+import { PdfButton, pdfFileName } from '../components/PdfButton.tsx';
 import { SlideResultsView } from '../components/Results.tsx';
 import { TaskStepTable } from '../components/protocol/TaskProtocol.tsx';
 import { BrandMark, FullScreenSpinner } from '../components/ui.tsx';
@@ -46,12 +47,25 @@ export default function HandoutPage() {
             <span className="small muted">{new Date(h.date).toLocaleDateString('de-DE', { dateStyle: 'long' })}</span>
           </span>
         </span>
-        <button className="btn no-print" onClick={() => window.print()}>
-          <Printer /> Als PDF speichern
-        </button>
+        <span className="row no-print">
+          <button className="btn" onClick={() => window.print()}>
+            <Printer /> Drucken
+          </button>
+          <PdfButton
+            root=".handout"
+            sections=":scope > .handout-slides > section"
+            title={h.title}
+            fileName={pdfFileName('Folien', h.title, h.date)}
+          />
+        </span>
       </header>
 
       <main className="handout-slides">
+        {/* Nur im heruntergeladenen PDF: Titelseite (die Kopfzeile ist keine eigene Seite) */}
+        <section className="handout-cover pdf-only">
+          <h1>{h.title}</h1>
+          <p className="muted">{new Date(h.date).toLocaleDateString('de-DE', { dateStyle: 'long' })}</p>
+        </section>
         {h.slides.map((s, i) => (
           <section key={i} className={`handout-slide handout-${s.type}`}>
             {/* Nicht lazy: „Als PDF speichern“ druckt sonst nicht geladene Folien als leere Seiten */}

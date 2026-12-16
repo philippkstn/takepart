@@ -1,12 +1,13 @@
 import { placedImagesToPdf, type PlacedPage } from './imagePdf.ts';
 
 /*
- * Fotoprotokoll direkt als PDF-Datei – ohne Druckdialog und ohne PDF-Software auf dem Server.
- * Jede Seite des Protokolls (`.protocol > section`, wie beim Drucken je Übung eine Seite) wird
+ * Seiten direkt als PDF-Datei – ohne Druckdialog und ohne PDF-Software auf dem Server
+ * (Fotoprotokoll, Folien-Freigabe). Jede Seite (`section`, wie beim Drucken je eine Seite) wird
  * im Browser gerendert: Kopie samt aller Stylesheets, Schriften und Bilder als SVG
  * (`foreignObject`) → Canvas → JPEG, daraus ein PDF in A4 quer. Lange Seiten werden an einer
  * ruhigen Zeile (gleichfarbige Bildzeile, z. B. zwischen zwei Karten) umbrochen.
  * Der Text ist im PDF nicht markierbar – dafür bleibt „Drucken“ als zweiter Weg.
+ * Druckregeln der Seite spiegelt sie als `.is-pdf` an der Wurzel (`@media print` greift hier nicht).
  */
 
 /** A4 quer in Punkt, Rand 12 mm wie beim Drucken */
@@ -119,10 +120,15 @@ async function jpeg(canvas: HTMLCanvasElement): Promise<Uint8Array> {
 }
 
 /**
- * Baut das PDF aus dem angezeigten Protokoll (`.protocol`). `onProgress(fertig, gesamt)`
- * zählt die Protokollseiten.
+ * Baut das PDF aus `root` (bekommt `.is-pdf`); Seiten sind die Elemente zu `sections`
+ * (relativ zur Wurzel). Jede Seite wird für sich in einer Hülle mit Klasse und `style` der
+ * Wurzel gezeichnet (Branding-Farben). `onProgress(fertig, gesamt)` zählt die Seiten.
  */
-export async function protocolPdf(root: HTMLElement, title: string, onProgress: (done: number, total: number) => void): Promise<Blob> {
+export async function pagesPdf(
+  root: HTMLElement,
+  { sections: selector = ':scope > section', title }: { sections?: string; title: string },
+  onProgress: (done: number, total: number) => void,
+): Promise<Blob> {
   const inline = inliner();
   const css = await pageCss(inline);
 
@@ -168,7 +174,8 @@ export async function protocolPdf(root: HTMLElement, title: string, onProgress: 
     await nextFrame();
     await nextFrame();
 
-    const sections = [...copy.querySelectorAll<HTMLElement>(':scope > section')];
+    const sections = [...copy.querySelectorAll<HTMLElement>(selector)];
+    if (sections.length === 0) throw new Error('Keine Seiten gefunden');
     const bodyStyle = getComputedStyle(doc.body);
     const wrapperStyle = [
       copy.getAttribute('style') ?? '',
@@ -193,7 +200,7 @@ export async function protocolPdf(root: HTMLElement, title: string, onProgress: 
       wrapper.append(section.cloneNode(true));
       const html = serializer.serializeToString(wrapper);
       const style = serializer.serializeToString(Object.assign(document.createElement('style'), { textContent: css }));
-      // data-theme="light": Das Protokoll ist ein Dokument auf Papier – auch im Dunkelmodus hell
+      // data-theme="light": Das PDF ist ein Dokument auf Papier – auch im Dunkelmodus hell
       const svg =
         `<svg xmlns="http://www.w3.org/2000/svg" data-theme="light" width="${CSS_W}" height="${height}">` +
         `<foreignObject x="0" y="0" width="100%" height="100%">` +

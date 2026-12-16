@@ -194,6 +194,9 @@ export function applyCommand(
     case 'join':
       s.showJoin = cmd.visible;
       break;
+    case 'rejoin-hint':
+      s.rejoinHint = cmd.enabled;
+      break;
     case 'downloads': {
       assertSlide(cmd.slideId);
       const others = (s.downloads ?? []).filter((id) => id !== cmd.slideId);
@@ -703,6 +706,7 @@ export function protocolShareState(row: {
   protocol_token: string | null;
   protocol_names: number;
   protocol_slides: number;
+  protocol_files: number;
   protocol_expires: Date | null;
 }) {
   return row.protocol_token
@@ -710,6 +714,7 @@ export function protocolShareState(row: {
         url: `/p/${row.protocol_token}`,
         names: !!row.protocol_names,
         slides: !!row.protocol_slides,
+        files: !!row.protocol_files,
         expiresAt: row.protocol_expires,
       }
     : null;
@@ -727,12 +732,13 @@ export async function runResults(db: Db, runId: number) {
       protocol_token: string | null;
       protocol_names: number;
       protocol_slides: number;
+      protocol_files: number;
       protocol_expires: Date | null;
     }
   >(
     db,
     `SELECT r.id, r.presentation_id, p.title, r.state, r.started_at, r.ended_at, r.protocol_token, r.protocol_names, r.protocol_slides,
-            r.protocol_expires, ${BRAND_COLUMNS}
+            r.protocol_files, r.protocol_expires, ${BRAND_COLUMNS}
        FROM runs r JOIN presentations p ON p.id = r.presentation_id LEFT JOIN brands b ON b.id = p.brand_id WHERE r.id = ?`,
     [runId],
   );

@@ -209,7 +209,7 @@
 }
 
 /*
- * PDF-Download (`lib/protocolPdf.ts`): Kopie in Druckbreite wie beim Drucken – je Abschnitt
+ * PDF-Download (`lib/pagePdf.ts`): Kopie in Druckbreite wie beim Drucken – je Abschnitt
  * eine Seite, die Seitenränder setzt das PDF.
  */
 .protocol.is-pdf {

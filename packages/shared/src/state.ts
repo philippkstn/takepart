@@ -69,6 +69,11 @@ export interface RunState {
   leaderboard: boolean;
   /** Beitritts-Hinweis groß über die Folie legen */
   showJoin: boolean;
+  /**
+   * QR-Code in der Ecke bei Verbindungsabbrüchen nur für diese Durchführung an/aus
+   * (Steuerpult); fehlt = Einstellung der Präsentation (`RejoinHint.enabled`)
+   */
+  rejoinHint?: boolean;
   quiz: Record<string, QuizState>;
   sentence: Record<string, SentenceState>;
   /** Start des Vortrags-Timers (ms); fehlt er, gilt der Start der Durchführung */
@@ -275,6 +280,7 @@ export const hostCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('lock'), slideId: z.number().int(), locked: z.boolean() }),
   z.object({ action: z.literal('spotlight'), postId: z.number().int().nullable() }),
   z.object({ action: z.literal('join'), visible: z.boolean() }),
+  z.object({ action: z.literal('rejoin-hint'), enabled: z.boolean() }),
   z.object({ action: z.literal('leaderboard'), visible: z.boolean() }),
   z.object({ action: z.literal('quiz-start'), slideId: z.number().int() }),
   z.object({ action: z.literal('quiz-close'), slideId: z.number().int() }),
@@ -767,6 +773,14 @@ export interface DisplayView {
   rejoin?: boolean;
 }
 
+/** Steuerpult: QR-Code in der Ecke bei Verbindungsabbrüchen */
+export interface HostRejoin {
+  /** Für diese Durchführung eingeschaltet (Schalter im Steuerpult, sonst Einstellung der Präsentation) */
+  enabled: boolean;
+  /** Wie viele gerade als getrennt zählen */
+  lost: number;
+}
+
 export interface HostSlideSummary {
   id: number;
   type: SlideType;
@@ -788,6 +802,8 @@ export interface HostSlideSummary {
 
 export interface HostView extends Omit<DisplayView, 'kind' | 'slide' | 'leaderboard'> {
   kind: 'host';
+  /** QR-Code bei Verbindungsabbrüchen: Schalter und Stand (`rejoin` = gerade auf dem Beamer) */
+  rejoinHint?: HostRejoin;
   /** Aufgaben-Folie: wer (mit Namen) noch nicht alles abgehakt hat – nie Beamer oder Handys */
   taskOpen?: TaskOpenPerson[] | null;
   /** Aufgaben-Folie: wer Hilfe braucht (seit wann) – nie Beamer oder Handys */

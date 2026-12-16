@@ -1,4 +1,4 @@
-import { hasDownloads } from '@slides/shared';
+import { hasDownloads, parseRejoinHint, rejoinHintSchema } from '@slides/shared';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gunzip as gunzipCb, gzip as gzipCb } from 'node:zlib';
@@ -54,6 +54,8 @@ const fileSchema = z.object({
     title: z.string().trim().min(1).max(200),
     shareSlides: z.boolean(),
     targetMinutes: z.number().int().min(1).max(600).nullable(),
+    /** QR-Code bei Verbindungsabbrüchen (optional, fehlt = Standard) */
+    rejoinHint: rejoinHintSchema.optional(),
   }),
   brand: z
     .object({
@@ -247,9 +249,15 @@ const sqlDate = (value: string | null) => {
 };
 
 export async function exportPresentation(db: Db, presentationId: number): Promise<ExportFile> {
-  const pres = await one<{ title: string; share_slides: number; target_minutes: number | null; brand_id: number | null }>(
+  const pres = await one<{
+    title: string;
+    share_slides: number;
+    target_minutes: number | null;
+    brand_id: number | null;
+    rejoin_hint: string | null;
+  }>(
     db,
-    'SELECT title, share_slides, target_minutes, brand_id FROM presentations WHERE id = ?',
+    'SELECT title, share_slides, target_minutes, brand_id, rejoin_hint FROM presentations WHERE id = ?',
     [presentationId],
   );
   if (!pres) throw new Error('Präsentation nicht gefunden');
@@ -416,7 +424,12 @@ export async function exportPresentation(db: Db, presentationId: number): Promis
   return {
     format: FORMAT,
     version: FORMAT_VERSION,
-    presentation: { title: pres.title, shareSlides: !!pres.share_slides, targetMinutes: pres.target_minutes },
+    presentation: {
+      title: pres.title,
+      shareSlides: !!pres.share_slides,
+      targetMinutes: pres.target_minutes,
+      ...(pres.rejoin_hint && { rejoinHint: parseRejoinHint(json(pres.rejoin_hint)) }),
+    },
     brand: brand
       ? {
           name: brand.name,
@@ -485,8 +498,15 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
     const brandId = file.brand ? await importBrand(conn, userId, file.brand) : null;
     const pres = await exec(
       conn,
-      'INSERT INTO presentations (user_id, title, brand_id, share_slides, target_minutes) VALUES (?, ?, ?, ?, ?)',
-      [userId, file.presentation.title, brandId, file.presentation.shareSlides ? 1 : 0, file.presentation.targetMinutes],
+      'INSERT INTO presentations (user_id, title, brand_id, share_slides, target_minutes, rejoin_hint) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        userId,
+        file.presentation.title,
+        brandId,
+        file.presentation.shareSlides ? 1 : 0,
+        file.presentation.targetMinutes,
+        file.presentation.rejoinHint ? JSON.stringify(file.presentation.rejoinHint) : null,
+      ],
     );
     const presentationId = pres.insertId;
 

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { RunState } from './state.ts';
 
 /* ───────────────────────── Stimmungsbarometer / Handzeichen ─────────────────────────
@@ -378,19 +379,54 @@ export interface MyTurnView {
 
 /** So lange darf eine Verbindung weg sein, bevor die Person als „weg“ zählt */
 export const REJOIN_GRACE_MS = 45_000;
-/** Mindestens so viele Personen müssen weg sein … */
-export const REJOIN_MIN_LOST = 2;
 /** … und mindestens dieser Anteil aller, die in dieser Sitzung verbunden waren */
 export const REJOIN_MIN_SHARE = 0.1;
 
-/** Soll der Beamer den Beitritt dezent anzeigen? `lost` = länger getrennt, `seen` = verbunden oder getrennt */
-export function rejoinWanted(lost: number, seen: number): boolean {
-  return lost >= Math.max(REJOIN_MIN_LOST, Math.ceil(seen * REJOIN_MIN_SHARE));
+/**
+ * Einstellung je Präsentation (`presentations.rejoin_hint`, fehlt = Standard): an/aus, ab wie vielen
+ * Getrennten, und wie lange nach dem Verbindungsverlust eine Person höchstens mitzählt – wer dann
+ * nicht zurück ist, ist gegangen oder unter einem neuen Eintrag wieder da und zählt nicht mehr.
+ */
+export const rejoinHintSchema = z.object({
+  enabled: z.boolean(),
+  minLost: z.number().int().min(1).max(50),
+  minutes: z.number().int().min(1).max(30),
+});
+export type RejoinHint = z.infer<typeof rejoinHintSchema>;
+export const DEFAULT_REJOIN_HINT: RejoinHint = { enabled: true, minLost: 2, minutes: 5 };
+/** Gespeicherten Wert lesen – Unlesbares wird zum Standard */
+export function parseRejoinHint(value: unknown): RejoinHint {
+  const parsed = rejoinHintSchema.safeParse(value);
+  return parsed.success ? parsed.data : DEFAULT_REJOIN_HINT;
 }
 
-/** Wie viele der getrennten Personen schon länger als die Schonfrist weg sind */
-export function countLost(left: ReadonlyMap<number, number>, connected: ReadonlySet<number>, now: number): number {
+/** Soll der Beamer den Beitritt dezent anzeigen? `lost` = länger getrennt, `seen` = verbunden oder getrennt */
+export function rejoinWanted(lost: number, seen: number, hint: RejoinHint = DEFAULT_REJOIN_HINT): boolean {
+  if (!hint.enabled) return false;
+  return lost >= Math.max(hint.minLost, Math.ceil(seen * REJOIN_MIN_SHARE));
+}
+
+/** Zählt mit: getrennt, nicht wieder verbunden, länger als die Schonfrist und kürzer als `maxAgeMs` weg */
+const counts = (at: number, now: number, maxAgeMs: number) => now - at >= REJOIN_GRACE_MS && now - at < maxAgeMs;
+
+/** Wie viele der getrennten Personen gerade als „weg“ zählen */
+export function countLost(left: ReadonlyMap<number, number>, connected: ReadonlySet<number>, now: number, maxAgeMs: number): number {
   let n = 0;
-  for (const [id, at] of left) if (!connected.has(id) && now - at >= REJOIN_GRACE_MS) n++;
+  for (const [id, at] of left) if (!connected.has(id) && counts(at, now, maxAgeMs)) n++;
   return n;
+}
+
+/** Nächster Zeitpunkt, an dem jemand zu zählen beginnt oder aufhört (für den Timer in `live.ts`) */
+export function nextRejoinChange(
+  left: ReadonlyMap<number, number>,
+  connected: ReadonlySet<number>,
+  now: number,
+  maxAgeMs: number,
+): number | null {
+  let next: number | null = null;
+  for (const [id, at] of left) {
+    if (connected.has(id)) continue;
+    for (const t of [at + REJOIN_GRACE_MS, at + maxAgeMs]) if (t > now && (next === null || t < next)) next = t;
+  }
+  return next;
 }

@@ -33,6 +33,7 @@ import {
   taskAudienceAt,
   downloadStats,
   usesGroups,
+  rejoinWanted,
 } from '@slides/shared';
 import { buildBoardView } from './board.ts';
 import { breakoutPosts, breakoutView, myTeamView } from './breakout.ts';
@@ -332,7 +333,23 @@ function invitesParticipation(slide: Slide | null): boolean {
   return !!slide && (isResponseType(slide.type) || isPostType(slide.type));
 }
 
-export function displayView(snap: Snapshot, participants: number, rejoin = false): DisplayView {
+/** Verbindungsabbrüche aus `live.ts`: gerade als getrennt Gezählte und alle in dieser Sitzung Gesehenen */
+export interface RejoinInput {
+  lost: number;
+  seen: number;
+}
+
+/** QR-Code bei Abbrüchen für diese Durchführung an? Schalter im Steuerpult, sonst Einstellung der Präsentation */
+const rejoinEnabled = (snap: Snapshot) => snap.run.state.rejoinHint ?? snap.run.rejoinHint.enabled;
+
+/** Zeigt der Beamer gerade den QR-Code in der Ecke? Nicht doppelt zum großen Beitritt, nicht über Pause oder Schwarzbild */
+function rejoinShown(snap: Snapshot, input: RejoinInput): boolean {
+  const { state } = snap.run;
+  const wanted = rejoinWanted(input.lost, input.seen, { ...snap.run.rejoinHint, enabled: rejoinEnabled(snap) });
+  return wanted && invitesParticipation(snap.current) && !state.showJoin && !state.pause && !state.blank;
+}
+
+export function displayView(snap: Snapshot, participants: number, rejoin: RejoinInput = { lost: 0, seen: 0 }): DisplayView {
   const { state } = snap.run;
   const slide = snap.current;
   const quiz = quizView(snap);
@@ -385,8 +402,7 @@ export function displayView(snap: Snapshot, participants: number, rejoin = false
     picked: displayPicked(snap),
     turns: displayTurns(snap),
     callback: activeCallback(state.callback, snap.now),
-    // Nicht doppelt zum großen Beitritt, nicht über Pause oder Schwarzbild
-    rejoin: rejoin && invitesParticipation(slide) && !state.showJoin && !state.pause && !state.blank,
+    rejoin: rejoinShown(snap, rejoin),
   };
 }
 
@@ -396,6 +412,7 @@ export function hostView(
   online: ReadonlySet<number> = new Set(),
   displays: HostView['displays'] = { connected: 0, hidden: 0 },
   connections: PresenceConnections = { connections: [], left: new Map() },
+  rejoin: RejoinInput = { lost: 0, seen: 0 },
 ): HostView {
   const { state } = snap.run;
   const slide = snap.current;
@@ -404,6 +421,8 @@ export function hostView(
   const visible = publicPosts(snap).map(stripPost);
   return {
     kind: 'host',
+    rejoin: rejoinShown(snap, rejoin),
+    rejoinHint: { enabled: rejoinEnabled(snap), lost: rejoin.lost },
     run: runInfo(snap),
     serverTime: snap.now,
     participants,

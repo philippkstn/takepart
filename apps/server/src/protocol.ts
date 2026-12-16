@@ -1,18 +1,26 @@
 import { randomBytes } from 'node:crypto';
 import {
   anonymousTaskSummary,
+  hasDownloads,
+  opensInBrowser,
+  visibleTaskItems,
   publicDownloadConfig,
   publicTasksConfig,
   type BoardSummary,
+  type RunState,
+  type Slide,
   type SlideConfigs,
   type SlideResults,
+  type TaskAudience,
   type TaskSummary,
 } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
-import { exec, one, type Db } from './db.ts';
+import { exec, json, one, type Db } from './db.ts';
+import { sendStoredFile } from './files.ts';
 import { protocolShareState, runResults } from './runs.ts';
+import { loadSlides } from './snapshot.ts';
 import { remapBoardKey } from './transfer.ts';
 
 /**
@@ -23,6 +31,9 @@ import { remapBoardKey } from './transfer.ts';
  * oder nicht freigegebene Beiträge, der Link selbst, Sprechernotizen. Folienbilder
  * (deren zufällige `public_id` die Zugriffskontrolle ist) nur, wenn beim Teilen
  * „Folien mitteilen“ gewählt wurde – sonst verlässt keine Bildkennung den Server.
+ * Dateien der im Lauf freigegebenen Folien nur mit „Dateien einschließen“ – und nie mit
+ * ihrer Kennung, sondern als laufende Nummer über `/api/protocol/:token/files/:n`
+ * (Zurückziehen und Ablauf des Links sperren damit auch die Dateien).
  */
 
 type RunResults = NonNullable<Awaited<ReturnType<typeof runResults>>>;
@@ -153,19 +164,74 @@ function publicTaskSummary(summary: TaskSummary): TaskSummary {
   };
 }
 
-export async function protocolData(db: Db, token: string) {
+/** Nach der Durchführung: alle Unterlagen einer Aufgaben-Folie (keine Gruppe, alle Unteraufgaben erreicht) */
+const AFTER_RUN: TaskAudience = { groups: false, team: null, step: Number.POSITIVE_INFINITY };
+
+export interface ProtocolFile {
+  /** Laufende Nummer über alle Dateien – Adresse im geteilten Link */
+  n: number;
+  id: string;
+  name: string;
+  size: number;
+  open: boolean;
+}
+
+/**
+ * Dateien und Links der Folien, die im Lauf freigegeben wurden (`RunState.downloads`), in
+ * Folienreihenfolge. Nummerierung für Liste und Download-Route aus derselben Funktion.
+ */
+export function protocolFileList(slides: readonly Slide[], released: readonly number[] | undefined) {
+  const set = new Set(released ?? []);
+  let n = 0;
+  return slides.flatMap((s) => {
+    if (!hasDownloads(s) || !set.has(s.id)) return [];
+    const { files, links } =
+      s.type === 'tasks' ? visibleTaskItems(s.config, AFTER_RUN) : { files: s.config.files, links: s.config.links ?? [] };
+    if (files.length + links.length === 0) return [];
+    return [
+      {
+        title: s.config.title,
+        files: files.map((f): ProtocolFile => ({ n: ++n, id: f.id, name: f.name, size: f.size, open: opensInBrowser(f) })),
+        links: links.map(({ label, url }) => ({ label, url })),
+      },
+    ];
+  });
+}
+
+/** Geteiltes Protokoll zum Token: gültig, nicht abgelaufen, Präsentation nicht gelöscht */
+function sharedRun(db: Db, token: string) {
   // Abgelaufene Links verhalten sich wie zurückgezogene (404); der Token bleibt,
   // damit ein neues Ablaufdatum denselben Link wieder öffnet.
-  const run = await one<{ id: number; protocol_names: number; protocol_slides: number }>(
+  return one<{
+    id: number;
+    presentation_id: number;
+    state: string;
+    protocol_names: number;
+    protocol_slides: number;
+    protocol_files: number;
+  }>(
     db,
-    `SELECT id, protocol_names, protocol_slides FROM runs
+    `SELECT id, presentation_id, state, protocol_names, protocol_slides, protocol_files FROM runs
       WHERE protocol_token = ? AND (protocol_expires IS NULL OR protocol_expires > UTC_TIMESTAMP(3))
         AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)`,
     [token],
   );
+}
+
+async function sharedFiles(db: Db, run: { presentation_id: number; state: string }) {
+  return protocolFileList(await loadSlides(db, run.presentation_id), json<RunState>(run.state).downloads);
+}
+
+export async function protocolData(db: Db, token: string) {
+  const run = await sharedRun(db, token);
   if (!run) return null;
   const data = await runResults(db, run.id);
-  return data ? publicProtocol(data, !!run.protocol_names, !!run.protocol_slides) : null;
+  if (!data) return null;
+  // Dateien ohne Kennung: nur Nummer, Name, Größe (Adresse baut die Seite aus Token und Nummer)
+  const downloads = run.protocol_files
+    ? (await sharedFiles(db, run)).map((d) => ({ ...d, files: d.files.map(({ n, name, size, open }) => ({ n, name, size, open })) }))
+    : [];
+  return { ...publicProtocol(data, !!run.protocol_names, !!run.protocol_slides), downloads };
 }
 
 export function protocolRoutes(app: FastifyInstance, db: Db) {
@@ -180,6 +246,7 @@ export function protocolRoutes(app: FastifyInstance, db: Db) {
         enabled: z.boolean(),
         names: z.boolean().default(true),
         slides: z.boolean().default(false),
+        files: z.boolean().default(false),
         expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
       })
       .parse(request.body);
@@ -190,14 +257,21 @@ export function protocolRoutes(app: FastifyInstance, db: Db) {
     const result = body.enabled
       ? await exec(
           db,
-          `UPDATE runs SET protocol_token = COALESCE(protocol_token, ?), protocol_names = ?, protocol_slides = ?${
+          `UPDATE runs SET protocol_token = COALESCE(protocol_token, ?), protocol_names = ?, protocol_slides = ?, protocol_files = ?${
             expires === undefined ? '' : ', protocol_expires = ?'
           } WHERE id = ?`,
-          [randomBytes(24).toString('base64url'), body.names ? 1 : 0, body.slides ? 1 : 0, ...(expires === undefined ? [] : [expires]), id],
+          [
+            randomBytes(24).toString('base64url'),
+            body.names ? 1 : 0,
+            body.slides ? 1 : 0,
+            body.files ? 1 : 0,
+            ...(expires === undefined ? [] : [expires]),
+            id,
+          ],
         )
       : await exec(
           db,
-          'UPDATE runs SET protocol_token = NULL, protocol_names = 1, protocol_slides = 0, protocol_expires = NULL WHERE id = ?',
+          'UPDATE runs SET protocol_token = NULL, protocol_names = 1, protocol_slides = 0, protocol_files = 0, protocol_expires = NULL WHERE id = ?',
           [id],
         );
     if (result.affectedRows === 0) return reply.code(404).send({ error: 'Durchführung nicht gefunden' });
@@ -205,8 +279,9 @@ export function protocolRoutes(app: FastifyInstance, db: Db) {
       protocol_token: string | null;
       protocol_names: number;
       protocol_slides: number;
+      protocol_files: number;
       protocol_expires: Date | null;
-    }>(db, 'SELECT protocol_token, protocol_names, protocol_slides, protocol_expires FROM runs WHERE id = ?', [id]);
+    }>(db, 'SELECT protocol_token, protocol_names, protocol_slides, protocol_files, protocol_expires FROM runs WHERE id = ?', [id]);
     return { protocol: run ? protocolShareState(run) : null };
   });
 
@@ -217,4 +292,20 @@ export function protocolRoutes(app: FastifyInstance, db: Db) {
     reply.header('Cache-Control', 'no-store');
     return data;
   });
+
+  /** Datei aus dem geteilten Protokoll – nur mit „Dateien einschließen“, solange der Link gilt */
+  const sharedFile = async (request: import('fastify').FastifyRequest, reply: import('fastify').FastifyReply) => {
+    const parsed = z
+      .object({ token: z.string().max(64), n: z.coerce.number().int().positive(), name: z.string().max(600).optional() })
+      .safeParse(request.params);
+    if (!parsed.success) return reply.code(404).send({ error: 'Nicht gefunden' });
+    const run = await sharedRun(db, parsed.data.token);
+    if (!run?.protocol_files) return reply.code(404).send({ error: 'Nicht gefunden' });
+    const file = (await sharedFiles(db, run)).flatMap((d) => d.files).find((f) => f.n === parsed.data.n);
+    if (!file) return reply.code(404).send({ error: 'Nicht gefunden' });
+    const open = (request.query as { open?: string } | undefined)?.open === '1' && file.open;
+    return sendStoredFile(db, reply, file.id, file.name, open);
+  };
+  app.get('/api/protocol/:token/files/:n', sharedFile);
+  app.get('/api/protocol/:token/files/:n/:name', sharedFile);
 }

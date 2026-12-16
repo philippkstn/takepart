@@ -68,3 +68,35 @@
     border: 0;
   }
 }
+
+/*
+ * PDF-Download (`lib/pagePdf.ts`): dieselben Regeln wie beim Drucken, nur an `.handout.is-pdf`
+ * (`@media print` greift dort nicht) – Änderungen oben hier mitziehen. Eine Folie je Seite.
+ */
+.pdf-only {
+  display: none;
+}
+.handout.is-pdf {
+  padding: 0;
+}
+.handout.is-pdf .pdf-only {
+  display: block;
+}
+.handout.is-pdf .handout-cover {
+  padding: 120px 40px;
+  text-align: center;
+}
+.handout.is-pdf .handout-cover h1 {
+  font-size: 2.2rem;
+  margin-bottom: 8px;
+}
+.handout.is-pdf .handout-slide img {
+  max-height: 680px;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 0;
+}
+.handout.is-pdf .handout-card {
+  border: 0;
+}

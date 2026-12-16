@@ -1,4 +1,4 @@
-import type { BrandView } from '@slides/shared';
+import type { BrandView, RejoinHint } from '@slides/shared';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useEscape } from '../../lib/useEscape.ts';
@@ -8,7 +8,14 @@ export interface PresentationSettings {
   brand: BrandView | null;
   shareSlides: boolean;
   targetMinutes: number | null;
+  rejoinHint: RejoinHint;
 }
+
+/** Auswahl statt freier Zahlen: verständlich und ohne Tippfehler */
+const REJOIN_MIN_LOST = [1, 2, 3, 5, 10];
+const REJOIN_MINUTES = [2, 5, 10, 15];
+/** Eigene Werte aus einer Datei o. ä. bleiben wählbar */
+const withValue = (options: number[], value: number) => [...new Set([...options, value])].sort((a, b) => a - b);
 
 /** Dauer-Feld (Text) → Minuten; leer = keine Angabe, ungültig = `undefined` (nicht speichern) */
 function parseMinutes(text: string): number | null | undefined {
@@ -54,7 +61,7 @@ export function PresentationSettingsDialog({
   /** Summe der geplanten Minuten aller Folien */
   plannedSum: number;
   onBrand: (brandId: number | null) => void;
-  onChange: (body: { shareSlides?: boolean; targetMinutes?: number | null }) => void;
+  onChange: (body: { shareSlides?: boolean; targetMinutes?: number | null; rejoinHint?: RejoinHint }) => void;
   onClose: () => void;
 }) {
   const [minutes, setMinutes] = useState(settings.targetMinutes?.toString() ?? '');
@@ -66,6 +73,7 @@ export function PresentationSettingsDialog({
   const saveMinutes = () => flushMinutes(latest.current, sent);
   useEffect(() => () => flushMinutes(latest.current, sent), []);
   useEscape(onClose);
+  const rejoin = settings.rejoinHint;
 
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={onClose}>
@@ -116,6 +124,57 @@ export function PresentationSettingsDialog({
             </span>
           </span>
         </label>
+
+        <div className="stack" style={{ gap: 8 }}>
+          <label className="switch">
+            <input
+              type="checkbox"
+              disabled={!canEdit}
+              checked={rejoin.enabled}
+              onChange={(e) => onChange({ rejoinHint: { ...rejoin, enabled: e.target.checked } })}
+            />
+            <span>
+              QR-Code bei Verbindungsabbrüchen
+              <span className="small faint" style={{ display: 'block' }}>
+                Verlieren mehrere die Verbindung, zeigt der Beamer auf Mitmach-Folien klein QR-Code und Code in der Ecke. Im Steuerpult für
+                eine Durchführung abschaltbar.
+              </span>
+            </span>
+          </label>
+          {rejoin.enabled && (
+            <span className="row small muted rejoin-settings">
+              ab
+              <select
+                className="select select-small"
+                aria-label="Ab wie vielen getrennten Personen"
+                disabled={!canEdit}
+                value={rejoin.minLost}
+                onChange={(e) => onChange({ rejoinHint: { ...rejoin, minLost: Number(e.target.value) } })}
+              >
+                {withValue(REJOIN_MIN_LOST, rejoin.minLost).map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? 'Person' : 'Personen'}
+                  </option>
+                ))}
+              </select>
+              (und 10 %), höchstens
+              <select
+                className="select select-small"
+                aria-label="Wie lange nach dem Abbruch höchstens"
+                disabled={!canEdit}
+                value={rejoin.minutes}
+                onChange={(e) => onChange({ rejoinHint: { ...rejoin, minutes: Number(e.target.value) } })}
+              >
+                {withValue(REJOIN_MINUTES, rejoin.minutes).map((n) => (
+                  <option key={n} value={n}>
+                    {n} Min.
+                  </option>
+                ))}
+              </select>
+              nach dem Abbruch
+            </span>
+          )}
+        </div>
 
         <div className="field">
           <span>Dauer</span>

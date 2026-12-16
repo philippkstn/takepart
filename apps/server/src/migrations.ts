@@ -543,4 +543,13 @@ export const migrations: Migration[] = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    // QR-Code bei Verbindungsabbrüchen je Präsentation einstellbar (JSON, NULL = Standard);
+    // geteiltes Fotoprotokoll mit den freigegebenen Dateien (wie protocol_slides, Standard aus)
+    name: '025_rejoin_hint_protocol_files',
+    statements: [
+      'ALTER TABLE presentations ADD COLUMN rejoin_hint TEXT NULL',
+      'ALTER TABLE runs ADD COLUMN protocol_files TINYINT(1) NOT NULL DEFAULT 0',
+    ],
+  },
 ];

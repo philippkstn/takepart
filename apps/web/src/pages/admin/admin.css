@@ -2625,3 +2625,15 @@ a.download-open-name:hover {
   margin-inline: 8px;
   color: var(--ink-3);
 }
+
+/* Einstellungen: QR-Code bei Verbindungsabbrüchen – Satz mit zwei Auswahlfeldern */
+.rejoin-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-left: 52px;
+}
+.rejoin-settings .select {
+  width: auto;
+}

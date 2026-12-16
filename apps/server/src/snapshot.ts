@@ -1,4 +1,4 @@
-import { hasDownloads } from '@slides/shared';
+import { hasDownloads, parseRejoinHint, type RejoinHint } from '@slides/shared';
 import {
   boardResults,
   buildSentence,
@@ -59,6 +59,8 @@ export interface Snapshot {
     startedAt: number;
     handoutToken: string | null;
     shareSlides: boolean;
+    /** QR-Code bei Verbindungsabbrüchen: Einstellung der Präsentation */
+    rejoinHint: RejoinHint;
     targetMinutes: number | null;
     /** Probelauf (nicht im Archiv) */
     rehearsal: boolean;
@@ -121,6 +123,7 @@ interface RunRow extends BrandRow {
   started_at: Date;
   ended_at: Date | null;
   share_slides: number;
+  rejoin_hint: string | null;
   target_minutes: number | null;
   rehearsal: number;
 }
@@ -154,7 +157,7 @@ export async function loadSnapshot(db: Conn, runId: number): Promise<Snapshot | 
   const run = await one<RunRow>(
     db,
     `SELECT r.id, r.presentation_id, p.title, r.code, r.display_token, r.handout_token, r.state, r.started_at, r.ended_at, r.rehearsal,
-            p.share_slides, p.target_minutes, ${BRAND_COLUMNS}
+            p.share_slides, p.rejoin_hint, p.target_minutes, ${BRAND_COLUMNS}
        FROM runs r JOIN presentations p ON p.id = r.presentation_id LEFT JOIN brands b ON b.id = p.brand_id
       WHERE r.id = ?`,
     [runId],
@@ -328,6 +331,7 @@ export async function loadSnapshot(db: Conn, runId: number): Promise<Snapshot | 
       startedAt: run.started_at.getTime(),
       handoutToken: run.handout_token,
       shareSlides: !!run.share_slides,
+      rejoinHint: parseRejoinHint(run.rejoin_hint ? json(run.rejoin_hint) : null),
       rehearsal: !!run.rehearsal,
       fakeParticipants: fakes,
       targetMinutes: run.target_minutes,

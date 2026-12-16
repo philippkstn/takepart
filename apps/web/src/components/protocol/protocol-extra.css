@@ -167,3 +167,44 @@
   position: relative;
 }
 
+
+/* Geteilter Link: Dateien der im Lauf freigegebenen Folien (nur am Bildschirm) – wie auf dem Handy */
+.protocol-downloads {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.protocol-downloads .downloads-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.protocol-downloads .downloads-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.protocol-downloads .downloads-item:hover,
+.protocol-downloads .downloads-item:focus-visible {
+  border-color: var(--accent);
+}
+.protocol-downloads .downloads-item svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-2);
+}
+.protocol-downloads .downloads-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}

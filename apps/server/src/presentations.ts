@@ -28,7 +28,7 @@ import { accessOf, hasAccess, ownsBrand, requireAccess, type Role } from './acce
 import { accountOf, requireHost } from './auth.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
 import { exec, json, one, query, transaction, type Conn, type Db } from './db.ts';
-import { sameValue, mergeConfig, markBuildsOrigin, onNewImage, pruneTaskTargets, TRASH_DAYS, type BuildsConfig } from '@slides/shared';
+import { parseRejoinHint, rejoinHintSchema, sameValue, mergeConfig, markBuildsOrigin, onNewImage, pruneTaskTargets, TRASH_DAYS, type BuildsConfig } from '@slides/shared';
 import { DEMO_TITLE, insertDemoSlides } from './demo.ts';
 import type { LiveHub } from './live.ts';
 import { touchOf, touchPresentation, type EditHub } from './editing.ts';
@@ -259,9 +259,18 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
 
   app.get('/api/presentations/:id', viewPresentation, async (request, reply) => {
     const { id } = idParam.parse(request.params);
-    const pres = await one<BrandRow & { id: number; title: string; updated_at: Date; share_slides: number; target_minutes: number | null }>(
+    const pres = await one<
+      BrandRow & {
+        id: number;
+        title: string;
+        updated_at: Date;
+        share_slides: number;
+        target_minutes: number | null;
+        rejoin_hint: string | null;
+      }
+    >(
       db,
-      `SELECT p.id, p.title, p.updated_at, p.share_slides, p.target_minutes, ${BRAND_COLUMNS}
+      `SELECT p.id, p.title, p.updated_at, p.share_slides, p.target_minutes, p.rejoin_hint, ${BRAND_COLUMNS}
          FROM presentations p LEFT JOIN brands b ON b.id = p.brand_id WHERE p.id = ?`,
       [id],
     );
@@ -283,6 +292,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       brand: brandView(pres),
       shareSlides: !!pres.share_slides,
       targetMinutes: pres.target_minutes,
+      rejoinHint: parseRejoinHint(pres.rejoin_hint ? json(pres.rejoin_hint) : null),
       updatedAt: pres.updated_at,
       slides: await loadSlides(db, id),
       // Sprechernotizen nur hier (Host) – nie in Beamer- oder Teilnehmer-Ansichten
@@ -336,6 +346,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
         brandId: z.number().int().nullable().optional(),
         shareSlides: z.boolean().optional(),
         targetMinutes: z.number().int().min(1).max(600).nullable().optional(),
+        rejoinHint: rejoinHintSchema.optional(),
       })
       .parse(request.body);
     // Brandings gehören dem Konto des Eigentümers – nur er wählt sie aus
@@ -349,6 +360,8 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       await exec(db, 'UPDATE presentations SET share_slides = ? WHERE id = ?', [body.shareSlides ? 1 : 0, id]);
     if (body.targetMinutes !== undefined)
       await exec(db, 'UPDATE presentations SET target_minutes = ? WHERE id = ?', [body.targetMinutes, id]);
+    if (body.rejoinHint !== undefined)
+      await exec(db, 'UPDATE presentations SET rejoin_hint = ? WHERE id = ?', [JSON.stringify(body.rejoinHint), id]);
     if (body.title !== undefined) await exec(db, 'UPDATE presentations SET title = ? WHERE id = ?', [body.title, id]);
     if (body.brandId !== undefined) await exec(db, 'UPDATE presentations SET brand_id = ? WHERE id = ?', [body.brandId, id]);
     await touch(request, id, { slides: [] });
@@ -376,9 +389,15 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
   // Auch mit Leserecht: die Kopie gehört dem eigenen Konto
   app.post('/api/presentations/:id/duplicate', requireAccess(db, 'presentation', 'duplicate'), async (request, reply) => {
     const { id } = idParam.parse(request.params);
-    const pres = await one<{ title: string; brand_id: number | null; share_slides: number; target_minutes: number | null }>(
+    const pres = await one<{
+      title: string;
+      brand_id: number | null;
+      share_slides: number;
+      target_minutes: number | null;
+      rejoin_hint: string | null;
+    }>(
       db,
-      'SELECT title, brand_id, share_slides, target_minutes FROM presentations WHERE id = ?',
+      'SELECT title, brand_id, share_slides, target_minutes, rejoin_hint FROM presentations WHERE id = ?',
       [id],
     );
     if (!pres) return reply.code(404).send({ error: 'Präsentation nicht gefunden' });
@@ -395,7 +414,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
     const newId = await transaction(db, async (conn) => {
       const result = await exec(
         conn,
-        'INSERT INTO presentations (user_id, title, brand_id, share_slides, target_minutes) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO presentations (user_id, title, brand_id, share_slides, target_minutes, rejoin_hint) VALUES (?, ?, ?, ?, ?, ?)',
         [
           accountOf(request).id,
           `${pres.title} (Kopie)`.slice(0, 200),
@@ -403,6 +422,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
           accessOf(request).role === 'owner' ? pres.brand_id : null,
           pres.share_slides,
           pres.target_minutes,
+          pres.rejoin_hint,
         ],
       );
       // Eigene Kopien der Bilder: die Kennungen sind zugleich Zugriffsrechte und sollen nicht geteilt werden.

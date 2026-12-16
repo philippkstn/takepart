@@ -296,14 +296,26 @@ export function fileRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
       .object({ file: z.string().regex(/^[A-Za-z0-9_-]{32}$/), name: z.string().max(600).optional() })
       .safeParse(request.params);
     if (!parsed.success) return reply.code(404).send({ error: 'Nicht gefunden' });
-    const row = await loadFile(db, parsed.data.file);
-    if (!row) return reply.code(404).send({ error: 'Nicht gefunden' });
-    const name = parsed.data.name ? renamedFile(parsed.data.name, row.name) : row.name;
     // `?open=1`: PDFs im Browser (neuer Tab) – alles andere bleibt ein Anhang
     const open = (request.query as { open?: string } | undefined)?.open === '1';
-    const disposition = open ? inlineDisposition(row.name, name) : contentDisposition(name);
-    const inline = disposition.startsWith('inline;');
-    return reply
+    return sendStoredFile(db, reply, parsed.data.file, parsed.data.name, open);
+  };
+  app.get('/api/files/:file', serve);
+  app.get('/api/files/:file/:name', serve);
+}
+
+/**
+ * Datei ausliefern (auch für das geteilte Fotoprotokoll): Name aus der Folie mit echter Endung,
+ * Inhaltstyp nur aus dem hochgeladenen Namen, `open` = PDF im Browser.
+ */
+export async function sendStoredFile(db: Db, reply: FastifyReply, fileId: string, shownName: string | undefined, open: boolean) {
+  const row = await loadFile(db, fileId);
+  if (!row) return reply.code(404).send({ error: 'Nicht gefunden' });
+  const name = shownName ? renamedFile(shownName, row.name) : row.name;
+  const disposition = open ? inlineDisposition(row.name, name) : contentDisposition(name);
+  const inline = disposition.startsWith('inline;');
+  return (
+    reply
       .header('Content-Type', downloadMime(row.name))
       .header('Content-Disposition', disposition)
       .header('X-Content-Type-Options', 'nosniff')
@@ -312,8 +324,6 @@ export function fileRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
       // `nosniff` ausgeliefert wird (nie als Seite gedeutet); alles andere bleibt Anhang mit Sandbox.
       .header('Content-Security-Policy', inline ? "default-src 'none'; frame-ancestors 'none'" : "default-src 'none'; sandbox")
       .header('Cache-Control', 'private, max-age=86400')
-      .send(row.data);
-  };
-  app.get('/api/files/:file', serve);
-  app.get('/api/files/:file/:name', serve);
+      .send(row.data)
+  );
 }

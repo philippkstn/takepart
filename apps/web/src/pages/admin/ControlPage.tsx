@@ -157,7 +157,7 @@ export default function ControlPage() {
   if (!view) return <FullScreenSpinner />;
   // Punkt am Reiter, wenn dort gerade etwas läuft
   const busyTabs: Record<ControlTab, boolean> = {
-    beamer: !!view.blank || !!view.spotlight || view.showJoin,
+    beamer: !!view.blank || !!view.spotlight || view.showJoin || !!view.rejoin,
     time: !!view.countdown || !!view.state.pause,
     moderation: !!view.picker.shown || !!view.callback || !!activeAnnouncement(view.state.announcement, view.serverTime),
   };
@@ -473,6 +473,21 @@ export default function ControlPage() {
                   >
                     <QrIcon /> {view.showJoin ? 'Beitritt ausblenden' : 'Beitritt zeigen'}
                   </button>
+                  {view.rejoinHint && (
+                    <button
+                      className={`btn btn-small ${view.rejoinHint.enabled ? 'btn-on' : ''}`}
+                      aria-pressed={view.rejoinHint.enabled}
+                      onClick={() => command({ action: 'rejoin-hint', enabled: !view.rejoinHint!.enabled })}
+                      title={
+                        view.rejoinHint.enabled
+                          ? 'Verlieren mehrere die Verbindung, zeigt der Beamer klein QR-Code und Code in der Ecke – klicken, um das für diese Durchführung abzuschalten'
+                          : 'Für diese Durchführung aus – klicken, um den QR-Code bei Verbindungsabbrüchen wieder zu erlauben'
+                      }
+                    >
+                      <QrIcon />{' '}
+                      {view.rejoin ? 'QR-Code in der Ecke ausblenden' : view.rejoinHint.enabled ? 'QR-Code bei Abbrüchen: an' : 'QR-Code bei Abbrüchen: aus'}
+                    </button>
+                  )}
                   <span className="segmented" role="group" aria-label="Bildschirm abdunkeln">
                     <button
                       aria-pressed={blank === 'black'}

@@ -12,6 +12,8 @@ export interface ProtocolShareState {
   names: boolean;
   /** Folienbilder mitgeteilt */
   slides: boolean;
+  /** Dateien der im Lauf freigegebenen Folien zum Herunterladen */
+  files?: boolean;
   /** Läuft automatisch ab (ISO); `null` = nie */
   expiresAt: string | null;
 }
@@ -39,16 +41,25 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
   const queryClient = useQueryClient();
   const [withoutNames, setWithoutNames] = useState(protocol ? !protocol.names : false);
   const [withSlides, setWithSlides] = useState(protocol?.slides ?? false);
+  const [withFiles, setWithFiles] = useState(protocol?.files ?? false);
   const [expiry, setExpiry] = useState<string | null>(protocol?.expiresAt ? dateInput(new Date(protocol.expiresAt)) : null);
   const [busy, setBusy] = useState(false);
   const expired = !!protocol?.expiresAt && new Date(protocol.expiresAt).getTime() <= Date.now();
   const absolute = protocol ? `${location.origin}${protocol.url}` : '';
 
-  const send = async (enabled: boolean, names = !withoutNames, slides = withSlides, until = expiry) => {
+  const send = async (
+    enabled: boolean,
+    { names = !withoutNames, slides = withSlides, files = withFiles, until = expiry }: Partial<{
+      names: boolean;
+      slides: boolean;
+      files: boolean;
+      until: string | null;
+    }> = {},
+  ) => {
     setBusy(true);
     try {
       await api(`/api/runs/${runId}/protocol-share`, {
-        body: { enabled, names, slides, expiresAt: until ? endOfDay(until) : null },
+        body: { enabled, names, slides, files, expiresAt: until ? endOfDay(until) : null },
       });
       await queryClient.invalidateQueries({ queryKey: ['run-results', runId] });
       toast(enabled ? (protocol ? 'Einstellung gespeichert' : 'Link erzeugt') : 'Link zurückgezogen – er funktioniert nicht mehr');
@@ -76,7 +87,8 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
       <p className="protocol-share-warning">
         Anders als die Freigabe der Folien enthält dieser Link alle Kartentexte, Freitexte, Fragen und Gruppen
         {withoutNames ? '' : ' sowie die Namen in Gruppeneinteilung und Q&A'}
-        {withSlides ? ', dazu alle Folien' : ''}. Wer den Link hat, kann alles lesen – nur an Beteiligte weitergeben.
+        {withSlides ? ', dazu alle Folien' : ''}
+        {withFiles ? ' und die freigegebenen Dateien' : ''}. Wer den Link hat, kann alles lesen – nur an Beteiligte weitergeben.
       </p>
       <label className="row small">
         <input
@@ -85,7 +97,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
           disabled={busy}
           onChange={(e) => {
             setWithoutNames(e.target.checked);
-            if (protocol) void send(true, !e.target.checked);
+            if (protocol) void send(true, { names: !e.target.checked });
           }}
         />
         Namen weglassen (Gruppeneinteilung nur mit Anzahl, Fragen ohne Namen)
@@ -97,10 +109,22 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
           disabled={busy}
           onChange={(e) => {
             setWithSlides(e.target.checked);
-            if (protocol) void send(true, !withoutNames, e.target.checked);
+            if (protocol) void send(true, { slides: e.target.checked });
           }}
         />
         Folien einschließen (alle Folien in ihrer Reihenfolge, importierte Folien als Bild)
+      </label>
+      <label className="row small">
+        <input
+          type="checkbox"
+          checked={withFiles}
+          disabled={busy}
+          onChange={(e) => {
+            setWithFiles(e.target.checked);
+            if (protocol) void send(true, { files: e.target.checked });
+          }}
+        />
+        Dateien zum Herunterladen (was im Lauf für die Teilnehmenden freigegeben war)
       </label>
       <div className="protocol-share-expiry small">
         <label className="row">
@@ -111,7 +135,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
             onChange={(e) => {
               const next = e.target.checked ? dateInput(new Date(Date.now() + DEFAULT_EXPIRY_DAYS * 86_400_000)) : null;
               setExpiry(next);
-              if (protocol) void send(true, !withoutNames, withSlides, next);
+              if (protocol) void send(true, { until: next });
             }}
           />
           Link läuft automatisch ab am
@@ -128,7 +152,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
               const next = e.target.value;
               if (!next) return;
               setExpiry(next);
-              if (protocol && next >= dateInput(new Date())) void send(true, !withoutNames, withSlides, next);
+              if (protocol && next >= dateInput(new Date())) void send(true, { until: next });
             }}
           />
         )}

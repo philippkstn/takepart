@@ -1,4 +1,4 @@
-import { downloadItemKey, initialRunState, parseConfig, scheduleCountdown, taskSchedule, type RunState, type Slide } from '@slides/shared';
+import { DEFAULT_REJOIN_HINT, downloadItemKey, initialRunState, parseConfig, scheduleCountdown, taskSchedule, type RunState, type Slide } from '@slides/shared';
 import { describe, expect, it } from 'vitest';
 import { withFileIds } from './files.ts';
 import { publicSlideConfig } from './protocol.ts';
@@ -80,6 +80,7 @@ function snap(state: Partial<RunState> = {}, at = now, list: Slide[] = slides): 
       startedAt: 0,
       handoutToken: null,
       shareSlides: true,
+      rejoinHint: DEFAULT_REJOIN_HINT,
       targetMinutes: null,
       rehearsal: false,
       fakeParticipants: 0,

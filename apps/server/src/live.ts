@@ -2,8 +2,7 @@ import {
   collectInk,
   countLost,
   displayMessage,
-  REJOIN_GRACE_MS,
-  rejoinWanted,
+  nextRejoinChange,
   emptyPendingInk,
   inkEvent,
   nextTaskStepAt,
@@ -210,7 +209,7 @@ export class LiveHub {
     client.ws.on('pong', () => (client.alive = true));
     client.ws.on('close', () => {
       room.clients.delete(client);
-      if (client.role === 'participant' && !client.forgotten) this.markLeft(runId, room, client.participantId);
+      if (client.role === 'participant' && !client.forgotten) this.markLeft(room, client.participantId);
       if (room.clients.size === 0 && !room.timer) {
         if (room.quizTimer) clearTimeout(room.quizTimer);
         if (room.stepTimer) clearTimeout(room.stepTimer);
@@ -229,15 +228,24 @@ export class LiveHub {
     return true;
   }
 
-  /** Letzte Verbindung einer Person zu: Zeitpunkt merken und nach der Schonfrist neu senden */
-  private markLeft(runId: number, room: Room, participantId: number) {
+  /** Letzte Verbindung einer Person zu: Zeitpunkt merken (den Timer stellt `scheduleRejoin` beim Senden) */
+  private markLeft(room: Room, participantId: number) {
     for (const c of room.clients) if (c.role === 'participant' && c.participantId === participantId) return;
     room.left.set(participantId, Date.now());
+  }
+
+  /** Neu senden, sobald jemand als getrennt zu zählen beginnt oder wieder herausfällt (QR-Code an/aus) */
+  private scheduleRejoin(runId: number, room: Room, at: number | null) {
     if (room.rejoinTimer) clearTimeout(room.rejoinTimer);
-    room.rejoinTimer = setTimeout(() => {
-      room.rejoinTimer = null;
-      this.notify(runId, true);
-    }, REJOIN_GRACE_MS + 500);
+    room.rejoinTimer = null;
+    if (at === null) return;
+    room.rejoinTimer = setTimeout(
+      () => {
+        room.rejoinTimer = null;
+        this.notify(runId, true);
+      },
+      Math.max(0, at - Date.now()) + 500,
+    );
   }
 
   private strokes(room: Room): InkStroke[] {
@@ -420,8 +428,11 @@ export class LiveHub {
       }
       // Probelauf: simulierte Testteilnehmende zählen mit (sie haben keine Verbindung)
       const participants = participantIds.size + snap.run.fakeParticipants;
-      const lost = countLost(room.left, participantIds, Date.now());
-      const rejoin = rejoinWanted(lost, participantIds.size + room.left.size);
+      // Wer länger als die eingestellte Zeit weg ist, zählt nicht mehr (gegangen oder neu beigetreten)
+      const maxAge = snap.run.rejoinHint.minutes * 60_000;
+      const now = Date.now();
+      const rejoin = { lost: countLost(room.left, participantIds, now, maxAge), seen: participantIds.size + room.left.size };
+      this.scheduleRejoin(runId, room, nextRejoinChange(room.left, participantIds, now, maxAge));
       const displays = { connected: 0, hidden: 0 };
       for (const c of room.clients) {
         if (c.role !== 'display' || c.ws.readyState !== c.ws.OPEN) continue;
@@ -441,7 +452,7 @@ export class LiveHub {
         } else {
           msg = host ??= JSON.stringify({
             type: 'view',
-            view: hostView(snap, participants, participantIds, displays, { connections, left: room.left }),
+            view: hostView(snap, participants, participantIds, displays, { connections, left: room.left }, rejoin),
           } satisfies ServerMessage);
         }
         c.ws.send(msg);
