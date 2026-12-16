@@ -371,6 +371,7 @@
   margin-bottom: 0.4em;
 }
 .join-code {
+  white-space: nowrap; /* Code „123 456“ nie umbrechen */
   font-size: 2.6em;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -492,6 +493,8 @@
   color: var(--ink-3);
   margin-left: 0.15em;
   vertical-align: super;
+  /* inline-block: die Unterstreichung des meistgenannten Worts läuft nicht unter der Zahl weiter */
+  display: inline-block;
 }
 .sentence-cloud .cloud-word.is-top {
   color: var(--ink);
@@ -1130,6 +1133,7 @@
   font-weight: 600;
 }
 .rejoin-code {
+  white-space: nowrap; /* Code „123 456“ nie umbrechen */
   font-size: 1.6em;
   font-weight: 700;
   letter-spacing: 0.05em;

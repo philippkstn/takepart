@@ -103,9 +103,17 @@
   font-size: 1.45em;
   padding-block: 0.15em;
   margin-block: 0.15em;
+  /* Abstände wie in den übrigen Zeilen (geteilt durch die größere Schrift): Nummer und Name bleiben in ihrer Spalte */
+  padding-inline: calc(0.5em / 1.45);
+  gap: calc(0.6em / 1.45);
+}
+.is-window .turns-stage-list li.is-current .turns-stage-pos {
+  min-width: calc(1.4em / 1.45);
 }
 .is-window .turns-window-more {
   font-size: 0.6em;
+  /* bündig mit den Namen: Innenabstand 0.5 + Nummer 1.05 + Lücke 0.6 (Listenschrift 0.64em) plus Rahmen */
+  padding-left: calc(2.15em * 0.64 / 0.6 + 2px);
 }
 
 /* „Jetzt · Danach“ (in der Statuszeile, siehe .stage-turns) */

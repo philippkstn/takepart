@@ -410,8 +410,7 @@ function ClusterWall({ ctx }: { ctx: Ctx }) {
       {board.groups.map((g) => (
         <Zone key={g.id} className="cluster-group" onDrop={onBoard && assign(g.id)} label={g.name}>
           <h2 className="cluster-name">
-            {g.name} <span className="faint tabular">{g.cards}</span>
-            <TagChips board={board} itemKey={groupKey(g.id)} />
+            {g.name} <span className="faint tabular">{g.cards}</span> <TagChips board={board} itemKey={groupKey(g.id)} />
           </h2>
           <FitList>
             {(groups.get(g.id) ?? []).map((p) => (
@@ -473,8 +472,7 @@ function Mindmap({ ctx }: { ctx: Ctx }) {
             <div key={g.id} className="mindmap-node" style={{ left: `${positions[i]!.x}%`, top: `${positions[i]!.y}%` }}>
               <Zone className="cluster-group" onDrop={onBoard && assign(g.id)} label={g.name}>
                 <h2 className="cluster-name">
-                  {g.name} <span className="faint tabular">{g.cards}</span>
-                  <TagChips board={board} itemKey={groupKey(g.id)} />
+                  {g.name} <span className="faint tabular">{g.cards}</span> <TagChips board={board} itemKey={groupKey(g.id)} />
                 </h2>
                 <FitList>
                   {cards.slice(0, maxCards).map((p) => (
@@ -526,7 +524,7 @@ function Place({ ctx }: { ctx: Ctx }) {
   const showUnplaced = (config.showUnsorted || !!onBoard) && (unplaced.length > 0 || !!onBoard);
   return (
     <div className={`place ${density(board.targets.length)}`}>
-      <div className={`place-grid ${config.yLabel ? 'has-y' : ''}`}>
+      <div className={`place-grid ${config.yLabel ? 'has-y' : ''} ${withTitles ? 'has-titles' : ''}`}>
         {config.yLabel && <span className="place-axis-y">{config.yLabel}</span>}
         <div className="place-lanes">
           {config.lanes.map((lane, l) => (

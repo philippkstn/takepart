@@ -72,6 +72,23 @@
 .is-first .podium-name {
   font-size: 1.9em;
 }
+.podium-more {
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+/* Gleichstand: Namen nebeneinander, kleiner, höchstens zwei Zeilen */
+.podium-name.is-shared {
+  font-size: 1.15em;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.is-first .podium-name.is-shared {
+  font-size: 1.35em;
+}
 .podium-points {
   font-size: 0.95em;
   font-weight: 600;
@@ -79,12 +96,12 @@
 }
 .podium-trophy {
   display: inline-grid;
-  color: var(--accent);
-  margin-bottom: 0.15em;
+  vertical-align: -0.08em;
+  margin-right: 0.15em;
 }
 .podium-trophy svg {
-  width: 1.6em;
-  height: 1.6em;
+  width: 0.8em;
+  height: 0.8em;
 }
 
 .podium-block {

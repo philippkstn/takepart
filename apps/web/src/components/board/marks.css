@@ -15,9 +15,6 @@
   background: var(--surface);
   white-space: nowrap;
 }
-.cluster-name .tag-dist {
-  margin-left: 0.35em;
-}
 .tie-mark {
   font-size: 0.72em;
   font-weight: 600;
@@ -54,8 +51,18 @@
   font-size: 0.8em;
   color: var(--ink-3);
   font-weight: 700;
-  padding: 0.4em 0.6em;
+  /* 0.75em in der kleineren Schrift = 0.6em der Zellen: Kopf und Inhalt beginnen bündig */
+  padding: 0.4em 0.75em;
   border-bottom: 1px solid var(--border-strong);
+}
+/* Kategorien bleiben beim automatischen Durchscrollen stehen (wie .board-table) */
+.stage-results .choose-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--stage-bg, var(--bg));
+  /* bei border-collapse scrollt der Rahmen sonst mit weg */
+  box-shadow: inset 0 -1px var(--border-strong);
 }
 .choose-table th:first-child {
   width: 34%;

@@ -23,6 +23,9 @@ const EXAMPLE: PodiumView = {
   total: 6,
 };
 
+/** Namen je Stufe bei Gleichstand */
+const MAX_NAMES = 3;
+
 /** Reihenfolge auf dem Treppchen: 2 – 1 – 3 (nur vorhandene Stufen) */
 const ORDER = [1, 0, 2];
 const HEIGHT = ['is-first', 'is-second', 'is-third'];
@@ -50,9 +53,7 @@ export function PodiumStage({ slide, podium }: { slide: Extract<PublicSlide, { t
       <div className="podium-head">
         <StageText as="h1" className="stage-title podium-title" field="title" value={slide.config.title} placeholder="Quiz-Finale" />
         {view.total > 0 && (
-          <span className="stage-pill">
-            {example ? 'Beispiel' : `${view.total} ${view.total === 1 ? 'hat' : 'haben'} mitgespielt`}
-          </span>
+          <span className="stage-pill">{example ? 'Beispiel' : `${view.total} ${view.total === 1 ? 'hat' : 'haben'} mitgespielt`}</span>
         )}
       </div>
       {view.total === 0 ? (
@@ -96,21 +97,12 @@ function Step({ index, place, delay }: { index: number; place: PodiumPlace | nul
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ type: 'spring', stiffness: 260, damping: 18 }}
             >
-              {index === 0 && (
-                <motion.span
-                  className="podium-trophy"
-                  initial={{ scale: 0, rotate: -20 }}
-                  animate={{ scale: 1, rotate: 0 }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 14, delay: 0.15 }}
-                >
-                  <Trophy />
-                </motion.span>
-              )}
-              {place.names.map((name) => (
-                <span key={name} className="podium-name">
-                  {name}
-                </span>
-              ))}
+              {/* Gleichstand: Namen in einer Zeile (höchstens zwei Zeilen hoch), ab vier „+ n weitere“ –
+                  sonst wüchse der Stapel über den Titel */}
+              <span className={`podium-name ${place.names.length > 1 ? 'is-shared' : ''}`}>
+                {place.names.slice(0, MAX_NAMES).join(', ')}
+              </span>
+              {place.names.length > MAX_NAMES && <span className="podium-more">+ {place.names.length - MAX_NAMES} weitere gleichauf</span>}
               <AnimatedNumber className="podium-points tabular" value={place.points} />
             </motion.div>
           )}
@@ -122,7 +114,19 @@ function Step({ index, place, delay }: { index: number; place: PodiumPlace | nul
         animate={{ scaleY: 1 }}
         transition={{ duration: 0.55, ease: EASE, delay }}
       >
-        <span className="podium-rank tabular">{place ? `${place.rank}.` : '?'}</span>
+        <span className="podium-rank tabular">
+          {place && index === 0 && (
+            <motion.span
+              className="podium-trophy"
+              initial={{ scale: 0, rotate: -20 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 14, delay: 0.15 }}
+            >
+              <Trophy />
+            </motion.span>
+          )}
+          {place ? `${place.rank}.` : '?'}
+        </span>
       </motion.div>
     </div>
   );

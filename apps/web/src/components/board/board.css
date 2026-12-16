@@ -33,6 +33,8 @@
 .board-card {
   display: grid;
   gap: 0.3em;
+  /* Gleich hohe Karten (Ablage, Raster): Autor und Marken folgen direkt dem Text statt je nach Höhe zu rutschen */
+  align-content: start;
   padding: 0.55em 0.75em;
   border-radius: 0.4em;
   background: var(--surface);
@@ -312,6 +314,10 @@
   font-weight: 700;
   color: var(--ink-3);
 }
+/* Mittig unter den Feldern, nicht unter Feldern + Bahn-Titeln (Spalte 6.5em + Abstand 0.5em, in der kleineren Schrift der Achse) */
+.place-grid.has-titles .place-axis-x {
+  margin-left: calc(7em / 0.72);
+}
 .place-lanes {
   display: grid;
   grid-auto-rows: minmax(0, 1fr);
@@ -490,7 +496,8 @@
   font-size: 0.8em;
   color: var(--ink-3);
   font-weight: 700;
-  padding: 0.4em 0.6em;
+  /* 0.75em in der kleineren Schrift = 0.6em der Zellen: Kopf und Inhalt beginnen bündig */
+  padding: 0.4em 0.75em;
   border-bottom: 1px solid var(--border-strong);
 }
 .board-table td {
@@ -518,6 +525,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  /* Zeilen oben halten: Karten derselben Rasterzeile sind gleich hoch, sonst rutscht der Name je nach Zeilenzahl */
+  align-content: flex-start;
   gap: 0.3em 0.5em;
 }
 /* Der Name hat eine eigene Zeile, Zähler und Kennzeichnungen folgen darunter – sonst quetschen sie ihn in schmalen Feldern */
@@ -571,7 +580,8 @@
 .board-tray {
   --clamp: 2;
   max-height: 4.4em;
-  align-items: flex-start;
+  /* „Ablage“ steht auf der ersten Textzeile der Karten, nicht an ihrer Oberkante */
+  align-items: baseline;
 }
 .board-tray .board-card {
   max-width: 13em;

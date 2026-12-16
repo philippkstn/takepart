@@ -106,6 +106,7 @@
   color: var(--ink-2);
 }
 .pause-join-text strong {
+  white-space: nowrap; /* Code „123 456“ nie umbrechen */
   color: var(--ink);
 }
 .pause-join-qr {
