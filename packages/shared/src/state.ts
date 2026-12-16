@@ -729,6 +729,12 @@ export interface ParticipantTeam {
   members: string[];
 }
 
+/** Links für Teilnehmende nach dem Ende (Folien-Freigabe, Fotoprotokoll ohne Namen) */
+export interface EndedLinks {
+  handoutUrl: string | null;
+  protocolUrl: string | null;
+}
+
 export interface DisplayView {
   kind: 'display';
   run: RunInfo;
@@ -886,7 +892,7 @@ export type DisplayMessage = z.infer<typeof displayMessage>;
 export type ServerMessage =
   | { type: 'view'; view: ParticipantView | DisplayView | HostView }
   | { type: 'error'; message: string }
-  | { type: 'ended'; handoutUrl?: string | null }
+  | ({ type: 'ended' } & Partial<EndedLinks>)
   | { type: 'ink'; event: InkEvent }
   | { type: 'ink-state'; strokes: InkStroke[] }
   /** Nur an Handys: gesammelte Änderungen seit der letzten Sendung (siehe `ink.ts`) */

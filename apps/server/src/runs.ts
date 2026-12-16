@@ -26,6 +26,7 @@ import {
   type HandoutSlide,
   type HostCommand,
   type PublicSlide,
+  type EndedLinks,
   type Slide,
   type SlideConfigs,
   type SlideResults,
@@ -125,6 +126,27 @@ async function stepsWithPodium(db: Db, runId: number, slides: readonly Slide[]):
   );
   for (const p of podiums) steps.set(p.id, Math.min(PODIUM_STEPS, Number(row?.places ?? 0)));
   return steps;
+}
+
+/**
+ * Links, die Teilnehmende nach dem Ende sehen: Folien-Freigabe und – nur ohne Namen und
+ * solange gültig – das geteilte Fotoprotokoll. Auch beim späteren Wiederverbinden (`app.ts`).
+ */
+export async function endedLinks(db: Db, runId: number): Promise<EndedLinks> {
+  const run = await one<{ handout_token: string | null; protocol_token: string | null; protocol_names: number; protocol_expires: Date | null }>(
+    db,
+    `SELECT r.handout_token, r.protocol_token, r.protocol_names, r.protocol_expires
+       FROM runs r JOIN presentations p ON p.id = r.presentation_id
+      WHERE r.id = ? AND p.deleted_at IS NULL`,
+    [runId],
+  );
+  if (!run) return { handoutUrl: null, protocolUrl: null };
+  const protocolOpen =
+    run.protocol_token && !run.protocol_names && (run.protocol_expires === null || run.protocol_expires.getTime() > Date.now());
+  return {
+    handoutUrl: run.handout_token ? `/h/${run.handout_token}` : null,
+    protocolUrl: protocolOpen ? `/p/${run.protocol_token}` : null,
+  };
 }
 
 export function applyCommand(
@@ -577,9 +599,19 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
 
   app.post('/api/runs/:id/end', ownRun, async (request) => {
     const { id } = idParam.parse(request.params);
+    // `protocol`: Fotoprotokoll gleich mit den Teilnehmenden teilen – alle Folien, Beiträge und
+    // freigegebenen Dateien, aber ohne Namen (auch ein schon geteilter Link zeigt danach keine mehr)
+    const { protocol } = z.object({ protocol: z.boolean().default(false) }).parse(request.body ?? {});
+    if (protocol) {
+      await exec(
+        db,
+        `UPDATE runs SET protocol_token = COALESCE(protocol_token, ?), protocol_names = 0, protocol_slides = 1, protocol_files = 1
+          WHERE id = ?`,
+        [randomBytes(24).toString('base64url'), id],
+      );
+    }
     await exec(db, 'UPDATE runs SET ended_at = UTC_TIMESTAMP(3), code = NULL WHERE id = ? AND ended_at IS NULL', [id]);
-    const run = await one<{ handout_token: string | null }>(db, 'SELECT handout_token FROM runs WHERE id = ?', [id]);
-    live.end(id, run?.handout_token ? `/h/${run.handout_token}` : null);
+    live.end(id, await endedLinks(db, id));
     return { ok: true };
   });
 

@@ -15,8 +15,8 @@ import { PhaseBanner } from '../components/participant/PhaseBanner.tsx';
 import { TurnStrip } from '../components/participant/TurnStrip.tsx';
 import { JoinedNotice, WelcomeName } from '../components/participant/Welcome.tsx';
 import { BrandMark, ConnectionBadge, FullScreenSpinner } from '../components/ui.tsx';
-import { errorMessage } from '../lib/api.ts';
-import { AdoptToken, joinRun, writeToken } from '../lib/join.ts';
+import { ApiError, errorMessage } from '../lib/api.ts';
+import { AdoptToken, joinRun, readToken, writeToken } from '../lib/join.ts';
 import { brandStyle } from '../lib/brand.ts';
 import { useLive } from '../lib/live.ts';
 import { useHeaderFit } from '../lib/headerFit.ts';
@@ -54,6 +54,10 @@ export default function ParticipantPage({ code }: { code: string }) {
     try {
       setToken(await joinRun(code));
     } catch (err) {
+      // Code beendet, aber dieses Gerät war dabei: mit dem gemerkten Token verbinden – der Server
+      // antwortet mit „beendet“ und den Links zum Nachlesen (Fotoprotokoll, Freigabe)
+      const stored = readToken(code);
+      if (err instanceof ApiError && err.status === 404 && stored) return setToken(stored);
       setJoinError(errorMessage(err));
     }
   }, [code]);
@@ -75,7 +79,7 @@ export default function ParticipantPage({ code }: { code: string }) {
     offset,
     ink,
     send,
-    handoutUrl: endedHandout,
+    ended,
   } = useLive<ParticipantView>(token ? `token=${encodeURIComponent(token)}` : null);
   // Sichtbarkeit melden: Verdeckte Tabs bekommen keine Zeichnungen, beim Zurückkehren den Stand
   const open = status === 'open';
@@ -86,7 +90,7 @@ export default function ParticipantPage({ code }: { code: string }) {
     document.addEventListener('visibilitychange', report);
     return () => document.removeEventListener('visibilitychange', report);
   }, [open, send]);
-  const handoutUrl = endedHandout ?? view?.handoutUrl ?? null;
+  const handoutUrl = ended.handoutUrl ?? view?.handoutUrl ?? null;
   const headerRef = useHeaderFit<HTMLElement>();
   usePreload(view?.preload ?? []);
 
@@ -118,10 +122,20 @@ export default function ParticipantPage({ code }: { code: string }) {
           <div className="card card-pad stack anim-rise" style={{ textAlign: 'center' }}>
             <h1>Danke fürs Mitmachen!</h1>
             <p className="muted">Diese Präsentation ist beendet.</p>
-            {handoutUrl && (
-              <Link className="btn btn-primary" to={handoutUrl}>
-                Folien &amp; Ergebnisse ansehen
-              </Link>
+            {/* Fotoprotokoll (alle Folien und Beiträge, ohne Namen) zuerst; die knappe Freigabe nur ohne es */}
+            {ended.protocolUrl ? (
+              <>
+                <p className="small muted">Alle Folien, Ergebnisse und Beiträge zum Nachlesen – ohne Namen.</p>
+                <Link className="btn btn-primary" to={ended.protocolUrl}>
+                  Fotoprotokoll ansehen
+                </Link>
+              </>
+            ) : (
+              handoutUrl && (
+                <Link className="btn btn-primary" to={handoutUrl}>
+                  Folien &amp; Ergebnisse ansehen
+                </Link>
+              )
             )}
             <Link className="btn" to="/">
               Zur Startseite

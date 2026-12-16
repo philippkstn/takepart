@@ -10,6 +10,7 @@ import {
   type InkEvent,
   type InkStroke,
   type PendingInk,
+  type EndedLinks,
   type ServerMessage,
 } from '@slides/shared';
 import type { FastifyBaseLogger } from 'fastify';
@@ -376,10 +377,10 @@ export class LiveHub {
   }
 
   /** Alle Verbindungen einer beendeten Durchführung informieren und schließen. */
-  end(runId: number, handoutUrl: string | null = null) {
+  end(runId: number, links: EndedLinks = { handoutUrl: null, protocolUrl: null }) {
     const room = this.rooms.get(runId);
     if (!room) return;
-    const msg = JSON.stringify({ type: 'ended', handoutUrl } satisfies ServerMessage);
+    const msg = JSON.stringify({ type: 'ended', ...links } satisfies ServerMessage);
     for (const c of room.clients) {
       if (c.role === 'host') continue;
       c.ws.send(msg);

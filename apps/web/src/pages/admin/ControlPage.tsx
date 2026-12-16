@@ -197,12 +197,11 @@ export default function ControlPage() {
   };
 
   const end = () => (view.rehearsal ? setEndingRehearsal(true) : setEndOpen(true));
-  /** Beenden – auf Wunsch vorher Folien und Ergebnisse freigeben (dann erreicht der Link die Handys noch) */
-  const finish = async (handout: boolean) => {
+  /** Beenden – auf Wunsch mit Fotoprotokoll ohne Namen für die Teilnehmenden (der Server teilt es vor dem Ende, so erreicht der Link sie noch) */
+  const finish = async (protocol: boolean) => {
     setEnding(true);
     try {
-      if (handout && !view.handoutUrl) await api(`/api/runs/${runId}/handout`, { body: { enabled: true } });
-      await api(`/api/runs/${runId}/end`, { body: {} });
+      await api(`/api/runs/${runId}/end`, { body: { protocol } });
       navigate(`/admin/runs/${runId}`);
     } catch (err) {
       toast(errorMessage(err), 'error');
@@ -224,7 +223,7 @@ export default function ControlPage() {
       <ConnectionBadge status={status} />
       {keys.help && <PresenterKeysHelp onClose={keys.closeHelp} />}
       {endingRehearsal && <EndRehearsalDialog onClose={() => setEndingRehearsal(false)} onEnd={endRehearsal} />}
-      {endOpen && <EndRunDialog released={!!view.handoutUrl} ending={ending} onClose={() => !ending && setEndOpen(false)} onEnd={finish} />}
+      {endOpen && <EndRunDialog ending={ending} onClose={() => !ending && setEndOpen(false)} onEnd={finish} />}
       <header className="control-head">
         {/* Zurück in den Editor – mit der gerade gezeigten Folie ausgewählt */}
         <Link
@@ -1442,17 +1441,15 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
 
 /** Durchführung beenden – mit der Möglichkeit, Folien und Ergebnisse gleich freizugeben */
 function EndRunDialog({
-  released,
   ending,
   onClose,
   onEnd,
 }: {
-  released: boolean;
   ending: boolean;
   onClose: () => void;
-  onEnd: (handout: boolean) => void;
+  onEnd: (protocol: boolean) => void;
 }) {
-  const [handout, setHandout] = useState(true);
+  const [protocol, setProtocol] = useState(true);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', key);
@@ -1463,26 +1460,21 @@ function EndRunDialog({
       <div className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
         <h2 id="end-run-title">Durchführung beenden?</h2>
         <p className="muted">Teilnehmende können danach nicht mehr antworten. Die Ergebnisse bleiben gespeichert.</p>
-        {released ? (
-          <p className="small muted">
-            <Check size={14} aria-hidden /> Folien und Ergebnisse sind freigegeben – die Teilnehmenden sehen den Link nach dem Ende.
-          </p>
-        ) : (
-          <label className="switch small">
-            <input type="checkbox" checked={handout} disabled={ending} onChange={(e) => setHandout(e.target.checked)} />
-            <span>
-              Folien und Ergebnisse freigeben
-              <span className="faint" style={{ display: 'block' }}>
-                Die Teilnehmenden sehen nach dem Ende einen Link dazu – ohne Namen, Freitexte und Fragen.
-              </span>
+        <label className="switch small">
+          <input type="checkbox" checked={protocol} disabled={ending} onChange={(e) => setProtocol(e.target.checked)} />
+          <span>
+            Fotoprotokoll mit den Teilnehmenden teilen
+            <span className="faint" style={{ display: 'block' }}>
+              Alle Folien, Ergebnisse, Beiträge und freigegebenen Dateien – ohne Namen. Die Teilnehmenden sehen nach dem Ende einen Link;
+              zurückziehen im Archiv.
             </span>
-          </label>
-        )}
+          </span>
+        </label>
         <div className="actions">
           <button className="btn btn-ghost" onClick={onClose} disabled={ending}>
             Abbrechen
           </button>
-          <button className="btn btn-danger-solid" autoFocus onClick={() => onEnd(!released && handout)} disabled={ending}>
+          <button className="btn btn-danger-solid" autoFocus onClick={() => onEnd(protocol)} disabled={ending}>
             <BusyIcon busy={ending}>
               <Square fill="currentColor" />
             </BusyIcon>{' '}

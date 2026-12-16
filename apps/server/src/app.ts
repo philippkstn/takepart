@@ -6,7 +6,7 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { ZodError, z } from 'zod';
-import { EDIT_CLIENT_PATTERN } from '@slides/shared';
+import { EDIT_CLIENT_PATTERN, type ServerMessage } from '@slides/shared';
 import { assetRoutes, deleteAllOrphanAssets } from './assets.ts';
 import { deleteOrphanFiles, fileRoutes } from './files.ts';
 import { accessTo, hasAccess } from './access.ts';
@@ -34,7 +34,7 @@ import { rehearsalRoutes, simulateRehearsals } from './rehearsal.ts';
 import { shareRoutes } from './shares.ts';
 import { isIndexable, linkPreview, renderIndex, seoRoutes, sharedLink } from './seo.ts';
 import { protocolRoutes } from './protocol.ts';
-import { handoutData, runRoutes } from './runs.ts';
+import { endedLinks, handoutData, runRoutes } from './runs.ts';
 import { transferRoutes } from './transfer.ts';
 import { userRoutes } from './users.ts';
 import { autoVersions, versionRoutes } from './versions.ts';
@@ -244,7 +244,17 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
 
     if (q.data.token) {
       const p = await participantByToken(db, q.data.token);
-      if (!p) return reject(4001, 'Unbekannt oder beendet');
+      if (!p) {
+        // Beendet: wer wiederkommt (Seite neu geladen, später), bekommt die Links zum Nachlesen
+        const ended = await one<{ run_id: number }>(
+          db,
+          'SELECT p.run_id FROM participants p JOIN runs r ON r.id = p.run_id WHERE p.token = ? AND r.ended_at IS NOT NULL',
+          [q.data.token],
+        );
+        if (!ended) return reject(4001, 'Unbekannt oder beendet');
+        socket.send(JSON.stringify({ type: 'ended', ...(await endedLinks(db, ended.run_id)) } satisfies ServerMessage));
+        return socket.close(1000, 'Beendet');
+      }
       const client = { ws: socket, role: 'participant' as const, participantId: p.id, alive: true, hidden: false };
       if (!live.attach(p.runId, client)) return reject(1013, 'Zu viele Verbindungen');
       // Handys melden nur, ob ihr Tab sichtbar ist (Laserpointer/Zeichnungen nur an sichtbare)

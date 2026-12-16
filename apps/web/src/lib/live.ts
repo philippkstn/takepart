@@ -1,4 +1,4 @@
-import type { DisplayMessage, InkEvent, InkStroke, ServerMessage } from '@slides/shared';
+import type { DisplayMessage, EndedLinks, InkEvent, InkStroke, ServerMessage } from '@slides/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
@@ -52,11 +52,12 @@ export function useLive<V>(query: string | null): {
   sendInk: (event: InkEvent) => void;
   /** Beamer und Handys: Sichtbarkeit des Fensters bzw. Tabs melden */
   send: (message: DisplayMessage) => void;
-  handoutUrl: string | null;
+  /** Nach dem Ende: Links zum Nachlesen (Folien-Freigabe, Fotoprotokoll ohne Namen) */
+  ended: EndedLinks;
 } {
   const [view, setView] = useState<V | null>(null);
   const [ink, setInk] = useState<InkState>({ strokes: [], pointer: null });
-  const [handoutUrl, setHandoutUrl] = useState<string | null>(null);
+  const [ended, setEnded] = useState<EndedLinks>({ handoutUrl: null, protocolUrl: null });
   const socketRef = useRef<WebSocket | null>(null);
   const sendInk = useCallback((event: InkEvent) => {
     const ws = socketRef.current;
@@ -99,7 +100,7 @@ export function useLive<V>(query: string | null): {
           setView(msg.view as V);
         } else if (msg.type === 'ended') {
           stopped = true;
-          setHandoutUrl(msg.handoutUrl ?? null);
+          setEnded({ handoutUrl: msg.handoutUrl ?? null, protocolUrl: msg.protocolUrl ?? null });
           setStatus('ended');
         } else if (msg.type === 'ink') {
           setInk((s) => applyInk(s, msg.event));
@@ -146,7 +147,7 @@ export function useLive<V>(query: string | null): {
     };
   }, [query]);
 
-  return { view, status, offset, ink, sendInk, send, handoutUrl };
+  return { view, status, offset, ink, sendInk, send, ended };
 }
 
 /** Restzeit bis zu einem Server-Zeitpunkt, sekündlich aktualisiert. */
