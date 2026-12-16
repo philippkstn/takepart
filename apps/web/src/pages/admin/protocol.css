@@ -100,8 +100,9 @@
   gap: 12px;
   align-items: start;
 }
+/* auto-fit: wenige Gruppen teilen sich die ganze Breite (auto-fill ließe rechts leere Spalten) */
 .protocol-columns.is-auto {
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 .protocol-column {
   background: var(--surface-2);
@@ -131,12 +132,15 @@
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 8px;
 }
+/* Breite Spalten (wenige Gruppen) legen ihre Karten nebeneinander, schmale untereinander */
 .protocol-column .protocol-notes {
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
 }
 .protocol-note {
   display: grid;
   gap: 4px;
+  /* Gestreckte Zeilen: Name bleibt direkt unter dem Text */
+  align-content: start;
   padding: 10px 12px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -208,10 +212,27 @@
     border: 0;
     border-radius: 0;
     padding: 0;
-    break-after: page;
   }
   .protocol-cover {
     min-height: 0;
+    break-after: page;
+  }
+  /* Kurze Übungen teilen sich eine Seite; was nicht mehr ganz passt, beginnt auf der
+     nächsten (zu lange werden trotzdem umbrochen). Folienseiten stehen allein. */
+  .protocol-page {
+    break-inside: avoid;
+  }
+  .protocol-page + .protocol-page {
+    margin-top: 10mm;
+  }
+  .protocol-page.is-slide,
+  .protocol-page:has(.protocol-slide) {
+    break-before: page;
+    break-after: page;
+    margin-top: 0;
+  }
+  .protocol-page:has(.protocol-slide) + .protocol-page {
+    margin-top: 0;
   }
   /* Flächen und Rahmen auch beim Drucken zeigen */
   .protocol-column,

@@ -16,6 +16,7 @@ export function pdfFileName(kind: string, title: string, date: string | Date): s
 export function PdfButton({
   root,
   sections,
+  pack,
   title,
   fileName,
   className = 'btn btn-primary',
@@ -25,6 +26,8 @@ export function PdfButton({
   root: string;
   /** Seiten relativ zur Wurzel (Standard: direkte `section`-Kinder) */
   sections?: string;
+  /** Kurze Seiten auf eine PDF-Seite packen, außer denen zu `alone` (Selektor) */
+  pack?: { alone: string };
   /** Titel in den PDF-Eigenschaften */
   title: string;
   fileName: string;
@@ -43,7 +46,7 @@ export function PdfButton({
       const images = [...el.querySelectorAll<HTMLImageElement>('img')];
       await Promise.race([Promise.all(images.map((img) => img.decode().catch(() => undefined))), new Promise((r) => setTimeout(r, 5000))]);
       const { pagesPdf, saveBlob } = await import('../lib/pagePdf.ts');
-      const blob = await pagesPdf(el, { sections, title }, (done, total) => setProgress({ done, total }));
+      const blob = await pagesPdf(el, { sections, title, pack }, (done, total) => setProgress({ done, total }));
       saveBlob(blob, fileName);
     } catch (err) {
       console.error(err);

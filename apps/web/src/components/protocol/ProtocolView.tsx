@@ -133,9 +133,20 @@ export function PrintButton({ className = 'btn' }: { className?: string }) {
 /** Dateiname: „Fotoprotokoll – Titel – 15.12.2026.pdf“ */
 export const protocolFileName = (run: Pick<ProtocolData, 'title' | 'startedAt'>) => pdfFileName('Fotoprotokoll', run.title, run.startedAt);
 
+/** Deckblatt und Seiten mit Folie bleiben im PDF allein, kurze Übungen teilen sich Seiten */
+const PROTOCOL_PACK = { alone: '.protocol-cover, :has(.protocol-slide)' };
+
 /** PDF des Fotoprotokolls herunterladen (alle `.protocol > section`) */
 export function PdfButton({ run, className }: { run: Pick<ProtocolData, 'title' | 'startedAt'>; className?: string }) {
-  return <PdfDownload root=".protocol" title={`Fotoprotokoll – ${run.title}`} fileName={protocolFileName(run)} className={className} />;
+  return (
+    <PdfDownload
+      root=".protocol"
+      pack={PROTOCOL_PACK}
+      title={`Fotoprotokoll – ${run.title}`}
+      fileName={protocolFileName(run)}
+      className={className}
+    />
+  );
 }
 
 /**
