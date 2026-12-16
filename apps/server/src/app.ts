@@ -322,7 +322,8 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
     app.get('/', (_request, reply) => html(reply, homeHtml));
     // Single-Page-App: alle unbekannten Pfade außerhalb von /api liefern index.html (mit noindex).
     app.setNotFoundHandler((request, reply) => {
-      if (request.method !== 'GET' || request.url.startsWith('/api/') || request.url === '/ws') {
+      // HEAD wie GET (Link-Prüfer, Crawler fragen damit an), Node lässt den Inhalt weg
+      if ((request.method !== 'GET' && request.method !== 'HEAD') || request.url.startsWith('/api/') || request.url === '/ws') {
         return reply.code(404).send({ error: 'Nicht gefunden' });
       }
       // Geteilte Links (Teilnahme, Freigabe, Fotoprotokoll) bekommen eine eigene Vorschau

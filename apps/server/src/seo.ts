@@ -1,4 +1,4 @@
-import { ABOUT, featureLine } from '@slides/shared';
+import { ABOUT, featureGroups, featureLine } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Config } from './config.ts';
 
@@ -55,16 +55,16 @@ export function llmsTxt(config: LinkConfig): string {
     '',
     `> ${ABOUT.description}`,
     '',
-    '## Funktionen',
+    ...featureGroups().flatMap((g) => [`## ${g.title}`, '', ...g.features.map((f) => `- ${featureLine(f)}`), '']),
+    '## Häufige Fragen',
     '',
-    ...ABOUT.features.map((f) => `- ${featureLine(f)}`),
-    '',
+    ...ABOUT.faq.flatMap((item) => [`### ${item.q}`, '', item.a, '']),
     '## Betrieb',
     '',
     `- ${ABOUT.presenters}`,
     `- ${ABOUT.selfHosting}`,
-    '- Vortragende melden sich mit Passkey oder Passwort an; Teilnehmende brauchen kein Konto.',
-    '- Keine externen Dienste, kein Tracking.',
+    '- Teilnehmende brauchen kein Konto und keine App.',
+    '- Kein Tracking, keine Werbung.',
     '',
     '## Links',
     '',
@@ -73,12 +73,16 @@ export function llmsTxt(config: LinkConfig): string {
   ].join('\n');
 }
 
-/** JSON-LD; `<` maskiert, damit kein Text das Skript-Element beenden kann. */
+/**
+ * JSON-LD: die Anwendung plus die häufigen Fragen, die sichtbar auf der Startseite
+ * stehen (FAQPage nur mit sichtbaren Inhalten). `<` maskiert, damit kein Text das
+ * Skript-Element beenden kann.
+ */
 function jsonLd(config: LinkConfig): string {
   const origin = originOf(config);
-  const data = {
-    '@context': 'https://schema.org',
+  const app = {
     '@type': 'WebApplication',
+    '@id': `${origin}/#app`,
     name: ABOUT.name,
     alternateName: ABOUT.title,
     description: ABOUT.description,
@@ -91,11 +95,22 @@ function jsonLd(config: LinkConfig): string {
     inLanguage: 'de',
     isAccessibleForFree: true,
     license: 'https://www.gnu.org/licenses/agpl-3.0.html',
-    codeRepository: config.SOURCE_URL,
+    // Quellcode als zugehörige Seite (`codeRepository` gibt es nur bei SoftwareSourceCode)
+    sameAs: [config.SOURCE_URL],
     featureList: ABOUT.features.map(featureLine),
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
   };
-  return JSON.stringify(data).replace(/</g, '\\u003c');
+  const faq = {
+    '@type': 'FAQPage',
+    '@id': `${origin}/#faq`,
+    inLanguage: 'de',
+    mainEntity: ABOUT.faq.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  };
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': [app, faq] }).replace(/</g, '\\u003c');
 }
 
 /** Platzhalter in `apps/web/index.html`; im Vite-Entwicklungsserver ein unsichtbarer Kommentar. */
@@ -154,7 +169,7 @@ export function linkPreview(path: string, link: ReturnType<typeof sharedLink>, t
         path,
       };
     default:
-      return { title: ABOUT.name, description: ABOUT.description, path };
+      return { title: ABOUT.name, description: ABOUT.summary, path };
   }
 }
 
@@ -207,10 +222,11 @@ export function renderIndex(template: string, config: LinkConfig, page: 'home' |
   }
   const url = `${origin}/`;
   const t = escapeHtml(ABOUT.title);
-  const d = escapeHtml(ABOUT.description);
+  // Meta-Beschreibung kurz (Suchergebnis schneidet bei ~155 Zeichen ab), JSON-LD/llms.txt ausführlich
+  const d = escapeHtml(ABOUT.summary);
   const head = [
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
-    ...previewTags(origin, ABOUT.title, ABOUT.description, url),
+    ...previewTags(origin, ABOUT.title, ABOUT.summary, url),
     `<script type="application/ld+json">${jsonLd(config)}</script>`,
   ].join('\n    ');
   // Gleiche Klassen wie die Startseite: Der Text steht dort, wo React ihn gleich wieder zeigt.
@@ -219,9 +235,12 @@ export function renderIndex(template: string, config: LinkConfig, page: 'home' |
     '<div class="p-shell takepart-scope home-page">',
     '<header class="home-top"><span class="home-brand"><span class="display-font">TakePart</span></span>',
     '<a class="home-top-link" href="/login">Für Vortragende</a></header>',
-    `<main class="home-hero"><div class="home-intro"><h1 class="home-title">${escapeHtml(ABOUT.tagline)}</h1><p class="home-lead">${escapeHtml(ABOUT.lead)}</p><p>${d}</p></div></main>`,
+    `<main class="home-hero"><div class="home-intro"><h1 class="home-title">${escapeHtml(ABOUT.tagline)}</h1><p class="home-lead">${escapeHtml(ABOUT.lead)}</p></div></main>`,
     `<section class="home-section"><h2>So läuft’s</h2><ol class="home-steps">${ABOUT.steps.map((s) => item(s.title, s.text)).join('')}</ol></section>`,
-    `<section class="home-section"><h2>Funktionen</h2><ul class="home-features">${ABOUT.features.map((f) => item(f.title, f.text)).join('')}</ul></section>`,
+    ...featureGroups().map(
+      (g) => `<section class="home-section"><h2>${escapeHtml(g.title)}</h2><ul class="home-features">${g.features.map((f) => item(f.title, f.text)).join('')}</ul></section>`,
+    ),
+    `<section class="home-section"><h2>Häufige Fragen</h2><dl class="home-faq">${ABOUT.faq.map((f) => `<div><dt>${escapeHtml(f.q)}</dt><dd>${escapeHtml(f.a)}</dd></div>`).join('')}</dl></section>`,
     `<section class="home-section home-presenters"><h2>Für Vortragende</h2><div class="home-presenter-text"><p>${escapeHtml(ABOUT.presenters)}</p>`,
     `<p>${escapeHtml(ABOUT.selfHosting)} <a href="${escapeHtml(config.SOURCE_URL)}">Quellcode</a></p></div></section>`,
     '</div>',

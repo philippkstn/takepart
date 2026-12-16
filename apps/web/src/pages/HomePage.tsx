@@ -1,5 +1,26 @@
-import { ABOUT, type AboutFeature } from '@slides/shared/about';
-import { ArrowRight, BarChart3, MessageCircleQuestion, Presentation, StickyNote, Trophy, Users, type LucideIcon } from 'lucide-react';
+import { ABOUT, featureGroups, type AboutFeature } from '@slides/shared/about';
+import {
+  ArrowRight,
+  BarChart3,
+  Camera,
+  Coffee,
+  Database,
+  FileDown,
+  FlaskConical,
+  Hand,
+  LayoutTemplate,
+  Link2,
+  ListChecks,
+  MessageCircleQuestion,
+  Presentation,
+  QrCode,
+  RefreshCw,
+  StickyNote,
+  Trophy,
+  Users,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -16,15 +37,28 @@ const FEATURE_ICONS: Record<AboutFeature['id'], LucideIcon> = {
   vote: BarChart3,
   qa: MessageCircleQuestion,
   quiz: Trophy,
+  slides: Presentation,
+  sync: RefreshCw,
+  join: QrCode,
   board: StickyNote,
   teams: Users,
-  import: Presentation,
+  tasks: ListChecks,
+  files: FileDown,
+  pause: Coffee,
+  moderation: Hand,
+  templates: LayoutTemplate,
+  rehearsal: FlaskConical,
+  collab: UsersRound,
+  protocol: Camera,
+  handout: Link2,
+  export: Database,
 };
 
 /**
  * Startseite: oben der Beitritt per Code (Hauptaufgabe) neben einer Vorschau der
- * Bühne, darunter kurz erklärt, wie es läuft und was geht (Texte: shared/about.ts,
- * dieselben stehen im ausgelieferten HTML, siehe server/seo.ts).
+ * Bühne, darunter kurz erklärt, wie es läuft, was im Vortrag, im Workshop und
+ * davor/danach geht, häufige Fragen (Texte: shared/about.ts, dieselben stehen im
+ * ausgelieferten HTML, siehe server/seo.ts).
  */
 export function HomePage() {
   const navigate = useNavigate();
@@ -114,20 +148,34 @@ export function HomePage() {
         </ol>
       </section>
 
-      <section className="home-section" aria-labelledby="home-features">
-        <h2 id="home-features">Funktionen</h2>
-        <ul className="home-features">
-          {ABOUT.features.map((f) => {
-            const Icon = FEATURE_ICONS[f.id];
-            return (
-              <li key={f.id}>
-                <Icon className="home-feature-icon" aria-hidden />
-                <h3>{f.title}</h3>
-                <p>{f.text}</p>
-              </li>
-            );
-          })}
-        </ul>
+      {featureGroups().map((g) => (
+        <section key={g.id} className="home-section" aria-labelledby={`home-${g.id}`}>
+          <h2 id={`home-${g.id}`}>{g.title}</h2>
+          <ul className="home-features">
+            {g.features.map((f) => {
+              const Icon = FEATURE_ICONS[f.id];
+              return (
+                <li key={f.id}>
+                  <Icon className="home-feature-icon" aria-hidden />
+                  <h3>{f.title}</h3>
+                  <p>{f.text}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+
+      <section className="home-section" aria-labelledby="home-faq">
+        <h2 id="home-faq">Häufige Fragen</h2>
+        <dl className="home-faq">
+          {ABOUT.faq.map((item) => (
+            <div key={item.q}>
+              <dt>{item.q}</dt>
+              <dd>{item.a}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <section className="home-section home-presenters" aria-labelledby="home-presenters">

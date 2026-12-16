@@ -93,14 +93,14 @@ describe('ausgeliefertes HTML', () => {
     expect(html).not.toContain('content="alt"');
     expect(html).not.toContain(HEAD_MARK);
     const ld = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1];
-    const data = JSON.parse(ld ?? '{}');
-    expect(data).toMatchObject({
-      '@type': 'WebApplication',
+    const graph = JSON.parse(ld ?? '{}')['@graph'] as Record<string, unknown>[];
+    const app = graph.find((node) => node['@type'] === 'WebApplication');
+    expect(app).toMatchObject({
       inLanguage: 'de',
       isAccessibleForFree: true,
       url: 'https://takepart.example.org/',
+      sameAs: ['https://example.org/code'],
     });
-    expect(data.codeRepository).toBe('https://example.org/code');
     expect(html).toMatch(/<div id="root">.*<h1 class="home-title">Interaktive Vorträge und Workshops<\/h1>.*<\/div>/s);
     expect(html).not.toContain('noindex');
   });
@@ -158,7 +158,7 @@ describe('Routen', () => {
     const sitemap = await app.inject('/sitemap.xml');
     expect(sitemap.headers['content-type']).toBe('application/xml; charset=utf-8');
     const llms = await app.inject('/llms.txt');
-    expect(llms.body).toContain('## Funktionen');
+    expect(llms.body).toContain('## Im Workshop');
     await app.close();
   });
 });

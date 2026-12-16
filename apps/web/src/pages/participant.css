@@ -59,8 +59,9 @@
 }
 /* ───────────── Startseite (HomePage.tsx; ausgeliefertes HTML mit denselben Klassen, server/seo.ts) ───────────── */
 .home-page {
-  /* Kopf, Hero, drei Abschnitte – den Rest der Höhe nimmt die Fußzeile */
-  grid-template-rows: repeat(5, auto) 1fr;
+  /* Kopf, Hero, sechs Abschnitte (Ablauf, drei Funktionsgruppen, Fragen, Vortragende) –
+     den Rest der Höhe nimmt die Fußzeile */
+  grid-template-rows: repeat(8, auto) 1fr;
   --home-width: 1080px;
 }
 .home-page > .site-footer {
@@ -228,6 +229,21 @@
   color: var(--ink-2);
   stroke-width: 1.75;
 }
+.home-faq {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 32px;
+}
+.home-faq dt {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.home-faq dd {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
 .home-presenters {
   grid-template-columns: 220px minmax(0, 1fr) auto;
   align-items: start;
@@ -269,7 +285,8 @@
 }
 @media (max-width: 520px) {
   .home-steps,
-  .home-features {
+  .home-features,
+  .home-faq {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
