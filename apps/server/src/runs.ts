@@ -47,7 +47,7 @@ import { snapshotVersion } from './versions.ts';
 import { applyTeamsCommand, isTeamsCommand, placeLatecomersOnEnter, teamName } from './teams.ts';
 import { applyPauseCommand, endPause, startSlidePause } from './pause.ts';
 import { applyModerationCommand, isModerationCommand } from './moderation.ts';
-import { applyTurnsCommand, isTurnsCommand } from './turns.ts';
+import { applyTurnsCommand, isTurnsCommand, roundStep } from './turns.ts';
 import { applyBreakoutCommand } from './breakout.ts';
 import { applyTaskHelpCommand } from './tasks.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
@@ -446,6 +446,14 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
         if (isTurnsCommand(cmd)) {
           await saveRunState(db, id, await applyTurnsCommand(db, id, run.state, slides, cmd));
           return;
+        }
+        if (cmd.action === 'step') {
+          // Laufende Runde reihum: „Weiter“ ruft die nächste Person auf, nicht die nächste Folie
+          const round = await roundStep(db, id, run.state, cmd.delta);
+          if (round) {
+            await saveRunState(db, id, round);
+            return;
+          }
         }
         if (cmd.action === 'board') {
           const slide = slides.find((s) => s.id === cmd.slideId);

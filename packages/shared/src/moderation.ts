@@ -238,6 +238,18 @@ export function stepTurn(turns: TurnsState, delta: number): TurnsState {
   return { ...turns, current: next };
 }
 
+/**
+ * Blättern während einer laufenden Runde (Presenter, Pfeiltasten, „Weiter“ im Steuerpult):
+ * „Weiter“ wählt die nächste Person, nach der letzten endet die Runde; „Zurück“ geht zur
+ * vorigen Person. `null` = die Runde nimmt den Schritt nicht, es wird normal geblättert
+ * (keine Runde, oder „Zurück“ bei der ersten Person).
+ */
+export function stepRound(turns: TurnsState, delta: number): TurnsState | null {
+  if (turns.current === null || turns.order.length === 0) return null;
+  if (delta < 0 && turns.current === 0) return null;
+  return stepTurn(turns, delta);
+}
+
 /** Person um `delta` Plätze verschieben; „dran“ bleibt bei derselben Person */
 export function moveTurn(turns: TurnsState, participantId: number, delta: number): TurnsState {
   const i = turns.order.indexOf(participantId);

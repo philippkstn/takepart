@@ -1586,6 +1586,34 @@ fieldset.schedule-fields {
   background: rgb(255 255 255 / 78%);
 }
 
+/* QR-Code zum Wiedereinstieg auf dem Beamer: Ausblenden direkt an der Vorschau (unten rechts, wo die Ecke liegt) */
+.rejoin-hide {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 41;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  cursor: pointer;
+}
+.rejoin-hide:hover {
+  border-color: var(--accent);
+}
+.rejoin-hide svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* ───────────── Kartenwand im Steuerpult ───────────── */
 
 .select-small {
@@ -2636,4 +2664,12 @@ a.download-open-name:hover {
 }
 .rejoin-settings .select {
   width: auto;
+}
+
+/* Weiter während einer Runde reihum: Name der nächsten Person, lange Namen gekürzt */
+.control-next-name {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

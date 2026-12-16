@@ -166,6 +166,10 @@ export default function ControlPage() {
   const slide = view.slide;
   const build = view.display.buildStep;
   const builds = slide ? buildSteps(slide) : 0;
+  // Laufende Runde reihum: Weiter/Zurück wählen Personen (wie `stepRound` auf dem Server)
+  const round = view.turnsHost.current !== null && view.turnsHost.order.length > 0 && !view.blank && !view.pause ? view.turnsHost : null;
+  const roundNext = round ? (round.order[round.current! + 1]?.name ?? null) : null;
+  const roundBack = !!round && round.current! > 0;
   const blank = view.display.blank;
   const ended = view.run.ended;
 
@@ -413,6 +417,16 @@ export default function ControlPage() {
                       {blank === 'black' ? 'Beamer schwarz' : 'Beamer weiß'} · zurück mit B, W oder Weiter
                     </button>
                   )}
+                  {view.rejoin && !blank && (
+                    // Liegt auf der Ecke, in der der Beamer den QR-Code zeigt – ein Klick blendet ihn für diese Durchführung aus
+                    <button
+                      className="rejoin-hide"
+                      onClick={() => command({ action: 'rejoin-hint', enabled: false })}
+                      title={`${view.rejoinHint?.lost ?? 0} Personen haben die Verbindung verloren – der Beamer zeigt den QR-Code zum Wiedereinstieg. Wieder einschalten im Reiter Beamer.`}
+                    >
+                      <EyeOff /> QR-Code ausblenden
+                    </button>
+                  )}
                 </>
               }
             />
@@ -421,8 +435,9 @@ export default function ControlPage() {
             <button
               className="btn btn-large"
               onClick={() => step(-1)}
-              disabled={ended || (!canStep(view, -1) && build === 0)}
-              aria-label="Zurück"
+              disabled={ended || (!roundBack && !canStep(view, -1) && build === 0)}
+              aria-label={roundBack ? 'Vorige Person' : 'Zurück'}
+              title={roundBack ? 'Vorige Person der Runde' : undefined}
             >
               <ChevronLeft />
             </button>
@@ -439,10 +454,11 @@ export default function ControlPage() {
             <button
               className="btn btn-large btn-ink control-next"
               onClick={() => step(1)}
-              disabled={ended || (!canStep(view, 1) && build >= builds)}
-              aria-label={build < builds ? 'Nächste Animation' : 'Nächste Folie'}
+              disabled={ended || (!round && !canStep(view, 1) && build >= builds)}
+              aria-label={round ? (roundNext ? `Nächste Person: ${roundNext}` : 'Runde beenden') : build < builds ? 'Nächste Animation' : 'Nächste Folie'}
+              title={round ? 'Runde reihum läuft – Weiter (auch Presenter und Pfeiltasten) ruft die nächste Person auf' : undefined}
             >
-              Weiter <ChevronRight />
+              {round ? roundNext ? <span className="control-next-name">Weiter: {roundNext}</span> : 'Runde beenden' : 'Weiter'} <ChevronRight />
             </button>
           </div>
           {/* Steuerung nach Aufgaben gruppiert: Beamer, Folie, Zeigen, Timer, Teilen */}

@@ -21,6 +21,7 @@ import {
   orderByFirstCard,
   removeTurn,
   shuffleTurns,
+  stepRound,
   stepTurn,
   type TurnsState,
 } from './moderation.ts';
@@ -201,6 +202,27 @@ describe('Reihum', () => {
     expect(hostCommand.parse({ action: 'turns-make', source: 'board', board: 'Ideen' })).toMatchObject({ source: 'board' });
     expect(hostCommand.safeParse({ action: 'turns-make', source: 'abc' }).success).toBe(false);
     expect(hostCommand.parse({ action: 'turns-go', index: null })).toEqual({ action: 'turns-go', index: null });
+  });
+});
+
+describe('Weiter/Zurück während einer Runde (Presenter, Pfeiltasten)', () => {
+  const round = (current: number | null) => ({ order: [7, 8, 9], current, shown: false });
+  it('ohne laufende Runde blättert „Weiter“ die Folie', () => {
+    expect(stepRound(round(null), 1)).toBeNull();
+    expect(stepRound({ order: [], current: null, shown: false }, 1)).toBeNull();
+  });
+  it('„Weiter“ wählt die nächste Person statt der nächsten Folie', () => {
+    expect(stepRound(round(0), 1)?.current).toBe(1);
+  });
+  it('„Weiter“ nach der letzten Person beendet die Runde – das nächste blättert wieder', () => {
+    const ended = stepRound(round(2), 1);
+    expect(ended?.current).toBeNull();
+    expect(ended?.order).toEqual([7, 8, 9]);
+    expect(stepRound(ended!, 1)).toBeNull();
+  });
+  it('„Zurück“ geht zur vorigen Person, bei der ersten blättert es die Folie zurück', () => {
+    expect(stepRound(round(2), -1)?.current).toBe(1);
+    expect(stepRound(round(0), -1)).toBeNull();
   });
 });
 

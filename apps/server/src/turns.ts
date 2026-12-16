@@ -7,6 +7,7 @@ import {
   orderByFirstCard,
   removeTurn,
   shuffleTurns,
+  stepRound,
   stepTurn,
   type HostCommand,
   type MyTurnView,
@@ -57,6 +58,18 @@ async function firstCards(db: Conn, runId: number, slides: readonly Slide[], boa
   );
   // Rang statt Zeitpunkt: bei gleicher Millisekunde entscheidet die kleinere Karten-ID
   return new Map(rows.map((r, i) => [r.participant_id, i]));
+}
+
+/**
+ * „Weiter“/„Zurück“ (Befehl `step`) während einer laufenden Runde wählt die nächste bzw.
+ * vorige Person statt zu blättern (`stepRound`). `null` = normal blättern – auch bei
+ * Schwarzbild oder Pause, die beendet ein Schritt wie gewohnt.
+ */
+export async function roundStep(db: Conn, runId: number, state: RunState, delta: number): Promise<RunState | null> {
+  if (!state.turns || state.turns.current === null || state.blank || state.pause) return null;
+  const turns = liveTurns(state.turns, new Set(await namedInJoinOrder(db, runId)));
+  const next = stepRound(turns, delta);
+  return next ? { ...state, turns: next } : null;
 }
 
 /** Neuer Zustand nach einem Reihum-Befehl. `random(n)` ∈ [0, n) – auf dem Server kryptografisch. */
