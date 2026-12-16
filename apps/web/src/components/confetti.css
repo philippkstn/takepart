@@ -1,0 +1,34 @@
+/* Konfetti (Confetti.tsx): liegt über der Bühne, fängt keine Klicks ab */
+.confetti {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+.confetti span {
+  position: absolute;
+  top: -1.5em;
+  width: var(--w);
+  height: var(--h);
+  opacity: 0;
+  animation: confetti-fall var(--fall) cubic-bezier(0.25, 0.6, 0.45, 1) var(--delay) forwards;
+}
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift), 32em, 0) rotate(var(--spin));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+}

@@ -1,5 +1,6 @@
 /* Quiz-Finale (PodiumStage) – Maße in em wie die übrige Bühne */
 .podium-stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;

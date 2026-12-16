@@ -1,6 +1,8 @@
 import type { PodiumPlace, PodiumView, PublicSlide } from '@slides/shared';
 import { Trophy } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { Confetti } from './Confetti.tsx';
 import { AnimatedNumber, EASE } from '../lib/liveMotion.tsx';
 import { StageText } from './stageEdit.tsx';
 import './podium-stage.css';
@@ -34,8 +36,17 @@ const HEIGHT = ['is-first', 'is-second', 'is-third'];
 export function PodiumStage({ slide, podium }: { slide: Extract<PublicSlide, { type: 'podium' }>; podium: PodiumView | null | undefined }) {
   const view = podium ?? EXAMPLE;
   const example = !podium;
+  const winner = podium?.places[0] ?? null;
+  // Konfetti, sobald Platz 1 aufgedeckt wird – nicht, wenn die Folie schon aufgedeckt geladen wird
+  const [burst, setBurst] = useState(0);
+  const hadWinner = useRef(!!winner);
+  useEffect(() => {
+    if (winner && !hadWinner.current) setBurst((b) => b + 1);
+    hadWinner.current = !!winner;
+  }, [winner]);
   return (
     <div className="podium-stage">
+      {burst > 0 && <Confetti burst={burst} />}
       <div className="podium-head">
         <StageText as="h1" className="stage-title podium-title" field="title" value={slide.config.title} placeholder="Quiz-Finale" />
         {view.total > 0 && (
