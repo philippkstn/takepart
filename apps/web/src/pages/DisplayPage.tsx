@@ -11,15 +11,16 @@ import { api } from '../lib/api.ts';
 import { playEnd, playWarning, useCountdownMoments, useCountdownSounds } from '../lib/countdownSound.ts';
 import { useLive } from '../lib/live.ts';
 import { usePresenterKeys } from '../lib/presenterKeys.ts';
+import { PresenterKeysHelp } from '../components/PresenterKeysHelp.tsx';
 import { HiresSlides, useHiresDecision, usePreload } from '../lib/slideImage.ts';
 import { authStatus } from '../lib/passkey.ts';
 import './display.css';
 
 /**
  * Beamer-Ansicht über einen geheimen Anzeige-Link. Sie kann nichts steuern –
- * außer du bist im selben Browser angemeldet: Dann blättern Pfeiltasten,
- * Leertaste und Presenter durch Folien und Animationen, B/W schaltet Schwarz-
- * bzw. Weißbild.
+ * außer du bist im selben Browser angemeldet: Dann steuern Tasten und Presenter
+ * die Durchführung wie im Steuerpult (Belegung und Übersicht mit ? bzw. H in
+ * lib/presenterKeys.ts).
  */
 export default function DisplayPage() {
   const { token = '' } = useParams();
@@ -64,9 +65,9 @@ export default function DisplayPage() {
   }, []);
 
   // Angemeldet: Tasten und Presenter steuern die Präsentation direkt von hier
-  usePresenterKeys(
+  const keys = usePresenterKeys(
     isHost && runId ? (cmd) => api(`/api/runs/${runId}/command`, { body: cmd }).catch(() => {}) : null,
-    view?.blank ?? null,
+    view,
     (e) => {
       // F bzw. die „Präsentation starten“-Taste vieler Presenter (F5): Vollbild
       if (e.key === 'f' || e.key === 'F' || e.key === 'F5') {
@@ -76,7 +77,6 @@ export default function DisplayPage() {
       }
       return false;
     },
-    !!view?.pause,
   );
 
   if (status === 'rejected') {
@@ -130,6 +130,8 @@ export default function DisplayPage() {
           </div>
         )}
         <ConnectionBadge status={status} />
+        {/* Tastenübersicht nur für die angemeldete Moderation (dieses Fenster, nicht der Zustand der Durchführung) */}
+        {isHost && keys.help && <PresenterKeysHelp onClose={keys.closeHelp} />}
         {(view.countdown || view.pause) && sound.locked && (
           <button className="display-sound btn btn-small" onClick={sound.unlock} title="Ton für den Countdown freigeben">
             <VolumeX /> Ton aktivieren

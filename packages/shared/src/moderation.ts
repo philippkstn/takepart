@@ -229,10 +229,11 @@ export const emptyTurns = (): TurnsState => ({ order: [], current: null, shown: 
 export const TURN_SOURCES = ['joined', 'random', 'board'] as const;
 export type TurnSource = (typeof TURN_SOURCES)[number];
 
-/** Weiter/zurück; „Weiter“ nach der letzten Person beendet die Runde, vor dem Anfang endet sie nicht */
+/** Weiter/zurück; „Weiter“ nach der letzten Person beendet die Runde (und blendet die Liste aus), vor dem Anfang endet sie nicht */
 export function stepTurn(turns: TurnsState, delta: number): TurnsState {
   if (turns.order.length === 0) return turns;
-  if (delta > 0 && turns.current === turns.order.length - 1) return { ...turns, current: null };
+  // Runde zu Ende: auch die große Liste auf dem Beamer schließen
+  if (delta > 0 && turns.current === turns.order.length - 1) return { ...turns, current: null, shown: false };
   const from = turns.current ?? -1;
   const next = Math.min(turns.order.length - 1, Math.max(0, from + delta));
   return { ...turns, current: next };

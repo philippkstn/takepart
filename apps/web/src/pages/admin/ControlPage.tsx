@@ -38,6 +38,7 @@ import {
   Download,
   EyeOff,
   FileText,
+  Keyboard,
   Link2,
   Lock,
   LockOpen,
@@ -71,6 +72,7 @@ import { useLive } from '../../lib/live.ts';
 import { isBoolean, isNumber, usePref } from '../../lib/prefs.ts';
 import { useMediaQuery } from '../../lib/useMediaQuery.ts';
 import { usePresenterKeys } from '../../lib/presenterKeys.ts';
+import { PresenterKeysHelp } from '../../components/PresenterKeysHelp.tsx';
 import { useRequireHost } from './AdminLayout.tsx';
 import { BoardPanel } from './BoardPanel.tsx';
 import { CallbackControl, hasTeams } from '../../components/board/Breakout.tsx';
@@ -135,8 +137,8 @@ export default function ControlPage() {
     api(`/api/runs/${runId}/command`, { body: cmd }).catch((err: unknown) => toast(errorMessage(err), 'error'));
   const step = (delta: 1 | -1) => void send({ action: 'step', delta });
 
-  // Tastatur und Presenter wie in PowerPoint (siehe presenterKeys.ts)
-  usePresenterKeys(send, view?.display.blank ?? null, undefined, !!view?.pause);
+  // Tastatur und Presenter wie in PowerPoint, dazu Umschalter für Einblendungen (siehe presenterKeys.ts, Übersicht mit ?/H)
+  const keys = usePresenterKeys(send, view?.display);
 
   // Folienübersicht folgt der gezeigten Folie: sie steht immer im oberen Drittel, Nachbarn bleiben sichtbar
   const slidesRef = useRef<HTMLElement>(null);
@@ -220,6 +222,7 @@ export default function ControlPage() {
   return (
     <div className="control">
       <ConnectionBadge status={status} />
+      {keys.help && <PresenterKeysHelp onClose={keys.closeHelp} />}
       {endingRehearsal && <EndRehearsalDialog onClose={() => setEndingRehearsal(false)} onEnd={endRehearsal} />}
       {endOpen && <EndRunDialog released={!!view.handoutUrl} ending={ending} onClose={() => !ending && setEndOpen(false)} onEnd={finish} />}
       <header className="control-head">
@@ -256,6 +259,9 @@ export default function ControlPage() {
         <PresenceButton view={view} offset={offset} />
         <DisplayStatus displays={view.displays} />
         <div className="row control-head-actions">
+          <button className="icon-btn" onClick={keys.toggleHelp} title="Tasten (? oder H)" aria-label="Tastenübersicht">
+            <Keyboard />
+          </button>
           {/* Beamer öffnen, Links und Einladung in einem Menü – die Kopfzeile bleibt einzeilig */}
           <button
             className="btn btn-small"

@@ -215,6 +215,12 @@ describe('Weiter/Zurück während einer Runde (Presenter, Pfeiltasten)', () => {
   it('„Weiter“ wählt die nächste Person statt der nächsten Folie', () => {
     expect(stepRound(round(0), 1)?.current).toBe(1);
   });
+  it('das Ende der Runde schließt die große Liste auf dem Beamer', () => {
+    const ended = stepRound({ order: [7, 8, 9], current: 2, shown: true }, 1);
+    expect(ended).toEqual({ order: [7, 8, 9], current: null, shown: false });
+    // mitten in der Runde bleibt sie offen
+    expect(stepRound({ order: [7, 8, 9], current: 0, shown: true }, 1)?.shown).toBe(true);
+  });
   it('„Weiter“ nach der letzten Person beendet die Runde – das nächste blättert wieder', () => {
     const ended = stepRound(round(2), 1);
     expect(ended?.current).toBeNull();
