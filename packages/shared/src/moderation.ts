@@ -242,12 +242,35 @@ export function stepTurn(turns: TurnsState, delta: number): TurnsState {
  * Blättern während einer laufenden Runde (Presenter, Pfeiltasten, „Weiter“ im Steuerpult):
  * „Weiter“ wählt die nächste Person, nach der letzten endet die Runde; „Zurück“ geht zur
  * vorigen Person. `null` = die Runde nimmt den Schritt nicht, es wird normal geblättert
- * (keine Runde, oder „Zurück“ bei der ersten Person).
+ * (keine Runde, „Zurück“ bei der ersten Person, oder der Beamer zeigt die Runde nicht:
+ * `onStage` = keine Bildfolie bzw. Rangliste, wo „Jetzt · Danach“ steht).
  */
-export function stepRound(turns: TurnsState, delta: number): TurnsState | null {
+export function stepRound(turns: TurnsState, delta: number, onStage = true): TurnsState | null {
   if (turns.current === null || turns.order.length === 0) return null;
+  // Nie unsichtbar: Zeigt der Beamer die Runde nicht (Bildfolie ohne Liste), blättert „Weiter“ wie immer
+  if (!onStage && !turns.shown) return null;
   if (delta < 0 && turns.current === 0) return null;
   return stepTurn(turns, delta);
+}
+
+/** Bis so viele Personen zeigt der Beamer die ganze Reihenfolge (3 Spalten × 6 Zeilen passen auf die Bühne), darüber einen Ausschnitt */
+export const TURNS_FULL_LIST_MAX = 18;
+/** Ausschnitt: so viele Erledigte vor und so viele Kommende nach der aktuellen Person */
+export const TURNS_WINDOW_BEFORE = 2;
+export const TURNS_WINDOW_AFTER = 7;
+
+/**
+ * Sichtbarer Ausschnitt der Reihenfolge auf dem Beamer (`start` bis ausschließlich `end`),
+ * `before`/`after` = ausgeblendete Personen davor/danach. Bis `TURNS_FULL_LIST_MAX` alle;
+ * darüber ein gleich langes Fenster um die aktuelle Person (am Anfang/Ende verschoben,
+ * damit die Liste beim Weiterklicken nicht springt; vor dem Start von vorn).
+ */
+export function turnsWindow(count: number, current: number | null): { start: number; end: number; before: number; after: number } {
+  if (count <= TURNS_FULL_LIST_MAX) return { start: 0, end: count, before: 0, after: 0 };
+  const size = TURNS_WINDOW_BEFORE + 1 + TURNS_WINDOW_AFTER;
+  const start = Math.max(0, Math.min(count - size, (current ?? 0) - TURNS_WINDOW_BEFORE));
+  const end = start + size;
+  return { start, end, before: start, after: count - end };
 }
 
 /** Person um `delta` Plätze verschieben; „dran“ bleibt bei derselben Person */

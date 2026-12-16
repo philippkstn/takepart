@@ -65,10 +65,18 @@ async function firstCards(db: Conn, runId: number, slides: readonly Slide[], boa
  * vorige Person statt zu blättern (`stepRound`). `null` = normal blättern – auch bei
  * Schwarzbild oder Pause, die beendet ein Schritt wie gewohnt.
  */
-export async function roundStep(db: Conn, runId: number, state: RunState, delta: number): Promise<RunState | null> {
+export async function roundStep(
+  db: Conn,
+  runId: number,
+  state: RunState,
+  slides: readonly Slide[],
+  delta: number,
+): Promise<RunState | null> {
   if (!state.turns || state.turns.current === null || state.blank || state.pause) return null;
+  // „Jetzt · Danach“ steht auf jeder Folie außer Bildfolien (dort nur mit eingeblendeter Liste)
+  const onStage = state.leaderboard || slides.find((s) => s.id === state.slideId)?.type !== 'image';
   const turns = liveTurns(state.turns, new Set(await namedInJoinOrder(db, runId)));
-  const next = stepRound(turns, delta);
+  const next = stepRound(turns, delta, onStage);
   return next ? { ...state, turns: next } : null;
 }
 

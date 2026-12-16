@@ -225,11 +225,12 @@ export function EndRehearsalDialog({ onClose, onEnd }: { onClose: () => void; on
           <button className="btn btn-ghost actions-start" onClick={onClose}>
             Abbrechen
           </button>
+          {/* Kurz, damit alle drei Knöpfe in eine Zeile passen – „beenden“ steht im Titel */}
           <button className="btn" onClick={() => onEnd(false)}>
-            Beenden und behalten
+            Behalten
           </button>
           <button className="btn btn-danger-solid" autoFocus onClick={() => onEnd(true)}>
-            <Trash2 /> Beenden und löschen
+            <Trash2 /> Löschen
           </button>
         </div>
       </div>

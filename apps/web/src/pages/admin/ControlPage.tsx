@@ -167,7 +167,9 @@ export default function ControlPage() {
   const build = view.display.buildStep;
   const builds = slide ? buildSteps(slide) : 0;
   // Laufende Runde reihum: Weiter/Zurück wählen Personen (wie `stepRound` auf dem Server)
-  const round = view.turnsHost.current !== null && view.turnsHost.order.length > 0 && !view.blank && !view.pause ? view.turnsHost : null;
+  const roundOnStage = view.turnsHost.shown || view.leaderboard || slide?.type !== 'image';
+  const round =
+    view.turnsHost.current !== null && view.turnsHost.order.length > 0 && !view.blank && !view.pause && roundOnStage ? view.turnsHost : null;
   const roundNext = round ? (round.order[round.current! + 1]?.name ?? null) : null;
   const roundBack = !!round && round.current! > 0;
   const blank = view.display.blank;

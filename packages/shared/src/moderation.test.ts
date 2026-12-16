@@ -22,6 +22,7 @@ import {
   removeTurn,
   shuffleTurns,
   stepRound,
+  turnsWindow,
   stepTurn,
   type TurnsState,
 } from './moderation.ts';
@@ -220,9 +221,49 @@ describe('Weiter/Zurück während einer Runde (Presenter, Pfeiltasten)', () => {
     expect(ended?.order).toEqual([7, 8, 9]);
     expect(stepRound(ended!, 1)).toBeNull();
   });
+  it('zeigt der Beamer die Runde nicht (Bildfolie ohne Liste), blättert „Weiter“ wie immer', () => {
+    expect(stepRound(round(1), 1, false)).toBeNull();
+    expect(stepRound(round(1), -1, false)).toBeNull();
+    expect(stepRound(round(1), 1, true)?.current).toBe(2);
+  });
+  it('auf einer Bildfolie mit eingeblendeter Liste nimmt die Runde den Schritt', () => {
+    expect(stepRound({ ...round(1), shown: true }, 1, false)?.current).toBe(2);
+  });
   it('„Zurück“ geht zur vorigen Person, bei der ersten blättert es die Folie zurück', () => {
     expect(stepRound(round(2), -1)?.current).toBe(1);
     expect(stepRound(round(0), -1)).toBeNull();
+  });
+});
+
+describe('Reihenfolge auf dem Beamer bei vielen Personen', () => {
+  const ids = (w: { start: number; end: number }) => Array.from({ length: w.end - w.start }, (_, i) => w.start + i);
+  it('wenige Personen: die ganze Liste', () => {
+    expect(turnsWindow(18, 5)).toEqual({ start: 0, end: 18, before: 0, after: 0 });
+    // ab 19 passt die volle Liste (3 Spalten × 6 Zeilen) nicht mehr auf die Bühne
+    expect(turnsWindow(19, 5)).toMatchObject({ start: 3, end: 13 });
+    expect(turnsWindow(0, null)).toEqual({ start: 0, end: 0, before: 0, after: 0 });
+  });
+  it('viele Personen: die letzten zwei, die aktuelle und die nächsten sieben', () => {
+    const w = turnsWindow(200, 50);
+    expect(ids(w)).toEqual(Array.from({ length: 10 }, (_, i) => 48 + i));
+    expect(w.before).toBe(48);
+    expect(w.after).toBe(200 - 58);
+  });
+  it('am Anfang und vor dem Start: von vorn, gleich viele Zeilen', () => {
+    expect(turnsWindow(200, 0)).toMatchObject({ start: 0, end: 10, before: 0, after: 190 });
+    expect(turnsWindow(200, 1)).toMatchObject({ start: 0, end: 10 });
+    expect(turnsWindow(200, null)).toMatchObject({ start: 0, end: 10, after: 190 });
+  });
+  it('am Ende: die letzten Zeilen, die aktuelle Person bleibt sichtbar', () => {
+    const w = turnsWindow(200, 199);
+    expect(w).toMatchObject({ start: 190, end: 200, after: 0, before: 190 });
+  });
+  it('jede Zeile wird genau einmal gezählt: sichtbar + davor + danach = alle', () => {
+    for (const current of [null, 0, 3, 99, 196, 199]) {
+      const w = turnsWindow(200, current);
+      expect(w.before + (w.end - w.start) + w.after).toBe(200);
+      if (current !== null) expect(current >= w.start && current < w.end).toBe(true);
+    }
   });
 });
 

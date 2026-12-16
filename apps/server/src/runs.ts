@@ -449,7 +449,7 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
         }
         if (cmd.action === 'step') {
           // Laufende Runde reihum: „Weiter“ ruft die nächste Person auf, nicht die nächste Folie
-          const round = await roundStep(db, id, run.state, cmd.delta);
+          const round = await roundStep(db, id, run.state, slides, cmd.delta);
           if (round) {
             await saveRunState(db, id, round);
             return;

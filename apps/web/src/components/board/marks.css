@@ -27,6 +27,10 @@
   border: 1px dashed var(--border-strong);
   white-space: nowrap;
 }
+/* In Karten (Grid) nicht über die ganze Breite strecken – Marke, kein Balken */
+.board-card > .tie-mark {
+  justify-self: start;
+}
 .board-tie-note {
   font-size: 0.8em;
   color: var(--ink-3);

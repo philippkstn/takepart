@@ -441,9 +441,19 @@
   gap: 0.5em;
   font-weight: 600;
 }
+/* Werte in eigener Zeile unter dem Namen (eingerückt bis zum Text): „Auswirkung mittel ·
+   Wahrscheinlichkeit hoch“ wurde daneben rechts abgeschnitten */
+.rating-legend li {
+  flex-wrap: wrap;
+  row-gap: 0.1em;
+}
 .rating-legend .faint {
   font-size: 0.85em;
-  white-space: nowrap;
+  flex-basis: 100%;
+  padding-left: 2.1em;
+}
+.rating-missing .rating-legend .faint {
+  padding-left: 0;
 }
 
 /* Rechts neben der Matrix: Legende und Einträge, denen noch ein Wert fehlt */
@@ -624,9 +634,13 @@
 
 /* Beamer: Felder, Gruppen und Spalten wachsen mit ihren Karten, statt sie
    abzuschneiden – die Wand scrollt dann als Ganzes (ScrollingResults
-   .board-scroll). Wenig Inhalt füllt weiter die Höhe (minmax mit 1fr). */
+   .board-scroll). Wenig Inhalt füllt weiter die Höhe (Felder: minmax mit 1fr).
+   Gruppen-Wand: Zeilen nach Inhalt, Resthöhe verteilt (min-height + gestreckte
+   auto-Zeilen). Nicht 1fr: bei offener Höhe würden alle Zeilen so hoch wie die
+   höchste – umbrechende Gruppen mit wenigen Karten stünden über Bildschirmhöhen leer. */
 .board-scroll .cluster-wall {
-  grid-auto-rows: minmax(min-content, 1fr);
+  grid-auto-rows: auto;
+  min-height: 100%;
   overflow: visible;
 }
 .board-scroll .cluster-group,
@@ -658,9 +672,14 @@
   background: var(--stage-bg, var(--bg));
 }
 
-/* Dichter Modus (siehe stage.css): 2–5 Spalten nach Beamer-Breite */
+/* Dichter Modus (siehe stage.css): 2–5 Spalten nach Beamer-Breite. Gruppen-Wände
+   (Clustern, Breakout) höchstens so viele Spalten wie Gruppen – auto-fit lässt leere
+   Spalten weg, sonst bliebe bei zwei Gruppen rechts ein Drittel frei. */
 .stage-scroll[data-dense] > .cluster-wall {
-  grid-template-columns: repeat(var(--stage-cols), minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc((100% - (var(--stage-cols) - 1) * 0.7em) / var(--stage-cols) - 1px), 1fr)
+  );
   font-size: calc(1em * var(--cols-scale));
 }
 /* Sammelwand: Spalten ohne Lücken (lange Karten machen keine leeren Zeilen) */

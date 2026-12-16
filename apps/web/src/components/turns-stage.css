@@ -30,9 +30,6 @@
 .cols-3 .turns-stage-list {
   columns: 3;
 }
-.turns-stage-list.is-dense {
-  font-size: 0.85em;
-}
 .turns-stage-list li {
   display: flex;
   align-items: baseline;
@@ -62,6 +59,53 @@
   font-weight: 700;
   border-color: var(--ink);
   background: var(--surface-2);
+}
+
+/* Viele Personen: Ausschnitt um die aktuelle Person (TurnsWindow) */
+.turns-card.is-window {
+  width: min(100%, 30em);
+}
+.turns-stage-count {
+  font-weight: 500;
+}
+.turns-window {
+  display: grid;
+  gap: 0.25em;
+}
+.turns-progress {
+  height: 0.3em;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.turns-progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.turns-window-more {
+  margin: 0;
+  padding-left: 2.6em;
+  color: var(--ink-3);
+}
+/* Kompakt, damit der Ausschnitt auch auf niedrigen Bühnen ganz passt; wer dran ist, steht deutlich größer */
+.is-window .turns-stage-list {
+  font-size: 0.64em;
+  line-height: 1.3;
+}
+.turns-card.is-window {
+  padding-block: 1.1em 1.2em;
+}
+.is-window .turns-stage-list li {
+  padding-block: 0.08em;
+}
+.is-window .turns-stage-list li.is-current {
+  font-size: 1.45em;
+  padding-block: 0.15em;
+  margin-block: 0.15em;
+}
+.is-window .turns-window-more {
+  font-size: 0.6em;
 }
 
 /* „Jetzt · Danach“ (in der Statuszeile, siehe .stage-turns) */
