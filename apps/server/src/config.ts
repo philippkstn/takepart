@@ -11,6 +11,14 @@ const schema = z.object({
   DB_USER: z.string(),
   DB_PASSWORD: z.string().default(''),
   DB_NAME: z.string(),
+  /**
+   * Verbindung zur Datenbank nur über TLS mit geprüftem Zertifikat (Zertifizierungsstellen von Node).
+   * Nötig für Azure Database for MySQL; lokal, auf Uberspace und in Docker Compose aus.
+   */
+  DB_SSL: z
+    .enum(['true', 'false', '1', '0'])
+    .default('false')
+    .transform((v) => v === 'true' || v === '1'),
   /** Einmal-Token für den ersten Passkey. Fehlt er, erzeugt der Server beim ersten Start selbst einen und schreibt ihn ins Log. */
   SETUP_TOKEN: z.string().optional(),
   /** Rechtliche Links in der Fußzeile (leer = nicht anzeigen) */

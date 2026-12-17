@@ -1,4 +1,4 @@
-import { isInteractive, type DisplayView, type HostCommand, type PublicSlide } from '@slides/shared';
+import { isInteractive, teamsCommand, type DisplayView, type HostCommand } from '@slides/shared';
 import { askMinutes, useConfirm, usePrompt } from '../components/ConfirmDialog.tsx';
 import { useEffect, useRef, useState } from 'react';
 
@@ -31,17 +31,6 @@ export const PRESENTER_KEYS: { keys: string[]; label: string }[] = [
 
 /** Vorgeschlagene Pausendauer in Minuten (Taste Z) */
 export const DEFAULT_PAUSE_MINUTES = 10;
-
-/** Gruppen-Folie: Einteilung mit der Voreinstellung der Folie (wie „Gruppen bilden“ im Steuerpult) */
-function teamsCommand(slide: Extract<PublicSlide, { type: 'teams' }>): HostCommand {
-  const c = slide.config;
-  const mode = c.splitBy ?? 'size';
-  const n = mode === 'count' ? (c.groupCount ?? 4) : (c.groupSize ?? 4);
-  const compose = c.tags.length > 0 ? (c.compose ?? 'mix') : 'random';
-  const pools =
-    compose === 'same' ? Object.fromEntries([...c.tags.map((_, i) => String(i)), 'none'].map((k, i) => [k, i])) : undefined;
-  return { action: 'teams-make', slideId: slide.id, mode, n, mix: compose === 'mix', pools };
-}
 
 /** Was Esc schließt – die oberste Einblendung zuerst */
 function escapeCommand(view: DisplayView): HostCommand | null {
@@ -198,7 +187,7 @@ export function usePresenterKeys(
             !(await confirm({ title: 'Gruppen neu mischen?', text: 'Die bisherige Einteilung geht verloren.', confirmLabel: 'Neu mischen' }))
           )
             return;
-          void send(teamsCommand(slide));
+          void send(teamsCommand(slide.id, slide.config));
         })();
         return;
       }

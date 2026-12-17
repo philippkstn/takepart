@@ -8,7 +8,8 @@ import {
   isInteractive,
   currentPhase,
   plannedTotal,
-  quizStep,
+  slideStep,
+  type SlideStep,
   stepSlide,
   topWords,
   type HostCommand,
@@ -94,6 +95,15 @@ import { TaskFinished, TaskSteps } from '../../components/TaskSteps.tsx';
 import { useServerNow } from '../../lib/serverNow.ts';
 import './admin.css';
 import { askMinutes, useConfirm, usePrompt } from '../../components/ConfirmDialog.tsx';
+
+/** Beschriftung von „Weiter“, solange es noch durch die Folie führt */
+const STEP_LABELS: Record<SlideStep, string> = {
+  'quiz-start': 'Frage starten',
+  'quiz-reveal': 'Auflösen',
+  results: 'Aufdecken',
+  teams: 'Gruppen bilden',
+  downloads: 'Dateien freigeben',
+};
 
 export default function ControlPage() {
   const confirm = useConfirm();
@@ -184,15 +194,12 @@ export default function ControlPage() {
       ? view.turnsHost
       : null;
   const roundNext = round ? (round.order[round.current! + 1]?.name ?? null) : null;
-  // Quizfrage: „Weiter“ startet erst die Frage, dann löst es auf (wie `quizStep` auf dem Server)
-  const quizNext =
-    !round && slide?.type === 'quiz' && !view.blank && !view.pause
-      ? quizStep(
-          view.quiz ? { phase: view.quiz.phase, openedAt: null, closesAt: view.quiz.closesAt, revealed: view.quiz.revealed } : undefined,
-          1,
-        )
-      : null;
-  const quizLabel = quizNext === 'quiz-start' ? 'Frage starten' : quizNext === 'quiz-reveal' ? 'Auflösen' : null;
+  // „Weiter“ führt durch die Folie (wie `slideStep` auf dem Server): Frage starten/auflösen,
+  // aufdecken, Gruppen bilden, Dateien freigeben – dann erst blättern
+  const pending = !round && slide && !view.blank && !view.pause ? slideStep(slide, view.state, 1) : null;
+  // Gruppen nur, wenn es jemanden zum Einteilen gibt (sonst blättert der Server normal)
+  const nextStep = pending === 'teams' && (view.teams?.unassigned.length ?? 0) === 0 ? null : pending;
+  const quizLabel = nextStep ? STEP_LABELS[nextStep] : null;
   const roundBack = !!round && round.current! > 0;
   const blank = view.display.blank;
   const ended = view.run.ended;
@@ -490,7 +497,7 @@ export default function ControlPage() {
                 round
                   ? 'Runde reihum läuft – Weiter (auch Presenter und Pfeiltasten) ruft die nächste Person auf'
                   : quizLabel
-                    ? 'Auf einer Quizfrage startet Weiter (auch Presenter und Pfeiltasten) erst die Frage, dann löst es auf'
+                    ? 'Weiter (auch Presenter und Pfeiltasten) führt erst durch die Folie, dann zur nächsten'
                     : undefined
               }
             >

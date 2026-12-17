@@ -16,6 +16,7 @@ export function createPool(config: Config): Pool {
     connectionLimit: 8,
     waitForConnections: true,
     enableKeepAlive: true,
+    ...(config.DB_SSL ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
   });
   // Alle Zeiten in UTC: sonst füllt CURRENT_TIMESTAMP in der Zeitzone des Datenbank-
   // servers (z. B. Europe/Berlin), gelesen wird aber als UTC (`timezone: 'Z'`).

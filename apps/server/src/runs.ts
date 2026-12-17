@@ -11,7 +11,8 @@ import {
   type HandoutBoardEntry,
   assetUrl,
   buildSteps,
-  quizStep,
+  slideStep,
+  teamsCommand,
   PODIUM_STEPS,
   hostCommand,
   initialRunState,
@@ -500,23 +501,37 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
             await saveRunState(db, id, round);
             return;
           }
-          // Quizfrage: „Weiter“ startet erst die Frage, dann löst es auf, dann blättert es (nicht bei Schwarzbild/Pause)
+          // „Weiter“ führt durch die Folie (`slideStep`): Quizfrage starten/auflösen, verborgene
+          // Ergebnisse aufdecken, Gruppen einteilen, Dateien freigeben – dann erst blättern.
+          // Nicht bei Schwarzbild/Pause (die beendet ein Schritt wie gewohnt).
           const current = slides.find((sl) => sl.id === run.state.slideId);
-          const quizAction =
-            current?.type === 'quiz' && !run.state.blank && !run.state.pause ? quizStep(run.state.quiz[current.id], cmd.delta) : null;
-          if (quizAction && current?.type === 'quiz') {
-            const next = applyCommand(
-              run.state,
-              { action: quizAction, slideId: current.id },
-              slides.map((sl) => sl.id),
-            );
-            // Wie „Frage starten“: die Zeit läuft ab jetzt (Endzeit aus dem Zeitlimit der Frage)
-            if (quizAction === 'quiz-start') {
-              const q = next.quiz[current.id]!;
-              q.closesAt = q.openedAt! + current.config.timeLimit * 1000;
+          const action = current && !run.state.blank && !run.state.pause ? slideStep(current, run.state, cmd.delta) : null;
+          if (current && action) {
+            const ids = slides.map((sl) => sl.id);
+            if (action === 'teams' && current.type === 'teams') {
+              // Ohne Personen mit Namen lässt sich nicht einteilen – dann normal weiterblättern
+              try {
+                await saveRunState(db, id, await applyTeamsCommand(db, id, run.state, teamsCommand(current.id, current.config)));
+                return;
+              } catch (err) {
+                if (!(err instanceof CommandError)) throw err;
+              }
+            } else if (action === 'results') {
+              await saveRunState(db, id, applyCommand(run.state, { action: 'results', visible: true }, ids));
+              return;
+            } else if (action === 'downloads') {
+              await saveRunState(db, id, applyCommand(run.state, { action: 'downloads', slideId: current.id, released: true }, ids));
+              return;
+            } else if ((action === 'quiz-start' || action === 'quiz-reveal') && current.type === 'quiz') {
+              const next = applyCommand(run.state, { action, slideId: current.id }, ids);
+              // Wie „Frage starten“: die Zeit läuft ab jetzt (Endzeit aus dem Zeitlimit der Frage)
+              if (action === 'quiz-start') {
+                const q = next.quiz[current.id]!;
+                q.closesAt = q.openedAt! + current.config.timeLimit * 1000;
+              }
+              await saveRunState(db, id, next);
+              return;
             }
-            await saveRunState(db, id, next);
-            return;
           }
         }
         if (cmd.action === 'board') {
