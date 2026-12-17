@@ -132,8 +132,15 @@ export default function ControlPage() {
    * Server führt sie der Reihe nach aus (`withRunLock`) – schnelles Klicken landet
    * genau so viele Folien weiter, statt auf jede Antwort zu warten.
    */
-  const send = (cmd: HostCommand) =>
-    api(`/api/runs/${runId}/command`, { body: cmd }).catch((err: unknown) => toast(errorMessage(err), 'error'));
+  /** Befehl ohne Sperre; `false`, wenn der Server ablehnt (Meldung als Toast) */
+  const send = (cmd: HostCommand): Promise<boolean> =>
+    api(`/api/runs/${runId}/command`, { body: cmd }).then(
+      () => true,
+      (err: unknown) => {
+        toast(errorMessage(err), 'error');
+        return false;
+      },
+    );
   const step = (delta: 1 | -1) => void send({ action: 'step', delta });
 
   // Tastatur und Presenter wie in PowerPoint, dazu Umschalter für Einblendungen (siehe presenterKeys.ts, Übersicht mit ?/H)

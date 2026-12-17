@@ -66,7 +66,13 @@ export default function DisplayPage() {
 
   // Angemeldet: Tasten und Presenter steuern die Präsentation direkt von hier
   const keys = usePresenterKeys(
-    isHost && runId ? (cmd) => api(`/api/runs/${runId}/command`, { body: cmd }).catch(() => {}) : null,
+    isHost && runId
+      ? (cmd) =>
+          api(`/api/runs/${runId}/command`, { body: cmd }).then(
+            () => true,
+            () => false,
+          )
+      : null,
     view,
     (e) => {
       // F bzw. die „Präsentation starten“-Taste vieler Presenter (F5): Vollbild

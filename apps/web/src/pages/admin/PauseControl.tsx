@@ -12,7 +12,7 @@ const formatAverage = (n: number) => n.toLocaleString('de-DE', { minimumFraction
 /**
  * Pausenmodus im Steuerpult: starten (mit Dauer, optional Energie-Frage),
  * während der Pause Restzeit, „bereit“, Energie, Verlängern und Beenden.
- * Taste Z startet eine 10-Minuten-Pause bzw. beendet sie (presenterKeys.ts).
+ * Taste Z fragt die Dauer (Vorschlag 10 Minuten) und startet die Pause bzw. beendet sie (presenterKeys.ts).
  */
 export function PauseControl({ view, offset, command }: { view: HostView; offset: number; command: (cmd: HostCommand) => Promise<void> }) {
   const prompt = usePrompt();

@@ -1,4 +1,5 @@
-import { isInteractive, type DisplayView, type HostCommand } from '@slides/shared';
+import { isInteractive, type DisplayView, type HostCommand, type PublicSlide } from '@slides/shared';
+import { askMinutes, useConfirm, usePrompt } from '../components/ConfirmDialog.tsx';
 import { useEffect, useRef, useState } from 'react';
 
 /**
@@ -13,7 +14,7 @@ export const PRESENTER_KEYS: { keys: string[]; label: string }[] = [
   { keys: ['Nummer', 'Enter'], label: 'Zu Folie springen' },
   { keys: ['B', '.'], label: 'Schwarzbild' },
   { keys: ['W', ','], label: 'Weißbild' },
-  { keys: ['Z'], label: 'Pause (10 Minuten) starten / beenden' },
+  { keys: ['Z'], label: 'Pause starten (Dauer abfragen, vorgeschlagen 10 Minuten) / beenden' },
   { keys: ['T'], label: 'Countdown der Folie starten' },
   { keys: ['+'], label: 'Laufenden Countdown um 1 Minute verlängern' },
   { keys: ['E'], label: 'Ergebnisse zeigen / verbergen' },
@@ -22,9 +23,25 @@ export const PRESENTER_KEYS: { keys: string[]; label: string }[] = [
   { keys: ['Q'], label: 'QR-Code in der Ecke (bei Verbindungsabbrüchen) aus / an' },
   { keys: ['R'], label: 'Rangliste zeigen / ausblenden' },
   { keys: ['L'], label: 'Reihenfolge (reihum) groß zeigen / ausblenden' },
+  { keys: ['D'], label: 'Runde reihum starten (ohne Reihenfolge: nach Beitritt anlegen) – „Weiter“ ruft dann die Nächsten auf' },
+  { keys: ['G'], label: 'Gruppen einteilen (auf der Gruppen-Folie, mit ihrer Voreinstellung)' },
   { keys: ['Esc'], label: 'Oberste Einblendung schließen (Schwarzbild, großer Beitrag, Name, Liste, Rangliste, Beitritt)' },
   { keys: ['?', 'H'], label: 'Diese Übersicht' },
 ];
+
+/** Vorgeschlagene Pausendauer in Minuten (Taste Z) */
+export const DEFAULT_PAUSE_MINUTES = 10;
+
+/** Gruppen-Folie: Einteilung mit der Voreinstellung der Folie (wie „Gruppen bilden“ im Steuerpult) */
+function teamsCommand(slide: Extract<PublicSlide, { type: 'teams' }>): HostCommand {
+  const c = slide.config;
+  const mode = c.splitBy ?? 'size';
+  const n = mode === 'count' ? (c.groupCount ?? 4) : (c.groupSize ?? 4);
+  const compose = c.tags.length > 0 ? (c.compose ?? 'mix') : 'random';
+  const pools =
+    compose === 'same' ? Object.fromEntries([...c.tags.map((_, i) => String(i)), 'none'].map((k, i) => [k, i])) : undefined;
+  return { action: 'teams-make', slideId: slide.id, mode, n, mix: compose === 'mix', pools };
+}
 
 /** Was Esc schließt – die oberste Einblendung zuerst */
 function escapeCommand(view: DisplayView): HostCommand | null {
@@ -49,9 +66,6 @@ export function keyCommand(key: string, view: DisplayView): HostCommand | null {
     case 'W':
     case ',':
       return { action: 'blank', mode: view.blank === 'white' ? null : 'white' };
-    case 'z':
-    case 'Z':
-      return view.pause ? { action: 'pause-end' } : { action: 'pause-start', seconds: 600, question: true };
     case 't':
     case 'T':
       return slide && !view.countdown ? { action: 'countdown-slide', slideId: slide.id } : null;
@@ -90,13 +104,16 @@ export function keyCommand(key: string, view: DisplayView): HostCommand | null {
  * daraus ergeben sich die Umschalter (an → aus). Liefert, ob die Übersicht offen ist.
  */
 export function usePresenterKeys(
-  send: ((cmd: HostCommand) => unknown) | null,
+  /** Schickt einen Befehl; `false` = abgelehnt (dann keine Folgebefehle) */
+  send: ((cmd: HostCommand) => Promise<boolean> | unknown) | null,
   view: DisplayView | null | undefined,
   extra?: (e: KeyboardEvent) => boolean,
 ): { help: boolean; closeHelp: () => void; toggleHelp: () => void } {
+  const confirm = useConfirm();
+  const prompt = usePrompt();
   // Aktuelle Werte für den einmal registrierten Listener
-  const latest = useRef({ send, view, extra });
-  latest.current = { send, view, extra };
+  const latest = useRef({ send, view, extra, confirm, prompt });
+  latest.current = { send, view, extra, confirm, prompt };
   const digits = useRef({ value: '', at: 0 });
   const [help, setHelp] = useState(false);
   const helpRef = useRef(help);
@@ -104,7 +121,7 @@ export function usePresenterKeys(
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const { send, view, extra } = latest.current;
+      const { send, view, extra, confirm, prompt } = latest.current;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target instanceof Element ? e.target : null;
       if (target?.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
@@ -161,6 +178,39 @@ export function usePresenterKeys(
         case 'p':
         case 'P':
           return run({ action: 'step', delta: -1 });
+      }
+      // Mit Rückfrage bzw. Eingabe (Dialog fängt solange alle Tasten ab)
+      const key = e.key.toLowerCase();
+      if (key === 'z') {
+        e.preventDefault();
+        if (view.pause) return void send({ action: 'pause-end' });
+        void askMinutes(prompt, 'Pause starten', 240, String(DEFAULT_PAUSE_MINUTES)).then((minutes) => {
+          if (minutes !== null) void send({ action: 'pause-start', seconds: Math.max(60, Math.round(minutes * 60)), question: true });
+        });
+        return;
+      }
+      if (key === 'g' && view.slide?.type === 'teams') {
+        e.preventDefault();
+        const slide = view.slide;
+        void (async () => {
+          if (
+            (view.teams?.groups.length ?? 0) > 0 &&
+            !(await confirm({ title: 'Gruppen neu mischen?', text: 'Die bisherige Einteilung geht verloren.', confirmLabel: 'Neu mischen' }))
+          )
+            return;
+          void send(teamsCommand(slide));
+        })();
+        return;
+      }
+      if (key === 'd') {
+        // Runde reihum: ohne Reihenfolge erst eine nach Beitritt anlegen, dann bei der ersten Person beginnen
+        e.preventDefault();
+        if (view.turns && view.turns.current !== null) return;
+        void (async () => {
+          if (!view.turns && (await send({ action: 'turns-make', source: 'joined', board: '' })) === false) return;
+          void send({ action: 'turns-go', index: 0 });
+        })();
+        return;
       }
       const cmd = keyCommand(e.key, view);
       if (cmd) run(cmd);
