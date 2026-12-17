@@ -57,6 +57,10 @@ describe('Anonymer Beamer', () => {
     ]);
   });
 
+  it('keine Teilnehmerzahl (z. B. „Bisher: 42 Teilnehmende“ auf dem Pausenbildschirm)', () => {
+    expect(anon.participantTotal).toBe(0);
+  });
+
   it('das Original bleibt unangetastet (Steuerpult und Handys sehen weiter Namen)', () => {
     expect(snap.names.get(5)).toBe('Anna');
     expect(snap.posts[0]!.authorName).toBe('Anna');

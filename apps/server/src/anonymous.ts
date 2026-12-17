@@ -19,5 +19,7 @@ export function anonymousSnapshot(snap: Snapshot): Snapshot {
     posts: strip(snap.posts),
     parking: snap.parking.map((p) => ({ ...p, posts: strip(p.posts) })),
     leaderboard: snap.leaderboard.map((e) => ({ ...e, name: names.get(e.participantId) ?? 'Person' })),
+    // Keine Teilnehmerzahl – auch nicht im Rückblick des Pausenbildschirms
+    participantTotal: 0,
   };
 }

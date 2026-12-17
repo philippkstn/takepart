@@ -97,8 +97,11 @@
 }
 /* Drehscheibe (JoinCarousel): Kreise sitzen mittig übereinander, Lage, Größe und
    Deckkraft setzt der Animations-Takt je Bild */
+/* Eigener Stapelkontext: die z-Indizes der Kreise (vorn über hinten, offene Pille obenauf)
+   gelten nur hier – nie über Pause, Schwarzbild, Zeichnungen oder Countdown */
 .join-carousel {
   position: relative;
+  isolation: isolate;
   flex: 1;
   min-width: 0;
   height: 1.9em;
