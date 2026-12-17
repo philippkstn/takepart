@@ -38,7 +38,6 @@ import {
   Download,
   EyeOff,
   FileText,
-  Keyboard,
   Link2,
   Lock,
   LockOpen,
@@ -258,9 +257,6 @@ export default function ControlPage() {
         <PresenceButton view={view} offset={offset} />
         <DisplayStatus displays={view.displays} />
         <div className="row control-head-actions">
-          <button className="icon-btn" onClick={keys.toggleHelp} title="Tasten (? oder H)" aria-label="Tastenübersicht">
-            <Keyboard />
-          </button>
           {/* Beamer öffnen, Links und Einladung in einem Menü – die Kopfzeile bleibt einzeilig */}
           <button
             className="btn btn-small"

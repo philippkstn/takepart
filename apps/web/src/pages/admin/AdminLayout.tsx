@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogOut, Settings } from 'lucide-react';
+import { Keyboard, LogOut, Settings } from 'lucide-react';
+import { useState } from 'react';
 import { Link, Navigate, Outlet, useNavigate } from 'react-router';
+import { PresenterKeysHelp } from '../../components/PresenterKeysHelp.tsx';
 import { BrandMark, FullScreenSpinner } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { authStatus } from '../../lib/passkey.ts';
@@ -22,6 +24,8 @@ export default function AdminLayout() {
   const { loading, loggedIn, account } = useRequireHost();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // Tastenübersicht für Steuerpult und Beamer – zum Nachschlagen vor dem Vortrag (im Steuerpult mit ? oder H)
+  const [keys, setKeys] = useState(false);
   if (loading) return <FullScreenSpinner />;
   if (!loggedIn) return <Navigate to="/login" replace />;
 
@@ -40,6 +44,9 @@ export default function AdminLayout() {
         </Link>
         <span className="grow" />
         {account && <span className="topbar-user">{account.username}</span>}
+        <button className="icon-btn" onClick={() => setKeys(true)} aria-label="Tasten im Steuerpult" title="Tasten im Steuerpult">
+          <Keyboard />
+        </button>
         <Link to="/admin/einstellungen" className="icon-btn" aria-label="Einstellungen" title="Einstellungen">
           <Settings />
         </Link>
@@ -47,6 +54,7 @@ export default function AdminLayout() {
           <LogOut />
         </button>
       </header>
+      {keys && <PresenterKeysHelp onClose={() => setKeys(false)} />}
       <Outlet />
     </div>
   );
