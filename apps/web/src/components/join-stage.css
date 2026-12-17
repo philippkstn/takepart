@@ -86,54 +86,80 @@
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 1em;
-  min-height: 2.2em;
-  padding-top: 0.9em;
-  border-top: 1px solid var(--border);
+  gap: 0.9em;
+  min-height: 1.8em;
+  font-size: 0.9em;
 }
 .join-stage-count {
   flex-shrink: 0;
-  font-size: 1.15em;
   font-weight: 700;
+  color: var(--ink-2);
 }
+/* Eine Zeile; die Kapazität hält Platz für eine offene Pille frei (useFaceCapacity) */
 .join-stage-faces {
   flex: 1;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
   align-items: center;
-  gap: 0.3em;
+  gap: 0.35em;
   min-width: 0;
-  max-height: 3.4em;
+  padding-block: 0.2em;
   overflow: hidden;
 }
-/* Ein Kreis je Person mit ihrem Anfangsbuchstaben; ruhig in Fläche und Rand, nicht bunt */
-.join-stage-face {
+/* Schweben: jede Hülle versetzt auf und ab (die Hülle, nicht der Kreis – dessen transform
+   gehört motion für Größe und Lage) */
+.join-face-float {
   flex-shrink: 0;
+  display: inline-flex;
+  animation: join-float 3.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.48s);
+}
+@keyframes join-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -0.14em;
+  }
+}
+.join-stage-face {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.55em;
-  height: 1.55em;
-  border-radius: 50%;
+  min-width: 1.3em;
+  height: 1.3em;
+  padding: 0 0.35em;
+  border-radius: 999px;
   border: 1.5px solid var(--border-strong);
   background: var(--surface-2);
   color: var(--ink);
   font-size: 1em;
   font-weight: 700;
   line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
 }
-/* Frühere Beitritte, zusammengefasst */
-.join-stage-face.is-more {
-  width: auto;
-  padding: 0 0.45em;
-  border-radius: 0.8em;
-  font-size: 0.8em;
-  height: 1.94em;
-  color: var(--ink-2);
+/* Kreis: so breit wie hoch, nur der Buchstabe */
+.join-stage-face:not(.is-open) {
+  width: 1.3em;
+  padding: 0;
+}
+/* Offene Pille mit dem Namen: Akzentrand, etwas Luft */
+.join-stage-face.is-open {
+  padding: 0 0.6em;
+  border-color: var(--accent);
+  font-weight: 650;
 }
 /* Noch ohne Namen: gestrichelt, leer */
 .join-stage-face.is-anonymous {
   border-style: dashed;
   background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .join-face-float {
+    animation: none;
+  }
 }
