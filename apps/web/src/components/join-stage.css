@@ -95,34 +95,21 @@
   font-weight: 700;
   color: var(--ink-2);
 }
-/* Eine Zeile; die Kapazität hält Platz für eine offene Pille frei (useFaceCapacity) */
-.join-stage-faces {
+/* Drehscheibe (JoinCarousel): Kreise sitzen mittig übereinander, Lage, Größe und
+   Deckkraft setzt der Animations-Takt je Bild */
+.join-carousel {
+  position: relative;
   flex: 1;
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  align-items: center;
-  gap: 0.35em;
   min-width: 0;
-  padding-block: 0.2em;
+  height: 1.9em;
   overflow: hidden;
 }
-/* Schweben: jede Hülle versetzt auf und ab (die Hülle, nicht der Kreis – dessen transform
-   gehört motion für Größe und Lage) */
-.join-face-float {
-  flex-shrink: 0;
+.join-carousel-slot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   display: inline-flex;
-  animation: join-float 3.4s ease-in-out infinite;
-  animation-delay: calc(var(--i, 0) * -0.48s);
-}
-@keyframes join-float {
-  0%,
-  100% {
-    translate: 0 0;
-  }
-  50% {
-    translate: 0 -0.14em;
-  }
+  will-change: transform, opacity;
 }
 .join-stage-face {
   box-sizing: border-box;
@@ -157,9 +144,4 @@
 .join-stage-face.is-anonymous {
   border-style: dashed;
   background: transparent;
-}
-@media (prefers-reduced-motion: reduce) {
-  .join-face-float {
-    animation: none;
-  }
 }
