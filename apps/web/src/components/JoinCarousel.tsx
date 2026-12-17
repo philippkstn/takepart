@@ -8,6 +8,8 @@ const NAME_MS = 2600;
 const RANDOM_MS = 3400;
 /** Eine volle Umdrehung der Scheibe */
 const TURN_MS = 80_000;
+/** Zeitkonstante fürs Ausweichen neben einer offenen Pille */
+const PUSH_MS = 180;
 /** Kreis (1,3em) plus Abstand – Mindestabstand vorn auf der Scheibe */
 const SLOT_EM = 1.75;
 
@@ -75,6 +77,8 @@ export function JoinCarousel({ faces }: { faces: JoinFace[] }) {
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let frame = 0;
+    /** Aktuelle Ausweich-Verschiebung je Kreis (px) */
+    const pushed = new WeakMap<HTMLElement, number>();
     const tick = (now: number) => {
       const s = motionState.current;
       const { count, slots } = latest.current;
@@ -109,11 +113,17 @@ export function JoinCarousel({ faces }: { faces: JoinFace[] }) {
           .filter((p) => p.node.dataset.open && p.depth > 0)
           .map((p) => ({ x: p.x, extra: Math.max(0, (p.node.firstElementChild as HTMLElement | null)?.offsetWidth ?? circle) - circle }));
         for (const p of layout) {
-          let x = p.x;
+          let target = 0;
           for (const push of pushes) {
             if (p.x === push.x) continue;
-            x += (p.x > push.x ? 1 : -1) * (push.extra / 2 + 0.15 * em) * p.front;
+            target += (p.x > push.x ? 1 : -1) * (push.extra / 2 + 0.15 * em) * p.front;
           }
+          // Weich ausweichen und zurückgleiten (die gemessene Breite springt sofort auf den
+          // Endwert, die Pille wächst aber sichtbar) – exponentielle Annäherung, ~PUSH_MS
+          const offset = pushed.get(p.node) ?? 0;
+          const eased = offset + (target - offset) * (1 - Math.exp(-dt / PUSH_MS));
+          pushed.set(p.node, Math.abs(eased - target) < 0.1 ? target : eased);
+          const x = p.x + eased;
           p.node.style.transform = `translate(-50%, -50%) translateX(${x.toFixed(1)}px) scale(${(0.55 + 0.45 * p.front).toFixed(3)})`;
           p.node.style.opacity = p.depth <= 0.05 ? '0' : Math.pow(p.front, 1.6).toFixed(3);
           p.node.style.zIndex = String(Math.round(p.front * 100) + (p.node.dataset.open ? 200 : 0));
