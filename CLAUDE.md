@@ -20,7 +20,7 @@ npm run build
 ## Regeln
 
 1. **Keine nativen Node-Module im Server.** Er wird mit esbuild gebündelt und läuft auf Uberspace 7 (CentOS 7, glibc 2.17) ohne `npm ci`.
-2. **Migrationen nur anhängen** (`apps/server/src/migrations.ts`), nie bestehende ändern. MariaDB 10.11: kein `utf8mb4_0900_*`, JSON-Spalten kommen als Text (`json()` aus `db.ts`). Zeiten immer UTC: jede Verbindung setzt `time_zone = '+00:00'` (`createPool`), der Uberspace-Server läuft auf CEST.
+2. **Migrationen nur anhängen** (`apps/server/src/migrations.ts`), nie bestehende ändern. SQL muss auf **MariaDB 10.11 und MySQL 8.4** laufen (Azure bietet kein MariaDB): kein `utf8mb4_0900_*`, JSON-Spalten kommen bei MariaDB als Text, bei MySQL als Objekt (immer `json()` aus `db.ts`), MySQL sortiert JSON-Schlüssel um (Vergleiche über `stableJson`), `GROUP BY` mit `ONLY_FULL_GROUP_BY` verträglich. Prüfen gegen `docker run mysql:8.4` (Vorgehen in `deploy/azure/README.md`). `DB_SSL=true` (Azure) erzwingt TLS mit geprüftem Zertifikat. Zeiten immer UTC: jede Verbindung setzt `time_zone = '+00:00'` (`createPool`), der Uberspace-Server läuft auf CEST.
 3. **Live-Zustand gehört in die Datenbank** (`runs.state`), nicht in den Speicher – ein Neustart mitten im Vortrag darf nichts verlieren. Im Speicher nur Verbindungen, Passkey-Challenges, Broadcast-Timer.
 4. Jede Änderung, die Ansichten betrifft, ruft `live.notify(runId)`. Ansichten werden serverseitig vollständig gebaut; Clients schicken nur REST-Befehle.
 5. Quizlösungen erreichen Teilnehmende und Beamer erst nach dem Auflösen (`publicSlide`).
@@ -218,5 +218,7 @@ Optional pro Präsentation (`presentations.brand_id`, Tabelle `brands`): Name, A
 ## Deployment
 
 Push auf `main` → `.github/workflows/deploy.yml` → `deploy/uberspace/deploy.sh` auf den Uberspace. Details in `docs/deployment.md`.
+
+**Azure** (zusätzlich, `deploy/azure/`, Anleitung dort in `README.md`): Container Apps mit genau einem Replikat + Azure Database for MySQL 8.4 im virtuellen Netz, Geheimnisse im Key Vault; Bicep (`shared.bicep`, `app.bicep`) über `setup.sh` (Domain Pflicht – Passkeys hängen an `APP_ORIGIN`, Wechsel verweigert). Ausgerollt über Azure DevOps (`azure-pipelines.yml`, liest das GitHub-Repo direkt): Image mit BuildKit bauen, in die Registry, `ci-deploy.sh` (wartet auf die Revision, prüft `/api/health` gegen den Commit). Pfadfilter: der Uberspace-Workflow reagiert nur auf `deploy/uberspace/**`, die Azure-Pipeline nur auf Image-relevante Pfade und `deploy/azure`.
 
 **Actions-Minuten sparen:** Prüfungen nur lokal (`npm run check`, läuft automatisch im pre-push-Hook, `git config core.hooksPath .githooks`). Die Action baut und liefert nur aus. Commits bündeln statt viele Einzel-Pushes; Doku-Änderungen lösen keinen Lauf aus.

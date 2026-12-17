@@ -1,5 +1,7 @@
 # Deployment (Uberspace)
 
+Betrieb auf Azure Container Apps (zusätzlich, mit Azure DevOps): [deploy/azure/README.md](../deploy/azure/README.md).
+
 Ziel: ein Uberspace-7-Konto (`<user>@<host>.uberspace.de`), Domain z. B. `slides.example.de`.
 
 ## Aufbau auf dem Server

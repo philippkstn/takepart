@@ -76,6 +76,7 @@ Set these as environment variables (with Compose, e.g. in a `.env` file next to 
 | --------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `APP_ORIGIN`                                              | `http://localhost:8080` | Public address in the browser. Passkeys are bound to it.                                                                                  |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | see compose file        | MariaDB/MySQL connection. **Change `DB_PASSWORD`.**                                                                                       |
+| `DB_SSL` | `false` | `true`: connect to the database only via TLS with a verified certificate (required by Azure Database for MySQL). |
 | `TRUST_PROXY_HOPS`                                        | `0` (compose)           | Number of proxies in front of TakePart: none `0`, reverse proxy `1`, reverse proxy + Cloudflare `2`. Too high lets clients fake their IP. |
 | `SETUP_TOKEN`                                             | generated               | Fixed token for the first account instead of the generated one.                                                                           |
 | `IMPRINT_URL`, `PRIVACY_URL`                              | –                       | Legal links in the footer (shown only if set).                                                                                            |
@@ -116,7 +117,7 @@ npm run check                                   # typecheck, lint, tests
 
 Stack: React 19 + Vite (`apps/web`), Fastify 5 + WebSockets + MariaDB (`apps/server`, bundled into a single file with esbuild), shared Zod schemas and logic (`packages/shared`).
 
-The reference instance runs at **https://takepart.philipp-kasten.de** (Uberspace, auto-deploy from `main`, see [docs/deployment.md](docs/deployment.md), German). Docker images are published to `ghcr.io/philippkstn/takepart` for version tags.
+The reference instance runs at **https://takepart.philipp-kasten.de** (Uberspace, auto-deploy from `main`, see [docs/deployment.md](docs/deployment.md), German). Hosting on Azure Container Apps with managed MySQL: [deploy/azure/README.md](deploy/azure/README.md) (German). Docker images are published to `ghcr.io/philippkstn/takepart` for version tags.
 
 ## License
 

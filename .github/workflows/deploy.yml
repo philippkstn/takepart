@@ -21,7 +21,7 @@ on:
     paths:
       - 'apps/**'
       - 'packages/**'
-      - 'deploy/**'
+      - 'deploy/uberspace/**'
       - 'package.json'
       - 'package-lock.json'
       - '.nvmrc'

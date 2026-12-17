@@ -1,0 +1,59 @@
+# TakePart – Azure DevOps: Ausrollen auf Azure Container Apps (deploy/azure/README.md).
+#
+# Quelle ist das GitHub-Repository (Azure DevOps liest es über eine GitHub-Dienstverbindung, kein Spiegel nötig).
+# Nach jedem Push auf main: Image bauen (Docker mit BuildKit), in die Azure Container Registry schieben, die
+# Container App <prefix>-prod aktualisieren und prüfen, dass /api/health den Commit meldet.
+# Prüfungen (Typecheck, Lint, Tests) laufen lokal im pre-push-Hook, nicht hier (CLAUDE.md, „Deployment“).
+# Uberspace bleibt daneben bestehen: .github/workflows/deploy.yml.
+#
+# Benötigt (README.md, Abschnitt „Azure DevOps“):
+#   Dienstverbindung „takepart-azure“ (Azure Resource Manager, Workload Identity Federation)
+#   Variablengruppe „takepart“: AZURE_RESOURCE_GROUP, AZURE_ACR_NAME, AZURE_PREFIX
+#   Environment „takepart-prod“ (optional mit Freigabe)
+
+trigger:
+  branches:
+    include: [main]
+  # Nur was ins Image eingeht – reine Doku-Änderungen lösen keinen Lauf aus
+  paths:
+    include: [apps, packages, docker, Dockerfile, .dockerignore, package.json, package-lock.json, deploy/azure, azure-pipelines.yml]
+
+pr: none
+
+variables:
+  - name: azureServiceConnection
+    value: takepart-azure
+  - group: takepart
+  - name: imageTag
+    value: $(Build.SourceVersion)
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: Production
+    displayName: Produktion (Azure)
+    jobs:
+      - deployment: prod
+        displayName: Bauen und ausrollen
+        environment: takepart-prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: AzureCLI@2
+                  displayName: Image bauen, Container App aktualisieren
+                  inputs:
+                    azureSubscription: $(azureServiceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -euo pipefail
+                      server="$(az acr show -n "$(AZURE_ACR_NAME)" --query loginServer -o tsv)"
+                      image="$server/takepart:$(imageTag)"
+                      az acr login -n "$(AZURE_ACR_NAME)"
+                      # BuildKit (Dockerfile: --platform=$BUILDPLATFORM, COPY --chmod)
+                      DOCKER_BUILDKIT=1 docker build --build-arg REVISION="$(Build.SourceVersion)" -t "$image" .
+                      docker push "$image"
+                      bash deploy/azure/ci-deploy.sh "$(AZURE_RESOURCE_GROUP)" "$(AZURE_PREFIX)-prod" "$image" "$(Build.SourceVersion)"

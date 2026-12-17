@@ -72,6 +72,7 @@ Als Umgebungsvariablen setzen (in Compose z. B. über eine `.env`-Datei neben de
 | --------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `APP_ORIGIN`                                              | `http://localhost:8080` | Öffentliche Adresse im Browser. Passkeys sind daran gebunden.                                                              |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | siehe Compose-Datei     | MariaDB/MySQL-Verbindung. **`DB_PASSWORD` ändern.**                                                                        |
+| `DB_SSL` | `false` | `true`: Datenbank nur über TLS mit geprüftem Zertifikat (nötig für Azure Database for MySQL). |
 | `TRUST_PROXY_HOPS`                                        | `0` (Compose)           | Anzahl Proxys vor TakePart: keiner `0`, Reverse-Proxy `1`, Reverse-Proxy + Cloudflare `2`. Zu hoch erlaubt gefälschte IPs. |
 | `SETUP_TOKEN`                                             | wird erzeugt            | Fester Token für das erste Konto statt des erzeugten.                                                                      |
 | `IMPRINT_URL`, `PRIVACY_URL`                              | –                       | Impressum und Datenschutz in der Fußzeile (nur wenn gesetzt).                                                              |
@@ -112,7 +113,7 @@ npm run check                                   # Typecheck, Lint, Tests
 
 Technik: React 19 + Vite (`apps/web`), Fastify 5 + WebSockets + MariaDB (`apps/server`, mit esbuild zu einer Datei gebündelt), gemeinsame Zod-Schemas und Logik (`packages/shared`).
 
-Betrieb der Referenz-Instanz (Uberspace, Auto-Deployment von `main`): [docs/deployment.md](docs/deployment.md). Docker-Images erscheinen bei Versions-Tags auf `ghcr.io/philippkstn/takepart`.
+Betrieb der Referenz-Instanz (Uberspace, Auto-Deployment von `main`): [docs/deployment.md](docs/deployment.md). Betrieb auf Azure Container Apps mit verwalteter MySQL-Datenbank: [deploy/azure/README.md](deploy/azure/README.md). Docker-Images erscheinen bei Versions-Tags auf `ghcr.io/philippkstn/takepart`.
 
 ## Lizenz
 
