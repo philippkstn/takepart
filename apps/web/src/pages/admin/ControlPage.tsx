@@ -8,6 +8,7 @@ import {
   isInteractive,
   currentPhase,
   plannedTotal,
+  quizStep,
   stepSlide,
   topWords,
   type HostCommand,
@@ -174,12 +175,24 @@ export default function ControlPage() {
   const slide = view.slide;
   const build = view.display.buildStep;
   // Quiz-Finale: so viele Schritte wie Stufen auf dem Treppchen (wie `stepsWithPodium` auf dem Server)
-  const builds = slide?.type === 'podium' && buildSteps(slide) > 0 ? (view.display.podium?.places.length ?? 0) : slide ? buildSteps(slide) : 0;
+  const builds =
+    slide?.type === 'podium' && buildSteps(slide) > 0 ? (view.display.podium?.places.length ?? 0) : slide ? buildSteps(slide) : 0;
   // Laufende Runde reihum: Weiter/Zurück wählen Personen (wie `stepRound` auf dem Server)
   const roundOnStage = view.turnsHost.shown || view.state.leaderboard || slide?.type !== 'image';
   const round =
-    view.turnsHost.current !== null && view.turnsHost.order.length > 0 && !view.blank && !view.pause && roundOnStage ? view.turnsHost : null;
+    view.turnsHost.current !== null && view.turnsHost.order.length > 0 && !view.blank && !view.pause && roundOnStage
+      ? view.turnsHost
+      : null;
   const roundNext = round ? (round.order[round.current! + 1]?.name ?? null) : null;
+  // Quizfrage: „Weiter“ startet erst die Frage, dann löst es auf (wie `quizStep` auf dem Server)
+  const quizNext =
+    !round && slide?.type === 'quiz' && !view.blank && !view.pause
+      ? quizStep(
+          view.quiz ? { phase: view.quiz.phase, openedAt: null, closesAt: view.quiz.closesAt, revealed: view.quiz.revealed } : undefined,
+          1,
+        )
+      : null;
+  const quizLabel = quizNext === 'quiz-start' ? 'Frage starten' : quizNext === 'quiz-reveal' ? 'Auflösen' : null;
   const roundBack = !!round && round.current! > 0;
   const blank = view.display.blank;
   const ended = view.run.ended;
@@ -465,11 +478,32 @@ export default function ControlPage() {
             <button
               className="btn btn-large btn-ink control-next"
               onClick={() => step(1)}
-              disabled={ended || (!round && !canStep(view, 1) && build >= builds)}
-              aria-label={round ? (roundNext ? `Nächste Person: ${roundNext}` : 'Runde beenden') : build < builds ? 'Nächste Animation' : 'Nächste Folie'}
-              title={round ? 'Runde reihum läuft – Weiter (auch Presenter und Pfeiltasten) ruft die nächste Person auf' : undefined}
+              disabled={ended || (!round && !quizLabel && !canStep(view, 1) && build >= builds)}
+              aria-label={
+                round
+                  ? roundNext
+                    ? `Nächste Person: ${roundNext}`
+                    : 'Runde beenden'
+                  : (quizLabel ?? (build < builds ? 'Nächste Animation' : 'Nächste Folie'))
+              }
+              title={
+                round
+                  ? 'Runde reihum läuft – Weiter (auch Presenter und Pfeiltasten) ruft die nächste Person auf'
+                  : quizLabel
+                    ? 'Auf einer Quizfrage startet Weiter (auch Presenter und Pfeiltasten) erst die Frage, dann löst es auf'
+                    : undefined
+              }
             >
-              {round ? roundNext ? <span className="control-next-name">Weiter: {roundNext}</span> : 'Runde beenden' : 'Weiter'} <ChevronRight />
+              {round ? (
+                roundNext ? (
+                  <span className="control-next-name">Weiter: {roundNext}</span>
+                ) : (
+                  'Runde beenden'
+                )
+              ) : (
+                (quizLabel ?? 'Weiter')
+              )}{' '}
+              <ChevronRight />
             </button>
           </div>
           {/* Steuerung nach Aufgaben gruppiert: Beamer, Folie, Zeigen, Timer, Teilen */}
@@ -512,7 +546,11 @@ export default function ControlPage() {
                       }
                     >
                       <QrIcon />{' '}
-                      {view.rejoin ? 'QR-Code in der Ecke ausblenden' : view.rejoinHint.enabled ? 'QR-Code bei Abbrüchen: an' : 'QR-Code bei Abbrüchen: aus'}
+                      {view.rejoin
+                        ? 'QR-Code in der Ecke ausblenden'
+                        : view.rejoinHint.enabled
+                          ? 'QR-Code bei Abbrüchen: an'
+                          : 'QR-Code bei Abbrüchen: aus'}
                     </button>
                   )}
                   <button
@@ -1314,7 +1352,10 @@ function DownloadOpened({ view, slideId }: { view: HostView; slideId: number }) 
   return (
     <section className="download-opened" aria-label="Geöffnet">
       <div className="row-between">
-        <span className="control-group-label" title="Gezählt wird das Antippen bzw. Anklicken bei den Teilnehmenden, nicht ob der Download fertig wurde">
+        <span
+          className="control-group-label"
+          title="Gezählt wird das Antippen bzw. Anklicken bei den Teilnehmenden, nicht ob der Download fertig wurde"
+        >
           Geöffnet
         </span>
         <span className="small muted">
@@ -1455,15 +1496,7 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
 }
 
 /** Durchführung beenden – mit der Möglichkeit, Folien und Ergebnisse gleich freizugeben */
-function EndRunDialog({
-  ending,
-  onClose,
-  onEnd,
-}: {
-  ending: boolean;
-  onClose: () => void;
-  onEnd: (protocol: boolean) => void;
-}) {
+function EndRunDialog({ ending, onClose, onEnd }: { ending: boolean; onClose: () => void; onEnd: (protocol: boolean) => void }) {
   const [protocol, setProtocol] = useState(true);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

@@ -11,6 +11,7 @@ import {
   type HandoutBoardEntry,
   assetUrl,
   buildSteps,
+  quizStep,
   PODIUM_STEPS,
   hostCommand,
   initialRunState,
@@ -497,6 +498,24 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
           const round = await roundStep(db, id, run.state, slides, cmd.delta);
           if (round) {
             await saveRunState(db, id, round);
+            return;
+          }
+          // Quizfrage: „Weiter“ startet erst die Frage, dann löst es auf, dann blättert es (nicht bei Schwarzbild/Pause)
+          const current = slides.find((sl) => sl.id === run.state.slideId);
+          const quizAction =
+            current?.type === 'quiz' && !run.state.blank && !run.state.pause ? quizStep(run.state.quiz[current.id], cmd.delta) : null;
+          if (quizAction && current?.type === 'quiz') {
+            const next = applyCommand(
+              run.state,
+              { action: quizAction, slideId: current.id },
+              slides.map((sl) => sl.id),
+            );
+            // Wie „Frage starten“: die Zeit läuft ab jetzt (Endzeit aus dem Zeitlimit der Frage)
+            if (quizAction === 'quiz-start') {
+              const q = next.quiz[current.id]!;
+              q.closesAt = q.openedAt! + current.config.timeLimit * 1000;
+            }
+            await saveRunState(db, id, next);
             return;
           }
         }
