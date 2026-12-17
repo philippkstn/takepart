@@ -9,6 +9,7 @@ export interface PresentationSettings {
   shareSlides: boolean;
   targetMinutes: number | null;
   rejoinHint: RejoinHint;
+  anonymous: boolean;
 }
 
 /** Auswahl statt freier Zahlen: verständlich und ohne Tippfehler */
@@ -61,7 +62,7 @@ export function PresentationSettingsDialog({
   /** Summe der geplanten Minuten aller Folien */
   plannedSum: number;
   onBrand: (brandId: number | null) => void;
-  onChange: (body: { shareSlides?: boolean; targetMinutes?: number | null; rejoinHint?: RejoinHint }) => void;
+  onChange: (body: { shareSlides?: boolean; targetMinutes?: number | null; rejoinHint?: RejoinHint; anonymous?: boolean }) => void;
   onClose: () => void;
 }) {
   const [minutes, setMinutes] = useState(settings.targetMinutes?.toString() ?? '');
@@ -121,6 +122,22 @@ export function PresentationSettingsDialog({
             Folien bei den Teilnehmenden anzeigen
             <span className="small faint" style={{ display: 'block' }}>
               Bildfolien erscheinen auch auf den Geräten der Teilnehmenden – mit Laserpointer und Zeichnungen.
+            </span>
+          </span>
+        </label>
+
+        <label className="switch">
+          <input
+            type="checkbox"
+            disabled={!canEdit}
+            checked={settings.anonymous}
+            onChange={(e) => onChange({ anonymous: e.target.checked })}
+          />
+          <span>
+            Anonym auf dem Beamer
+            <span className="small faint" style={{ display: 'block' }}>
+              Keine Teilnehmerzahl und keine Namen – Beiträge ohne Autor, statt Namen „Person 1“, „Person 2“ … (Rangliste, Reihum,
+              Zufall, Gruppen). Im Steuerpult für eine Durchführung umschaltbar.
             </span>
           </span>
         </label>

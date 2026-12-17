@@ -76,6 +76,8 @@ export interface RunState {
    * (Steuerpult); fehlt = Einstellung der Präsentation (`RejoinHint.enabled`)
    */
   rejoinHint?: boolean;
+  /** Anonymer Beamer nur für diese Durchführung an/aus (Steuerpult); fehlt = Einstellung der Präsentation */
+  anonymous?: boolean;
   quiz: Record<string, QuizState>;
   sentence: Record<string, SentenceState>;
   /** Start des Vortrags-Timers (ms); fehlt er, gilt der Start der Durchführung */
@@ -283,6 +285,8 @@ export const hostCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('spotlight'), postId: z.number().int().nullable() }),
   z.object({ action: z.literal('join'), visible: z.boolean() }),
   z.object({ action: z.literal('rejoin-hint'), enabled: z.boolean() }),
+  /** Anonymer Beamer für diese Durchführung an/aus (überschreibt die Einstellung der Präsentation) */
+  z.object({ action: z.literal('anonymous'), enabled: z.boolean() }),
   z.object({ action: z.literal('leaderboard'), visible: z.boolean() }),
   z.object({ action: z.literal('quiz-start'), slideId: z.number().int() }),
   z.object({ action: z.literal('quiz-close'), slideId: z.number().int() }),
@@ -785,6 +789,8 @@ export interface DisplayView {
   podium?: PodiumView | null;
   /** Beitritts-Folie „Willkommen“: Anfangsbuchstaben der Verbundenen (nie Namen) */
   joinFaces?: JoinFaces | null;
+  /** Anonymer Beamer: keine Teilnehmerzahl, Namen sind Platzhalter („Person n“), Beiträge ohne Autor */
+  anonymous?: boolean;
 }
 
 /** Steuerpult: QR-Code in der Ecke bei Verbindungsabbrüchen */

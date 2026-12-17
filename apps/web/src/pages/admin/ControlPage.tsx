@@ -512,6 +512,18 @@ export default function ControlPage() {
                       {view.rejoin ? 'QR-Code in der Ecke ausblenden' : view.rejoinHint.enabled ? 'QR-Code bei Abbrüchen: an' : 'QR-Code bei Abbrüchen: aus'}
                     </button>
                   )}
+                  <button
+                    className={`btn btn-small ${view.display.anonymous ? 'btn-on' : ''}`}
+                    aria-pressed={!!view.display.anonymous}
+                    onClick={() => command({ action: 'anonymous', enabled: !view.display.anonymous })}
+                    title={
+                      view.display.anonymous
+                        ? 'Der Beamer zeigt keine Teilnehmerzahl und keine Namen (Platzhalter „Person n“) – klicken, um Namen wieder zu zeigen'
+                        : 'Klicken, um auf dem Beamer Teilnehmerzahl und Namen auszublenden (nur diese Durchführung)'
+                    }
+                  >
+                    <EyeOff /> {view.display.anonymous ? 'Anonym: an' : 'Anonym: aus'}
+                  </button>
                   <span className="segmented" role="group" aria-label="Bildschirm abdunkeln">
                     <button
                       aria-pressed={blank === 'black'}

@@ -239,6 +239,9 @@ export function applyCommand(
     case 'rejoin-hint':
       s.rejoinHint = cmd.enabled;
       break;
+    case 'anonymous':
+      s.anonymous = cmd.enabled;
+      break;
     case 'downloads': {
       assertSlide(cmd.slideId);
       const others = (s.downloads ?? []).filter((id) => id !== cmd.slideId);

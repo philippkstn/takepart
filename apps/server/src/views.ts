@@ -45,6 +45,7 @@ import { participantTaskView, taskHelpView, taskOpenView, taskProgressView, with
 import { displayTurns, participantTurn, turnsHostView } from './turns.ts';
 import { displayPause, participantPause, pauseStats } from './pause.ts';
 import { displayPicked, hostSignals, participantModeration, pickerView, presenceView, type PresenceConnections } from './moderation.ts';
+import { anonymousSnapshot } from './anonymous.ts';
 import { computeResults, effectiveQuiz, publicPosts, publicSlide, sentenceText, stripPost, type Snapshot } from './snapshot.ts';
 
 /** Aufgedeckter Animationsschritt der aktuellen Folie (begrenzt auf die vorhandenen Schritte) */
@@ -361,12 +362,15 @@ function rejoinShown(snap: Snapshot, input: RejoinInput): boolean {
 }
 
 export function displayView(
-  snap: Snapshot,
+  source: Snapshot,
   participants: number,
   rejoin: RejoinInput = { lost: 0, seen: 0 },
   /** Verbundene Teilnehmer-IDs (für die Anfangsbuchstaben auf der Beitritts-Folie) */
   connected: ReadonlySet<number> = new Set(),
 ): DisplayView {
+  // Anonymer Beamer: aus dem anonymisierten Snapshot bauen (Platzhalter statt Namen)
+  const anonymous = source.run.state.anonymous ?? source.run.anonymous;
+  const snap = anonymous ? anonymousSnapshot(source) : source;
   const { state } = snap.run;
   const slide = snap.current;
   const quiz = quizView(snap);
@@ -393,7 +397,8 @@ export function displayView(
     run: runInfo(snap),
     serverTime: snap.now,
     downloadsReleased: state.downloads ?? [],
-    participants,
+    // Anonym: die Zahl verlässt den Server gar nicht erst Richtung Beamer
+    participants: anonymous ? 0 : participants,
     slide: slide ? publicSlide(slide, state) : null,
     slideIndex: snap.index,
     slideCount: snap.slides.length,
@@ -422,8 +427,9 @@ export function displayView(
     rejoin: rejoinShown(snap, rejoin),
     podium: podiumOf(snap),
     // Testteilnehmende im Probelauf haben keine Verbindung, zählen auf der Bühne aber mit
+    anonymous,
     joinFaces:
-      snap.current?.type === 'join' && snap.current.config.style === 'welcome'
+      !anonymous && snap.current?.type === 'join' && snap.current.config.style === 'welcome'
         ? joinFaces([...connected, ...snap.fakeIds], snap.names)
         : null,
   };

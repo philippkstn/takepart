@@ -552,4 +552,9 @@ export const migrations: Migration[] = [
       'ALTER TABLE runs ADD COLUMN protocol_files TINYINT(1) NOT NULL DEFAULT 0',
     ],
   },
+  {
+    // Anonymer Beamer: keine Teilnehmerzahl, keine Namen (Platzhalter „Person n“)
+    name: '026_presentation_anonymous',
+    statements: ['ALTER TABLE presentations ADD COLUMN anonymous TINYINT(1) NOT NULL DEFAULT 0'],
+  },
 ];

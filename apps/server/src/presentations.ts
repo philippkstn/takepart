@@ -267,10 +267,11 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
         share_slides: number;
         target_minutes: number | null;
         rejoin_hint: string | null;
+        anonymous: number;
       }
     >(
       db,
-      `SELECT p.id, p.title, p.updated_at, p.share_slides, p.target_minutes, p.rejoin_hint, ${BRAND_COLUMNS}
+      `SELECT p.id, p.title, p.updated_at, p.share_slides, p.target_minutes, p.rejoin_hint, p.anonymous, ${BRAND_COLUMNS}
          FROM presentations p LEFT JOIN brands b ON b.id = p.brand_id WHERE p.id = ?`,
       [id],
     );
@@ -293,6 +294,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       shareSlides: !!pres.share_slides,
       targetMinutes: pres.target_minutes,
       rejoinHint: parseRejoinHint(pres.rejoin_hint ? json(pres.rejoin_hint) : null),
+      anonymous: !!pres.anonymous,
       updatedAt: pres.updated_at,
       slides: await loadSlides(db, id),
       // Sprechernotizen nur hier (Host) – nie in Beamer- oder Teilnehmer-Ansichten
@@ -347,6 +349,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
         shareSlides: z.boolean().optional(),
         targetMinutes: z.number().int().min(1).max(600).nullable().optional(),
         rejoinHint: rejoinHintSchema.optional(),
+        anonymous: z.boolean().optional(),
       })
       .parse(request.body);
     // Brandings gehören dem Konto des Eigentümers – nur er wählt sie aus
@@ -362,6 +365,8 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       await exec(db, 'UPDATE presentations SET target_minutes = ? WHERE id = ?', [body.targetMinutes, id]);
     if (body.rejoinHint !== undefined)
       await exec(db, 'UPDATE presentations SET rejoin_hint = ? WHERE id = ?', [JSON.stringify(body.rejoinHint), id]);
+    if (body.anonymous !== undefined)
+      await exec(db, 'UPDATE presentations SET anonymous = ? WHERE id = ?', [body.anonymous ? 1 : 0, id]);
     if (body.title !== undefined) await exec(db, 'UPDATE presentations SET title = ? WHERE id = ?', [body.title, id]);
     if (body.brandId !== undefined) await exec(db, 'UPDATE presentations SET brand_id = ? WHERE id = ?', [body.brandId, id]);
     await touch(request, id, { slides: [] });
@@ -395,9 +400,10 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       share_slides: number;
       target_minutes: number | null;
       rejoin_hint: string | null;
+      anonymous: number;
     }>(
       db,
-      'SELECT title, brand_id, share_slides, target_minutes, rejoin_hint FROM presentations WHERE id = ?',
+      'SELECT title, brand_id, share_slides, target_minutes, rejoin_hint, anonymous FROM presentations WHERE id = ?',
       [id],
     );
     if (!pres) return reply.code(404).send({ error: 'Präsentation nicht gefunden' });
@@ -414,7 +420,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
     const newId = await transaction(db, async (conn) => {
       const result = await exec(
         conn,
-        'INSERT INTO presentations (user_id, title, brand_id, share_slides, target_minutes, rejoin_hint) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO presentations (user_id, title, brand_id, share_slides, target_minutes, rejoin_hint, anonymous) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [
           accountOf(request).id,
           `${pres.title} (Kopie)`.slice(0, 200),
@@ -423,6 +429,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
           pres.share_slides,
           pres.target_minutes,
           pres.rejoin_hint,
+          pres.anonymous,
         ],
       );
       // Eigene Kopien der Bilder: die Kennungen sind zugleich Zugriffsrechte und sollen nicht geteilt werden.

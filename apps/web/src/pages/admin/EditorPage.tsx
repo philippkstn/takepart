@@ -101,6 +101,7 @@ interface Presentation {
   shareSlides: boolean;
   targetMinutes: number | null;
   rejoinHint: RejoinHint;
+  anonymous: boolean;
   slides: Slide[];
   /** Sprechernotizen je Folien-ID (nur für dich, nie für Beamer/Publikum) */
   notes: Record<string, string>;
@@ -450,7 +451,7 @@ export default function EditorPage() {
     enabled: isOwner,
   });
   const updateSettings = useMutation({
-    mutationFn: (body: { shareSlides?: boolean; targetMinutes?: number | null; rejoinHint?: RejoinHint }) =>
+    mutationFn: (body: { shareSlides?: boolean; targetMinutes?: number | null; rejoinHint?: RejoinHint; anonymous?: boolean }) =>
       api(`/api/presentations/${id}`, { method: 'PATCH', body }),
     onSuccess: refresh,
     onError,

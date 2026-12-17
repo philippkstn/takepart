@@ -56,6 +56,8 @@ const fileSchema = z.object({
     targetMinutes: z.number().int().min(1).max(600).nullable(),
     /** QR-Code bei Verbindungsabbrüchen (optional, fehlt = Standard) */
     rejoinHint: rejoinHintSchema.optional(),
+    /** Anonymer Beamer (optional, fehlt = aus) */
+    anonymous: z.boolean().optional(),
   }),
   brand: z
     .object({
@@ -255,9 +257,10 @@ export async function exportPresentation(db: Db, presentationId: number): Promis
     target_minutes: number | null;
     brand_id: number | null;
     rejoin_hint: string | null;
+    anonymous: number;
   }>(
     db,
-    'SELECT title, share_slides, target_minutes, brand_id, rejoin_hint FROM presentations WHERE id = ?',
+    'SELECT title, share_slides, target_minutes, brand_id, rejoin_hint, anonymous FROM presentations WHERE id = ?',
     [presentationId],
   );
   if (!pres) throw new Error('Präsentation nicht gefunden');
@@ -429,6 +432,7 @@ export async function exportPresentation(db: Db, presentationId: number): Promis
       shareSlides: !!pres.share_slides,
       targetMinutes: pres.target_minutes,
       ...(pres.rejoin_hint && { rejoinHint: parseRejoinHint(json(pres.rejoin_hint)) }),
+      ...(pres.anonymous ? { anonymous: true } : {}),
     },
     brand: brand
       ? {
@@ -498,7 +502,7 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
     const brandId = file.brand ? await importBrand(conn, userId, file.brand) : null;
     const pres = await exec(
       conn,
-      'INSERT INTO presentations (user_id, title, brand_id, share_slides, target_minutes, rejoin_hint) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO presentations (user_id, title, brand_id, share_slides, target_minutes, rejoin_hint, anonymous) VALUES (?, ?, ?, ?, ?, ?, ?)',
       [
         userId,
         file.presentation.title,
@@ -506,6 +510,7 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
         file.presentation.shareSlides ? 1 : 0,
         file.presentation.targetMinutes,
         file.presentation.rejoinHint ? JSON.stringify(file.presentation.rejoinHint) : null,
+        file.presentation.anonymous ? 1 : 0,
       ],
     );
     const presentationId = pres.insertId;

@@ -19,11 +19,14 @@ export function JoinWelcomeStage({
   code,
   participants,
   faces,
+  anonymous = false,
 }: {
   slide: Extract<PublicSlide, { type: 'join' }>;
   code: string;
   participants: number;
   faces: JoinFaces | null | undefined;
+  /** Anonymer Beamer: keine Personen, kein Hinweis auf die Zahl */
+  anonymous?: boolean;
 }) {
   const all = faces ?? (participants === 0 ? EXAMPLE : { faces: [], more: participants });
   return (
@@ -55,10 +58,12 @@ export function JoinWelcomeStage({
         <QrCode text={joinUrl(code)} className="join-stage-qr-svg" />
       </div>
       {/* Die Zahl steht schon oben rechts – hier nur die Drehscheibe (vor dem Ersten ein kurzer Hinweis) */}
-      <div className="join-stage-crowd">
-        {participants === 0 && <span className="join-stage-count">Wir warten auf die Ersten</span>}
-        <JoinCarousel faces={all.faces} />
-      </div>
+      {!anonymous && (
+        <div className="join-stage-crowd">
+          {participants === 0 && <span className="join-stage-count">Wir warten auf die Ersten</span>}
+          <JoinCarousel faces={all.faces} />
+        </div>
+      )}
     </div>
   );
 }

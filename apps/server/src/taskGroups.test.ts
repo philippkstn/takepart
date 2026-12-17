@@ -81,6 +81,7 @@ function snap(state: Partial<RunState> = {}, at = now, list: Slide[] = slides): 
       handoutToken: null,
       shareSlides: true,
       rejoinHint: DEFAULT_REJOIN_HINT,
+      anonymous: false,
       targetMinutes: null,
       rehearsal: false,
       fakeParticipants: 0,

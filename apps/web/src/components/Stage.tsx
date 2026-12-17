@@ -82,9 +82,12 @@ export function Stage({
                 <span className="stage-stats">
                   <TurnsBadge turns={view.turns} />
                   <CountdownBadge countdown={view.countdown} offset={offset} className="stage-countdown" />
-                  <span title="Verbunden">
-                    <Users /> <span className="tabular">{view.participants}</span>
-                  </span>
+                  {/* Anonymer Beamer: keine Teilnehmerzahl */}
+                  {!view.anonymous && (
+                    <span title="Verbunden">
+                      <Users /> <span className="tabular">{view.participants}</span>
+                    </span>
+                  )}
                 </span>
               </header>
 
@@ -576,7 +579,7 @@ function SlideStage({
     case 'join':
       if (!view.run.code) return null;
       return slide.config.style === 'welcome' ? (
-        <JoinWelcomeStage slide={slide} code={view.run.code} participants={view.participants} faces={view.joinFaces} />
+        <JoinWelcomeStage slide={slide} code={view.run.code} participants={view.participants} faces={view.joinFaces} anonymous={!!view.anonymous} />
       ) : (
         <div className="stage-content with-join">
           <div className="stack-l">
