@@ -95,16 +95,29 @@ export function JoinCarousel({ faces }: { faces: JoinFace[] }) {
         s.base -= (2 * Math.PI * dt) / TURN_MS;
       }
       if (el) {
-        const radius = el.clientWidth / 2 - parseFloat(getComputedStyle(el).fontSize);
-        for (const [i, node] of items.current) {
+        const em = parseFloat(getComputedStyle(el).fontSize);
+        const radius = el.clientWidth / 2 - em;
+        const circle = 1.3 * em;
+        const layout = [...items.current].map(([i, node]) => {
           const angle = s.base + i * step;
           const depth = Math.cos(angle);
-          const x = Math.sin(angle) * radius;
-          const front = Math.max(0, depth);
-          node.style.transform = `translate(-50%, -50%) translateX(${x.toFixed(1)}px) scale(${(0.55 + 0.45 * front).toFixed(3)})`;
-          node.style.opacity = depth <= 0.05 ? '0' : Math.pow(front, 1.6).toFixed(3);
-          node.style.zIndex = String(Math.round(front * 100) + (node.dataset.open ? 200 : 0));
-          node.style.visibility = depth <= 0.02 ? 'hidden' : 'visible';
+          return { node, depth, x: Math.sin(angle) * radius, front: Math.max(0, depth) };
+        });
+        // Offene Pillen schieben die Nachbarn beiseite: um die halbe Mehrbreite nach links bzw.
+        // rechts (die Breite wächst per motion, also gleitet das Ausweichen mit)
+        const pushes = layout
+          .filter((p) => p.node.dataset.open && p.depth > 0)
+          .map((p) => ({ x: p.x, extra: Math.max(0, (p.node.firstElementChild as HTMLElement | null)?.offsetWidth ?? circle) - circle }));
+        for (const p of layout) {
+          let x = p.x;
+          for (const push of pushes) {
+            if (p.x === push.x) continue;
+            x += (p.x > push.x ? 1 : -1) * (push.extra / 2 + 0.15 * em) * p.front;
+          }
+          p.node.style.transform = `translate(-50%, -50%) translateX(${x.toFixed(1)}px) scale(${(0.55 + 0.45 * p.front).toFixed(3)})`;
+          p.node.style.opacity = p.depth <= 0.05 ? '0' : Math.pow(p.front, 1.6).toFixed(3);
+          p.node.style.zIndex = String(Math.round(p.front * 100) + (p.node.dataset.open ? 200 : 0));
+          p.node.style.visibility = p.depth <= 0.02 ? 'hidden' : 'visible';
         }
       }
       frame = requestAnimationFrame(tick);
@@ -158,15 +171,19 @@ export function JoinCarousel({ faces }: { faces: JoinFace[] }) {
 /**
  * Welche Kreise gerade als Pille offen sind: neu Dazugekommene und frisch Benannte für
  * `NAME_MS` (die Scheibe dreht sie nach vorn, `focus`), dazu etwa alle `RANDOM_MS` ein
- * zufälliger Kreis vorn mit Namen. Rein im Browser, flüchtig.
+ * zufälliger Kreis vorn mit Namen – jeder nur einmal, bis alle dran waren (je Anzeige der
+ * Folie). Rein im Browser, flüchtig.
  */
 function useOpenPills(faces: JoinFace[], start: number): { set: Set<number>; focus: number } {
   const [set, setSet] = useState<Set<number>>(() => new Set());
   const [focus, setFocus] = useState(-1);
   const seen = useRef<string[] | null>(null);
   const timers = useRef(new Set<number>());
+  /** Schon gezeigte Namen (Platz in der Reihenfolge) – nur für diese Anzeige der Folie */
+  const shownNames = useRef(new Set<number>());
 
   const show = (index: number) => {
+    shownNames.current.add(index);
     setSet((o) => new Set(o).add(index));
     const t = window.setTimeout(() => {
       timers.current.delete(t);
@@ -202,10 +219,13 @@ function useOpenPills(faces: JoinFace[], start: number): { set: Set<number>; foc
     const tick = () => {
       const { faces, start, set } = latest.current;
       if (document.hidden || set.size > 0) return;
+      const named = faces.map((f, i) => (i >= start && f.name ? i : -1)).filter((i) => i >= 0);
+      // Solange die Folie steht, jeden Namen nur einmal – erst wenn alle dran waren, von vorn
+      if (named.length > 0 && named.every((i) => shownNames.current.has(i))) shownNames.current.clear();
       const front = [...document.querySelectorAll<HTMLElement>('.join-carousel-slot')]
-        .map((node, k) => ({ k, opacity: Number(node.style.opacity || 0) }))
-        .filter(({ k, opacity }) => opacity > 0.75 && faces[start + k]?.name)
-        .map(({ k }) => start + k);
+        .map((node, k) => ({ i: start + k, opacity: Number(node.style.opacity || 0) }))
+        .filter(({ i, opacity }) => opacity > 0.75 && faces[i]?.name && !shownNames.current.has(i))
+        .map(({ i }) => i);
       if (front.length === 0) return;
       show(front[Math.floor(Math.random() * front.length)]!);
     };
