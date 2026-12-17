@@ -1,5 +1,4 @@
 import type { JoinFaces, PublicSlide } from '@slides/shared';
-import { AnimatedNumber } from '../lib/liveMotion.tsx';
 import { JoinCarousel } from './JoinCarousel.tsx';
 import { StageText } from './stageEdit.tsx';
 import { formatCode, joinHost, joinUrl, QrCode } from './ui.tsx';
@@ -55,16 +54,9 @@ export function JoinWelcomeStage({
       <div className="join-stage-qr">
         <QrCode text={joinUrl(code)} className="join-stage-qr-svg" />
       </div>
-      <div className="join-stage-crowd" role="status">
-        <span className="join-stage-count">
-          {participants === 0 ? (
-            'Wir warten auf die Ersten'
-          ) : (
-            <>
-              <AnimatedNumber className="tabular" value={participants} /> {participants === 1 ? 'ist dabei' : 'sind dabei'}
-            </>
-          )}
-        </span>
+      {/* Die Zahl steht schon oben rechts – hier nur die Drehscheibe (vor dem Ersten ein kurzer Hinweis) */}
+      <div className="join-stage-crowd">
+        {participants === 0 && <span className="join-stage-count">Wir warten auf die Ersten</span>}
         <JoinCarousel faces={all.faces} />
       </div>
     </div>
