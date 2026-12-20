@@ -10,7 +10,7 @@ import {
   type VersionDiff,
   type VersionSnapshot,
 } from '@slides/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { accessOf, requireAccess } from './access.ts';
 import { deleteOrphanAssets, imageAssetIds } from './assets.ts';
@@ -18,6 +18,7 @@ import { deleteOrphanFiles, downloadFileIds } from './files.ts';
 import { exec, isDuplicateKey, json, one, query, transaction, type Conn, type Db } from './db.ts';
 import { touchOf, touchPresentation, type EditHub, type Touch } from './editing.ts';
 import type { LiveHub } from './live.ts';
+import { ensureNotGrown, renumber, slideTotals } from './slideLimits.ts';
 import { SCHEDULE_COLUMNS, scheduleFromRow, scheduleValues, type ScheduleRow } from './schedule.ts';
 
 /**
@@ -202,7 +203,7 @@ export async function snapshotVersion(
  * mehr geändert hat und deren letzte Änderung nach der letzten Version liegt.
  * Läuft minütlich; der Zustand steht vollständig in der Datenbank.
  */
-export async function autoVersions(db: Db): Promise<number> {
+export async function autoVersions(db: Db, log: Pick<FastifyBaseLogger, 'warn'>): Promise<number> {
   const due = await query<{ id: number }>(
     db,
     `SELECT p.id FROM presentations p
@@ -213,15 +214,34 @@ export async function autoVersions(db: Db): Promise<number> {
       LIMIT 20`,
   );
   for (const p of due) {
-    await snapshotVersion(db, p.id, 'auto', { userId: null, username: null });
+    try {
+      await snapshotVersion(db, p.id, 'auto', { userId: null, username: null });
+    } catch (err) {
+      // Eine kaputte Präsentation hält die übrigen nicht auf. Nie `err` selbst loggen:
+      // mysql2 hängt das ganze SQL samt Werten an (bei Versionen der komplette Schnappschuss).
+      const { code, message } = err as { code?: unknown; message?: unknown };
+      log.warn({ presentationId: p.id, code, message: String(message) }, 'Automatische Version fehlgeschlagen');
+      // Nicht jede Minute neu versuchen – die nächste Bearbeitung setzt edited_at wieder
+      try {
+        await exec(db, 'UPDATE presentations SET edited_at = NULL, updated_at = updated_at WHERE id = ?', [p.id]);
+      } catch {
+        // Datenbank gerade nicht erreichbar: beim nächsten Lauf wieder
+      }
+      continue;
+    }
     // Inhalt gleich der letzten Version (z. B. Änderung zurückgenommen): nichts mehr offen –
     // sonst käme die Präsentation jede Minute wieder dran. `updated_at` bleibt (Sortierung der Liste).
-    await exec(
-      db,
-      `UPDATE presentations p SET p.edited_at = NULL, p.updated_at = p.updated_at
-        WHERE p.id = ? AND p.edited_at > COALESCE((SELECT MAX(v.created_at) FROM presentation_versions v WHERE v.presentation_id = p.id), '1970-01-01')`,
-      [p.id],
-    );
+    try {
+      await exec(
+        db,
+        `UPDATE presentations p SET p.edited_at = NULL, p.updated_at = p.updated_at
+          WHERE p.id = ? AND p.edited_at > COALESCE((SELECT MAX(v.created_at) FROM presentation_versions v WHERE v.presentation_id = p.id), '1970-01-01')`,
+        [p.id],
+      );
+    } catch (err) {
+      const { code, message } = err as { code?: unknown; message?: unknown };
+      log.warn({ presentationId: p.id, code, message: String(message) }, 'Automatische Version: Abschluss fehlgeschlagen');
+    }
   }
   return due.length;
 }
@@ -467,6 +487,7 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
       const order = (
         await query<{ id: number }>(conn, 'SELECT id FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE', [id])
       ).map((r) => r.id);
+      const totals = await slideTotals(conn, id);
       if (order.includes(sid)) {
         await exec(
           conn,
@@ -474,6 +495,7 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
                   skipped = ?, source_hash = NULL, rev = rev + 1 WHERE id = ? AND presentation_id = ?`,
           [...values, sid, id],
         );
+        await ensureNotGrown(conn, id, totals);
         return false;
       }
       // Stelle wie in der Version: hinter der nächsten davor stehenden Folie, die es noch gibt
@@ -499,7 +521,8 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
       }
       const pos = before ? order.indexOf(before.id) + 1 : after ? order.indexOf(after.id) : order.length;
       order.splice(pos, 0, newId);
-      for (const [i, sId] of order.entries()) await exec(conn, 'UPDATE slides SET position = ? WHERE id = ?', [i, sId]);
+      await renumber(conn, order);
+      await ensureNotGrown(conn, id, totals);
       return true;
     });
     await touchPresentation(
@@ -566,6 +589,7 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
       const existing = new Set(
         (await query<{ id: number }>(conn, 'SELECT id FROM slides WHERE presentation_id = ? FOR UPDATE', [id])).map((r) => r.id),
       );
+      const before = await slideTotals(conn, id);
       const keep = new Set(data.slides.map((s) => s.id));
       const drop = [...existing].filter((sid) => !keep.has(sid));
       if (drop.length > 0) await exec(conn, 'DELETE FROM slides WHERE id IN (?)', [drop]);
@@ -610,6 +634,7 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
           await insert(false);
         }
       }
+      await ensureNotGrown(conn, id, before);
       const p = data.presentation;
       // Branding nur, wenn es dem Eigentümer noch gehört
       const brand = p.brandId

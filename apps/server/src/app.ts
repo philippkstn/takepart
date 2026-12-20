@@ -92,7 +92,14 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
     if (busy) return;
     busy = true;
     try {
-      await autoVersions(db);
+      await autoVersions(db, app.log);
+    } catch (err) {
+      // Nur Code und Meldung – mysql2 hängt das SQL samt Werten an
+      const { code, message } = err as { code?: unknown; message?: unknown };
+      app.log.warn({ code, message: String(message) }, 'Automatische Versionen fehlgeschlagen');
+    }
+    // Eigener Versuch: Der Google-Abgleich läuft auch, wenn die Versionen scheitern
+    try {
       await checkSources(db, edits, app.log);
     } catch (err) {
       app.log.warn({ err }, 'Hintergrundaufgabe fehlgeschlagen');

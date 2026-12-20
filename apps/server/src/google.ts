@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
-import { anchorKey, buildsConfig, isAnchorKey, manualBuildsOutcome, syncedImageConfig } from '@slides/shared';
+import { anchorKey, buildsConfig, isAnchorKey, manualBuildsOutcome, MAX_SLIDES_PER_PRESENTATION, syncedImageConfig } from '@slides/shared';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAccess, requireAccessBeforeBody } from './access.ts';
 import { exec, json, one, query, transaction, type Conn, type Db } from './db.ts';
 import { touchOf, touchPresentation, type EditHub } from './editing.ts';
 import type { LiveHub } from './live.ts';
-import { insertSlide, renumber } from './presentations.ts';
+import { insertSlide } from './presentations.ts';
+import { ensureNotGrown, renumber, slideTotals } from './slideLimits.ts';
 import { keepSections } from './sections.ts';
 import { loadSkipped } from './skipped.ts';
 import { snapshotVersion } from './versions.ts';
@@ -379,7 +380,7 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
           .max(300),
         remove: z.array(z.number().int()).max(300),
         /** Quelle umsortiert: neue Reihenfolge aller Folien (`planSync.order`), vor Entfernen und Einfügen */
-        order: z.array(z.number().int()).max(1000).nullable().default(null),
+        order: z.array(z.number().int()).max(MAX_SLIDES_PER_PRESENTATION).nullable().default(null),
         /** PowerPoint: Name der abgeglichenen Datei – erst nach Erfolg gespeichert */
         name: z.string().trim().min(1).max(500).optional(),
         /**
@@ -466,6 +467,8 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         'SELECT id, type, config, source_hash, source_key, notes FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE',
         [id],
       );
+      // Grenzen je Präsentation: am Ende gegen diesen Stand geprüft (geworfen rollt alles zurück)
+      const before = await slideTotals(conn, id);
       const pageHashes = new Map(rows.map((r) => [r.id, r.source_hash]));
       const notesOf = new Map(rows.map((r) => [r.id, r.notes]));
       const images = new Map(rows.filter((r) => r.type === 'image').map((r) => [r.id, json<Record<string, unknown>>(r.config)]));
@@ -593,6 +596,7 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         order.splice(at, 0, newId);
       }
       await renumber(conn, order);
+      await ensureNotGrown(conn, id, before);
       await exec(
         conn,
         `UPDATE presentation_sources SET synced_hash = ?, synced_at = UTC_TIMESTAMP(3), error = NULL,

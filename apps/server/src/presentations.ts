@@ -14,7 +14,7 @@ import {
 } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z, ZodError } from 'zod';
-import { copyAssets, deleteOrphanAssets, imageAssetIds, withAssetIds } from './assets.ts';
+import { clearAssetCache, copyAssets, deleteOrphanAssets, imageAssetIds, withAssetIds } from './assets.ts';
 import {
   checkedDownloadFiles,
   clearFileCache,
@@ -38,6 +38,7 @@ import { loadSlides } from './snapshot.ts';
 import { loadSchedule, SCHEDULE_COLUMNS, scheduleFromRow, scheduleValues, type ScheduleRow } from './schedule.ts';
 import { applySections, keepSections, loadSections, sectionChanges } from './sections.ts';
 import { loadSkipped } from './skipped.ts';
+import { contentBytes, ensureFits, ensureRoom, renumber } from './slideLimits.ts';
 
 const idParam = z.object({ id: z.coerce.number().int() });
 
@@ -63,13 +64,8 @@ export async function insertSlide(
   );
 }
 
-/** Folien neu durchnummerieren (Reihenfolge = übergebene IDs). */
 /** Abbruch beim Einfügen (Transaktion rollt zurück) */
 class PasteError extends Error {}
-
-export async function renumber(conn: Conn, ids: number[]) {
-  for (const [i, sid] of ids.entries()) await exec(conn, 'UPDATE slides SET position = ? WHERE id = ?', [i, sid]);
-}
 
 const notesInput = z.string().max(20000);
 
@@ -85,12 +81,16 @@ interface SlideState {
 export async function purgePresentation(db: Db, id: number) {
   await exec(db, 'DELETE FROM presentations WHERE id = ? AND deleted_at IS NOT NULL', [id]);
   clearFileCache();
+  clearAssetCache();
 }
 
 /** Hintergrund: Papierkorb nach TRASH_DAYS leeren – liefert die Anzahl */
 export async function purgeTrash(db: Db): Promise<number> {
   const result = await exec(db, `DELETE FROM presentations WHERE deleted_at < UTC_TIMESTAMP(3) - INTERVAL ${TRASH_DAYS} DAY`);
-  if (result.affectedRows > 0) clearFileCache();
+  if (result.affectedRows > 0) {
+    clearFileCache();
+    clearAssetCache();
+  }
   return result.affectedRows;
 }
 
@@ -390,6 +390,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
     for (const r of open) live.end(r.id);
     edits.revoke(id);
     clearFileCache();
+    clearAssetCache();
     return { ok: true, purgeInDays: TRASH_DAYS };
   });
 
@@ -419,6 +420,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
     const schedule = await loadSchedule(db, id);
     const sections = await loadSections(db, id);
     const skipped = await loadSkipped(db, id);
+    ensureFits(slides.map((s) => ({ config: s.config, notes: notes.get(s.id) })));
     const newId = await transaction(db, async (conn) => {
       const result = await exec(
         conn,
@@ -488,9 +490,10 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       const at = body.afterId === null ? ids.length : ids.indexOf(body.afterId) + 1 || ids.length;
       // Neue Folien bringen keine Dateien mit – die kommen über das Formular (Hochladen, dann PATCH)
       const config = hasDownloads(body) ? { ...(body.config as object), files: [] } : (body.config ?? defaultConfig(body.type));
+      await ensureRoom(conn, id, 1, contentBytes(config, null));
       const result = await insertSlide(conn, id, at, body.type, config);
       ids.splice(at, 0, result.insertId);
-      for (const [i, sid] of ids.entries()) await exec(conn, 'UPDATE slides SET position = ? WHERE id = ?', [i, sid]);
+      await renumber(conn, ids);
       return result.insertId;
     });
     await touch(request, id, { structure: true });
@@ -522,6 +525,12 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       const ids = (
         await query<{ id: number }>(conn, 'SELECT id FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE', [id])
       ).map((s) => s.id);
+      await ensureRoom(
+        conn,
+        id,
+        parsed.length,
+        parsed.reduce((sum, s) => sum + contentBytes(s.config, s.notes), 0),
+      );
       let at = body.data.afterId === null ? ids.length : ids.indexOf(body.data.afterId) + 1 || ids.length;
       const newIds: number[] = [];
       for (const s of parsed) {
@@ -644,6 +653,9 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
 
       const changed = !sameValue(config, current.config) || notes !== current.notes || !sameValue(schedule, current.schedule);
       if (!changed) return { kind: 'ok', state: current, merged };
+      // Nur wenn die Folie wächst – kleiner machen geht immer (auch über der Grenze)
+      const grown = contentBytes(config, notes) - contentBytes(current.config, current.notes);
+      if (grown > 0) await ensureRoom(conn, row.presentation_id, 0, grown);
       await exec(
         conn,
         `UPDATE slides SET config = ?, notes = ?, planned_minutes = ?, phases = ?, auto_countdown = ?, rev = rev + 1 WHERE id = ?`,
@@ -728,6 +740,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
           slide.presentation_id,
         ])
       ).map((s) => s.id);
+      await ensureRoom(conn, slide.presentation_id, 1, contentBytes(slide.config, slide.notes));
       // Kopie einer ausgeblendeten Folie bleibt ausgeblendet (keinen Abschnittstitel, s. CLAUDE.md)
       const result = await insertSlide(
         conn,
@@ -741,7 +754,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
         slide.skipped === 1,
       );
       ids.splice(ids.indexOf(id) + 1, 0, result.insertId);
-      for (const [i, sid] of ids.entries()) await exec(conn, 'UPDATE slides SET position = ? WHERE id = ?', [i, sid]);
+      await renumber(conn, ids);
       return result.insertId;
     });
     await touch(request, slide.presentation_id, { structure: true });
@@ -811,6 +824,12 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       );
       const chosen = rows.filter((r) => wanted.has(r.id));
       if (chosen.length !== wanted.size) return null;
+      await ensureRoom(
+        conn,
+        id,
+        chosen.length,
+        chosen.reduce((sum, s) => sum + contentBytes(s.config, s.notes), 0),
+      );
       const order = rows.map((r) => r.id);
       let at = order.indexOf(chosen.at(-1)!.id) + 1;
       const newIds: number[] = [];
@@ -868,6 +887,13 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       const order = (
         await query<{ id: number }>(conn, 'SELECT id FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE', [id])
       ).map((s) => s.id);
+      // Vor dem Kopieren der Bilder und Dateien
+      await ensureRoom(
+        conn,
+        id,
+        chosen.length,
+        chosen.reduce((sum, s) => sum + contentBytes(s.config, s.notes), 0),
+      );
       const assetMap = foreign
         ? await copyAssets(
             conn,
@@ -941,6 +967,15 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       const ids = (
         await query<{ id: number }>(conn, 'SELECT id FROM slides WHERE presentation_id = ? ORDER BY position, id FOR UPDATE', [id])
       ).map((s) => s.id);
+      await ensureRoom(
+        conn,
+        id,
+        body.items.length,
+        body.items.reduce(
+          (sum, it) => sum + contentBytes({ asset: it.asset, width: it.width, height: it.height, title: it.title, builds: it.builds }, it.notes),
+          0,
+        ),
+      );
       let at = body.afterId === null ? ids.length : ids.indexOf(body.afterId) + 1 || ids.length;
       const newIds: number[] = [];
       for (const it of body.items) {
@@ -1048,7 +1083,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       return reply.code(409).send({ error: 'Die Folienliste hat sich gerade geändert' });
     }
     await transaction(db, async (conn) => {
-      for (const [i, sid] of body.ids.entries()) await exec(conn, 'UPDATE slides SET position = ? WHERE id = ?', [i, sid]);
+      await renumber(conn, body.ids);
       await applySections(conn, id, body.sections);
     });
     await touch(request, id, { structure: true });

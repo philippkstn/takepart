@@ -40,6 +40,11 @@ export interface SlideBlock {
   slides: (board: string, context: BlockContext) => BlockSlide[];
 }
 
+/** Höchstzahl Folien je Präsentation (Server prüft beim Einfügen, Import, Wiederherstellen) */
+export const MAX_SLIDES_PER_PRESENTATION = 1000;
+/** Höchstens so viele Bytes Folien-Konfiguration plus Sprechernotizen je Präsentation (ohne Bilder und Dateien) */
+export const MAX_PRESENTATION_CONTENT_BYTES = 20 * 1024 * 1024;
+
 /** Höchstzahl Folien, die auf einmal eingefügt werden */
 export const MAX_BATCH_SLIDES = 30;
 

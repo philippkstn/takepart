@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { clearAssetCache } from './assets.ts';
 import { accountOf, createAccount, DUPLICATE_USERNAME, passwordInput, requireAdmin, usernameInput } from './auth.ts';
 import { exec, isDuplicateKey, one, query, transaction, type Db } from './db.ts';
+import { clearFileCache } from './files.ts';
 import type { LiveHub } from './live.ts';
 import { hashPassword } from './password.ts';
 
@@ -91,6 +93,9 @@ export function userRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     for (const r of runs) live.end(r.id);
     const result = await exec(db, 'DELETE FROM users WHERE id = ?', [id]);
     if (result.affectedRows === 0) return reply.code(404).send({ error: 'Konto nicht gefunden' });
+    // Bilder und Dateien der Präsentationen nicht weiter aus dem Speicher ausliefern
+    clearAssetCache();
+    clearFileCache();
     live.endHostSessions({ userId: id });
     return { ok: true };
   });

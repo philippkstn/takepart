@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { assetId, cleanTextRuns } from '@slides/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { requireAccessBeforeBody } from './access.ts';
 import { exec, one, type Conn, type Db } from './db.ts';
@@ -49,8 +49,8 @@ export function withAssetIds(config: unknown, map: (id: string) => string | unde
 }
 
 /** Bilder einer Präsentation entfernen, auf die keine Folie mehr verweist. */
-export async function deleteOrphanAssets(conn: Conn, presentationId: number) {
-  await exec(
+export async function deleteOrphanAssets(conn: Conn, presentationId: number): Promise<number> {
+  const result = await exec(
     conn,
     `DELETE a FROM assets a
       WHERE a.presentation_id = ?
@@ -63,6 +63,8 @@ export async function deleteOrphanAssets(conn: Conn, presentationId: number) {
         AND NOT EXISTS (SELECT 1 FROM version_assets va WHERE va.public_id = a.public_id)`,
     [presentationId],
   );
+  if (result.affectedRows > 0) clearAssetCache();
+  return result.affectedRows;
 }
 
 /**
@@ -81,6 +83,7 @@ export async function deleteAllOrphanAssets(conn: Conn): Promise<number> {
         -- Bilder, die eine gespeicherte Version braucht, bleiben für die Wiederherstellung
         AND NOT EXISTS (SELECT 1 FROM version_assets va WHERE va.public_id = a.public_id)`,
   );
+  if (result.affectedRows > 0) clearAssetCache();
   return result.affectedRows;
 }
 
@@ -104,6 +107,159 @@ export async function copyAssets(conn: Conn, fromId: number, toId: number, used:
     map.set(r.public_id, fresh);
   }
   return map;
+}
+
+/* ───────────── Ausliefern mit gemeinsamem Puffer ───────────── */
+
+/**
+ * Beamer und 300 Handys holen dasselbe Folienbild fast gleichzeitig. Ohne gemeinsamen Puffer
+ * läse jeder Abruf den Blob (bis 12 MB) neu in einen eigenen Buffer – wer nicht liest, hielte ihn
+ * fest. Darum: ein Ladevorgang je Bild (gleichzeitige Abrufe warten auf denselben), höchstens
+ * BLOB_LOADS Blobs zugleich aus der Datenbank, behalten bis ASSET_CACHE_MS bzw. ASSET_CACHE_BYTES.
+ * Einträge zählen die Antworten, die sie gerade senden (`refs`); belegt bleiben sie auch, wenn sie
+ * schon aus dem Puffer geflogen sind. Sind mehr als ASSET_IN_USE_BYTES belegt, gibt es für noch
+ * nicht geladene Bilder 503 statt eines weiteren Blobs. Reine Optimierung, keine Daten.
+ */
+const MB = 1024 * 1024;
+const ASSET_CACHE_MS = 10 * 60 * 1000;
+const ASSET_CACHE_BYTES = 100 * MB;
+const ASSET_IN_USE_BYTES = 300 * MB;
+/** Längste Zeit für eine Antwort (samt Warten) – danach wird die Verbindung getrennt */
+const ASSET_SEND_MS = 2 * 60 * 1000;
+const BLOB_LOADS = 2;
+
+type AssetColumn = 'data' | 'thumb' | 'hires';
+interface AssetBody {
+  body: Buffer;
+  type: string;
+}
+interface AssetEntry {
+  key: string;
+  at: number;
+  /** Bytes, sobald geladen (vorher 0) */
+  size: number;
+  /** Antworten, die den Eintrag gerade senden */
+  refs: number;
+  value: Promise<AssetBody | typeof BUSY | undefined>;
+}
+/** Gerade zu viel belegt – Antwort 503 */
+const BUSY = Symbol('busy');
+
+/** Schlüssel `${Spalte}:${public_id aus der Zeile}` – nie die Schreibweise aus der Adresse (Vergleich ohne Groß/klein) */
+const assetCache = new Map<string, AssetEntry>();
+/** Bytes geladener Einträge im Puffer */
+let cachedBytes = 0;
+/** Bytes von Einträgen mit laufenden Antworten (im Puffer oder schon herausgefallen) */
+let inUseBytes = 0;
+
+function dropAsset(entry: AssetEntry) {
+  if (assetCache.get(entry.key) !== entry) return;
+  assetCache.delete(entry.key);
+  cachedBytes -= entry.size;
+}
+
+/** Abgelaufene und – über dem Budget – älteste unbenutzte Einträge entfernen */
+function evictAssets() {
+  const now = Date.now();
+  for (const entry of assetCache.values()) {
+    if (entry.refs > 0) continue;
+    if (now - entry.at >= ASSET_CACHE_MS || cachedBytes > ASSET_CACHE_BYTES) dropAsset(entry);
+  }
+}
+
+/** Puffer leeren (Bilder gelöscht, Präsentation im Papierkorb, Konto gelöscht) – belegte Antworten laufen weiter */
+export function clearAssetCache() {
+  for (const entry of assetCache.values()) dropAsset(entry);
+}
+
+/** Alle Fassungen eines Bildes vergessen (neue Miniatur bzw. neues Druckbild) */
+function forgetAsset(publicId: string) {
+  const id = publicId.toLowerCase();
+  for (const entry of assetCache.values()) if (entry.key.slice(entry.key.indexOf(':') + 1).toLowerCase() === id) dropAsset(entry);
+}
+
+let blobLoads = 0;
+const blobWaiting: (() => void)[] = [];
+/** Höchstens BLOB_LOADS Blobs zugleich – jeder hält eine der 8 Verbindungen und bis zu 12 MB */
+async function blobSlot<T>(load: () => Promise<T>): Promise<T> {
+  while (blobLoads >= BLOB_LOADS) await new Promise<void>((resolve) => blobWaiting.push(resolve));
+  blobLoads++;
+  try {
+    return await load();
+  } finally {
+    blobLoads--;
+    blobWaiting.shift()?.();
+  }
+}
+
+const MIME_COLUMN: Record<AssetColumn, string> = { data: 'mime', thumb: 'thumb_mime', hires: 'hires_mime' };
+
+/** Eintrag holen bzw. laden und belegen – `null`, wenn gerade zu viel belegt ist */
+function acquireAsset(db: Db, column: AssetColumn, publicId: string): AssetEntry | null {
+  const key = `${column}:${publicId}`;
+  const now = Date.now();
+  let entry = assetCache.get(key);
+  if (entry && now - entry.at >= ASSET_CACHE_MS) {
+    dropAsset(entry);
+    entry = undefined;
+  }
+  if (!entry) {
+    evictAssets();
+    if (inUseBytes > ASSET_IN_USE_BYTES) return null;
+    const fresh: AssetEntry = { key, at: now, size: 0, refs: 0, value: Promise.resolve(undefined) };
+    assetCache.set(key, fresh);
+    entry = fresh;
+    // Erst belegen, dann laden: `blobSlot` ruft das Laden bei freiem Platz sofort auf (prüft `refs`)
+    entry.refs++;
+    fresh.value = blobSlot(async () => {
+      // Erst jetzt laden – gewartet haben vielleicht viele verschiedene Bilder: Die Grenze gilt
+      // für jeden Blob einzeln (sonst kämen alle wartenden an ihr vorbei), niemand wartet mehr → gar nicht
+      if (fresh.refs === 0) return null;
+      if (inUseBytes > ASSET_IN_USE_BYTES) return BUSY;
+      const row = await one<{ body: Buffer | null; type: string | null }>(
+        db,
+        `SELECT ${column} AS body, ${MIME_COLUMN[column]} AS type FROM assets WHERE public_id = ?`,
+        [publicId],
+      );
+      // Noch im Platz zählen – sonst prüfte der nächste wartende Blob gegen den alten Stand
+      if (row?.body && row.type) {
+        fresh.size = row.body.length;
+        if (fresh.refs > 0) inUseBytes += fresh.size;
+      }
+      return row;
+    }).then(
+      (row) => {
+        if (row === BUSY) {
+          dropAsset(fresh);
+          return BUSY;
+        }
+        if (!row?.body || !row.type) {
+          dropAsset(fresh);
+          return undefined;
+        }
+        // Inzwischen vergessen (neue Miniatur …): ausliefern, aber nicht behalten
+        if (assetCache.get(key) === fresh) {
+          cachedBytes += fresh.size;
+          evictAssets();
+        }
+        return { body: row.body, type: row.type };
+      },
+      (err: unknown) => {
+        dropAsset(fresh);
+        throw err;
+      },
+    );
+    return entry;
+  }
+  entry.refs++;
+  if (entry.refs === 1) inUseBytes += entry.size;
+  return entry;
+}
+
+function releaseAsset(entry: AssetEntry) {
+  entry.refs--;
+  if (entry.refs === 0) inUseBytes -= entry.size;
+  if (cachedBytes > ASSET_CACHE_BYTES) evictAssets();
 }
 
 export function assetRoutes(app: FastifyInstance, db: Db) {
@@ -148,6 +304,7 @@ export function assetRoutes(app: FastifyInstance, db: Db) {
       if (!Buffer.isBuffer(data) || !mime) return reply.code(415).send({ error: 'Unbekanntes Bildformat' });
       const result = await exec(db, 'UPDATE assets SET thumb = ?, thumb_mime = ? WHERE public_id = ?', [data, mime, asset]);
       if (result.affectedRows === 0) return reply.code(404).send({ error: 'Bild nicht gefunden' });
+      forgetAsset(asset);
       return { ok: true };
     },
   );
@@ -163,6 +320,7 @@ export function assetRoutes(app: FastifyInstance, db: Db) {
       if (!Buffer.isBuffer(data) || !mime) return reply.code(415).send({ error: 'Unbekanntes Bildformat' });
       const result = await exec(db, 'UPDATE assets SET hires = ?, hires_mime = ? WHERE public_id = ?', [data, mime, asset]);
       if (result.affectedRows === 0) return reply.code(404).send({ error: 'Bild nicht gefunden' });
+      forgetAsset(asset);
       return { ok: true };
     },
   );
@@ -197,40 +355,51 @@ export function assetRoutes(app: FastifyInstance, db: Db) {
     return reply.type('application/json').send(row.text_layer ?? '[]');
   });
 
-  const serve = (thumb: boolean) => async (request: import('fastify').FastifyRequest, reply: import('fastify').FastifyReply) => {
+  /**
+   * Bild ausliefern – öffentlich, nur über die Kennung. Erst die Zeile ohne Blob (gelöscht oder im
+   * Papierkorb → 404, nie zwischengespeichert), dann der Blob über den gemeinsamen Zwischenspeicher.
+   * Jede Antwort hat höchstens ASSET_SEND_MS – wer nicht liest, hält den Puffer nicht länger fest.
+   */
+  const serve = (variant: 'data' | 'thumb' | 'hires') => async (request: FastifyRequest, reply: FastifyReply) => {
+    const res = reply.raw;
+    let entry: AssetEntry | null = null;
+    let closed = false;
+    const timer = setTimeout(() => res.destroy(), ASSET_SEND_MS);
+    // Vor dem ersten await: Geht die Verbindung währenddessen zu, ist „close“ sonst schon vorbei
+    res.once('close', () => {
+      closed = true;
+      clearTimeout(timer);
+      if (entry) releaseAsset(entry);
+      entry = null;
+    });
     const parsed = z.object({ asset: assetId }).safeParse(request.params);
     if (!parsed.success) return reply.code(404).send({ error: 'Nicht gefunden' });
-    // Miniatur, falls vorhanden – sonst das volle Bild
-    const row = await one<{ body: Buffer; type: string }>(
+    const meta = await one<{ public_id: string; thumb_mime: string | null; hires_mime: string | null }>(
       db,
-      thumb
-        ? 'SELECT COALESCE(thumb, data) AS body, IF(thumb IS NULL, mime, thumb_mime) AS type FROM assets WHERE public_id = ? AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)'
-        : 'SELECT data AS body, mime AS type FROM assets WHERE public_id = ? AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)',
+      `SELECT a.public_id, a.thumb_mime, a.hires_mime FROM assets a JOIN presentations p ON p.id = a.presentation_id
+        WHERE a.public_id = ? AND p.deleted_at IS NULL`,
       [parsed.data.asset],
     );
-    if (!row) return reply.code(404).send({ error: 'Nicht gefunden' });
+    if (!meta) return reply.code(404).send({ error: 'Nicht gefunden' });
+    if (closed) return reply;
+    // Miniatur bzw. Druckbild, falls vorhanden – sonst das volle Bild (dann derselbe Eintrag wie dieses)
+    const column = variant === 'thumb' && meta.thumb_mime ? 'thumb' : variant === 'hires' && meta.hires_mime ? 'hires' : 'data';
+    const acquired = acquireAsset(db, column, meta.public_id);
+    const busy = () => reply.code(503).header('Retry-After', '20').send({ error: 'Gerade sehr viele Abrufe – bitte gleich noch einmal' });
+    if (!acquired) return busy();
+    entry = acquired;
+    const asset = await acquired.value;
+    if (asset === BUSY) return busy();
+    if (!asset) return reply.code(404).send({ error: 'Nicht gefunden' });
+    if (closed) return reply;
     return reply
-      .header('Content-Type', row.type)
+      .header('Content-Type', asset.type)
       .header('Cache-Control', 'public, max-age=31536000, immutable')
       .header('Content-Security-Policy', "default-src 'none'; sandbox")
-      .send(row.body);
+      .send(asset.body);
   };
-  app.get('/api/assets/:asset', serve(false));
-  app.get('/api/assets/:asset/thumb', serve(true));
-  app.get('/api/assets/:asset/hires', async (request, reply) => {
-    const parsed = z.object({ asset: assetId }).safeParse(request.params);
-    if (!parsed.success) return reply.code(404).send({ error: 'Nicht gefunden' });
-    // Ohne Druckbild (ältere Importe) das normale Bild
-    const row = await one<{ body: Buffer; type: string }>(
-      db,
-      'SELECT COALESCE(hires, data) AS body, IF(hires IS NULL, mime, hires_mime) AS type FROM assets WHERE public_id = ? AND presentation_id IN (SELECT id FROM presentations WHERE deleted_at IS NULL)',
-      [parsed.data.asset],
-    );
-    if (!row) return reply.code(404).send({ error: 'Nicht gefunden' });
-    return reply
-      .header('Content-Type', row.type)
-      .header('Cache-Control', 'public, max-age=31536000, immutable')
-      .header('Content-Security-Policy', "default-src 'none'; sandbox")
-      .send(row.body);
-  });
+  app.get('/api/assets/:asset', serve('data'));
+  app.get('/api/assets/:asset/thumb', serve('thumb'));
+  // Ohne Druckbild (ältere Importe) das normale Bild
+  app.get('/api/assets/:asset/hires', serve('hires'));
 }

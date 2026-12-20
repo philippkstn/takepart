@@ -6,6 +6,7 @@ import {
   cleanTextRuns,
   isResponseType,
   liveTurns,
+  MAX_SLIDES_PER_PRESENTATION,
   parseConfig,
   plannedMinutes,
   responsePayloads,
@@ -107,7 +108,7 @@ const fileSchema = z.object({
         skipped: z.boolean().optional(),
       }),
     )
-    .max(1000),
+    .max(MAX_SLIDES_PER_PRESENTATION),
   runs: z.array(
     z.object({
       startedAt: date,
