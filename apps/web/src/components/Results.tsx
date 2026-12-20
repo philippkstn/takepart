@@ -189,8 +189,10 @@ function useStableSlots(keys: string[]) {
 /**
  * Wort der Wolke: Die Schriftgröße steht sofort auf dem Endwert, `layout` gleitet
  * Größe und Lage per FLIP dorthin – auch Nachbarn und Zeilenumbrüche fließen mit,
- * statt zu springen. Beim Erscheinen zoomt das Wort aus dem Kleinen, bei jeder
- * weiteren Nennung kurz größer (`.cloud-zoom` in results.css, Klassen aus useBump).
+ * statt zu springen. Beim Erscheinen zoomt das Wort aus dem Kleinen (`.cloud-zoom`), bei
+ * jeder weiteren Nennung pulst es kurz um seine aktuelle Größe (`.cloud-bump`, Klassen aus
+ * useBump). Getrennte Elemente: Fiele die Bump-Klasse am Zoom-Element weg, liefe `cloud-in`
+ * erneut und das Wort verschwände kurz (results.css).
  */
 function CloudWord({ word, count, t, top, rank }: { word: string; count: number; t: number; top: boolean; rank: number }) {
   const reduce = useReducedMotion();
@@ -206,8 +208,8 @@ function CloudWord({ word, count, t, top, rank }: { word: string; count: number;
       transition={reduce ? { duration: 0 } : { duration: 0.6, ease: EASE, layout: { type: 'spring', bounce: 0.2, duration: 0.7 } }}
       title={`${word}: ${count}×`}
     >
-      <span className={`cloud-zoom ${bump}`} style={{ ['--i' as string]: Math.min(rank, 12) }}>
-        {word}
+      <span className="cloud-zoom" style={{ ['--i' as string]: Math.min(rank, 12) }}>
+        <span className={`cloud-bump ${bump}`}>{word}</span>
       </span>
     </motion.span>
   );

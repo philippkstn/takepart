@@ -11,8 +11,9 @@ const EXAMPLE: JoinFaces = {
 };
 /**
  * Beitritts-Folie, Gestaltung „Willkommen“: Titel, zwei Schritte, der Code groß, der
- * QR-Code rechts und unten eine schlanke Zeile: die Zahl und die Personen als
- * Drehscheibe (`JoinCarousel`, `DisplayView.joinFaces`). Im Editor ein paar Beispiele.
+ * QR-Code rechts und unten eine schlanke Zeile mit den Personen – als ruhige Reihe mit
+ * Namen, solange sie passen, sonst als Drehscheibe (`JoinCarousel`, `DisplayView.joinFaces`).
+ * Im Editor ein paar Beispiele.
  */
 export function JoinWelcomeStage({
   slide,
@@ -57,7 +58,7 @@ export function JoinWelcomeStage({
       <div className="join-stage-qr">
         <QrCode text={joinUrl(code)} className="join-stage-qr-svg" />
       </div>
-      {/* Die Zahl steht schon oben rechts – hier nur die Drehscheibe (vor dem Ersten ein kurzer Hinweis) */}
+      {/* Die Zahl steht schon oben rechts – hier nur die Personen (vor dem Ersten ein kurzer Hinweis) */}
       {!anonymous && (
         <div className="join-stage-crowd">
           {participants === 0 && <span className="join-stage-count">Wir warten auf die Ersten</span>}
