@@ -215,7 +215,7 @@ Optional pro Präsentation (`presentations.brand_id`, Tabelle `brands`): Name, A
 
 ## Docker
 
-`Dockerfile` (zweistufig: Build auf `$BUILDPLATFORM`, Laufzeit kopiert nur `server.mjs`, `migrate.mjs`, `web/` – kein node_modules, Benutzer `node`), `docker/entrypoint.sh` (Migrationen mit Wartezeit, dann Server), `docker-compose.yml` (App + MariaDB, für Nutzer:innen). Die Dev-Datenbank liegt in `docker-compose.dev.yml`. Images: `.github/workflows/docker.yml`, nur bei Tags `v*`. Ohne `SETUP_TOKEN` erzeugt der Server beim ersten Start selbst einen und schreibt ihn ins Log. Impressum/Datenschutz/Quellcode-Links kommen über `/api/config` aus der Konfiguration – nie fest im Code.
+`Dockerfile` (zweistufig: Build auf `$BUILDPLATFORM`, Laufzeit kopiert nur `server.mjs`, `migrate.mjs`, `web/` – kein node_modules, Benutzer `node`), `docker/entrypoint.sh` (Migrationen mit Wartezeit, dann Server), `docker-compose.yml` (App + MariaDB, für Nutzer:innen). Die Dev-Datenbank liegt in `docker-compose.dev.yml`. Images: `.github/workflows/docker.yml`, nur bei Tags `v*`. Ohne `SETUP_TOKEN` erzeugt der Server beim ersten Start selbst einen und schreibt ihn ins Log. **Proxys** (`proxy.ts`): `X-Forwarded-For` gilt nur von Hops innerhalb `TRUST_PROXY_HOPS` *und* aus `TRUSTED_PROXIES` (IPs/Netze oder `*`); in Produktion mit Hops > 0 ohne `TRUSTED_PROXIES` verweigert der Server den Start (Migrationen nicht), in der Entwicklung gilt Loopback. Uberspace (`setup.sh`/`deploy.sh`) und Azure (`app.bicep`/`ci-deploy.sh`) setzen `*`, Compose reicht es durch (Standard dort Hops 0). Impressum/Datenschutz/Quellcode-Links kommen über `/api/config` aus der Konfiguration – nie fest im Code.
 
 ## Deployment
 

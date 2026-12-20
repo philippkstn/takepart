@@ -23,6 +23,9 @@ services:
       DB_NAME: takepart
       # Proxys vor TakePart: direkt erreichbar 0, hinter einem Reverse-Proxy 1, zusätzlich hinter Cloudflare 2
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
+      # Pflicht ab TRUST_PROXY_HOPS=1: Adressen des Proxys, z. B. 172.16.0.0/12,192.168.0.0/16 (Docker-Netze);
+      # dann den Port nur lokal öffnen (TAKEPART_PORT=127.0.0.1:8080), sonst könnte jeder seine IP vortäuschen
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       # Optional: eigene Rechtstexte in der Fußzeile
       IMPRINT_URL: ${IMPRINT_URL:-}
       PRIVACY_URL: ${PRIVACY_URL:-}

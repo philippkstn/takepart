@@ -190,6 +190,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             // Gilt nur, solange es noch kein Konto gibt (auth.ts); steht so nie im Log
             { name: 'SETUP_TOKEN', secretRef: 'setup-token' }
             { name: 'TRUST_PROXY_HOPS', value: trustProxyHops }
+            // Den Container erreicht nur der Ingress (keine anderen Wege ins Replikat)
+            { name: 'TRUSTED_PROXIES', value: '*' }
           ], empty(imprintUrl) ? [] : [{ name: 'IMPRINT_URL', value: imprintUrl }],
             empty(privacyUrl) ? [] : [{ name: 'PRIVACY_URL', value: privacyUrl }],
             empty(sourceUrl) ? [] : [{ name: 'SOURCE_URL', value: sourceUrl }])

@@ -31,6 +31,14 @@ PORT="$(sed -n 's/^PORT=//p' "$ENV_FILE")"
 
 PREVIOUS="$(readlink "$CURRENT" 2>/dev/null || true)"
 
+# Seit F18 startet der Server mit TRUST_PROXY_HOPS > 0 nur mit TRUSTED_PROXIES. Ältere .env-Dateien
+# bekommen den Wert, den setup.sh heute schreibt (von außen erreicht nur das Web-Backend den Port).
+if ! grep -q '^TRUSTED_PROXIES=' "$ENV_FILE"; then
+  [[ -z "$(tail -c1 "$ENV_FILE")" ]] || echo >> "$ENV_FILE"
+  printf '%s\n' '# Wessen X-Forwarded-For gilt: * = jede Adresse – den Port erreicht von außen nur das Web-Backend' 'TRUSTED_PROXIES=*' >> "$ENV_FILE"
+  log "TRUSTED_PROXIES=* in $ENV_FILE ergänzt"
+fi
+
 # ─────────────────────────────────────────────────────────────
 log "Entpacke Version $VERSION"
 if [[ -d "$REL" ]]; then

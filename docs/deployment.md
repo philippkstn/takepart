@@ -50,7 +50,7 @@ Manuell erneut ausrollen: Actions → Deploy → „Run workflow“.
 
 ## Sicherheit
 
-- **Proxy-Kette:** `TRUST_PROXY_HOPS` in der `.env` muss zur Kette passen – Uberspace allein `1`, mit Cloudflare-Proxy davor `2`. Ein zu hoher Wert lässt gefälschte `X-Forwarded-For`-IPs durch und hebelt die IP-Limits aus.
+- **Proxy-Kette:** `TRUST_PROXY_HOPS` in der `.env` muss zur Kette passen – Uberspace allein `1`, mit Cloudflare-Proxy davor `2`. Ein zu hoher Wert lässt gefälschte `X-Forwarded-For`-IPs durch und hebelt die IP-Limits aus. Dazu `TRUSTED_PROXIES` (Pflicht ab `TRUST_PROXY_HOPS=1`, sonst startet der Server nicht): nur von diesen Adressen gilt `X-Forwarded-For`. Auf dem Uberspace `*` – von außen erreicht nur das Web-Backend den Port; `setup.sh` schreibt es in neue `.env`-Dateien, `deploy.sh` ergänzt es in älteren.
 - **Konten:** jedes Konto sieht nur seine eigenen Präsentationen, Durchführungen und Brandings (`access.ts`, fremde Objekte antworten mit 404). Admins verwalten Konten, sehen aber auch nur ihre eigenen Präsentationen. Ein gelöschtes Konto nimmt seine Präsentationen mit.
 - **Passkeys** verlangen Benutzerverifizierung (Fingerabdruck, Gesicht, PIN). **Passwörter** (mind. 10 Zeichen) liegen als scrypt-Hash in der DB. Jedes Konto behält mindestens eine Anmeldeart. Wird ein Passkey gelöscht oder das Passwort geändert, enden alle anderen Sitzungen des Kontos.
 - **Export-Dateien** (`.takepart`) enthalten Namen, Freitexte und Antworten der Teilnehmenden – nie Tokens oder Links. Import bis 200 MB pro Datei; bei sehr großen Foliensätzen braucht der Server entsprechend Arbeitsspeicher.

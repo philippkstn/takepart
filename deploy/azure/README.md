@@ -23,7 +23,8 @@ Key Vault ──(verwaltete Identität)──▶ DB-Passwort, Setup-Token      C
 - **Domain vor dem ersten Konto festlegen:** Passkeys hängen an `APP_ORIGIN`. Ein späterer Wechsel macht alle Passkeys
   ungültig; `setup.sh` verweigert ihn. Live-Verbindungen prüfen die Herkunft – unter der Azure-Standardadresse
   funktionieren Steuerpult und Beamer deshalb nicht, nur unter der eigenen Domain.
-- **Client-IP:** vom Container-Apps-Ingress, `TRUST_PROXY_HOPS=1` (mit Cloudflare davor `2`).
+- **Client-IP:** vom Container-Apps-Ingress, `TRUST_PROXY_HOPS=1` (mit Cloudflare davor `2`), `TRUSTED_PROXIES=*` – den
+  Container erreicht nur der Ingress. `ci-deploy.sh` ergänzt die Variable bei älteren Apps in derselben Revision.
 - **Geheimnisse** (DB-Passwort, Setup-Token) entstehen bei der Einrichtung direkt im Key Vault und stehen nirgends im
   Repository, in Azure DevOps oder im Log.
 - **Größe:** 1 vCPU, 2 GiB (Importe bis 200 MB, Datei-Zwischenspeicher bis 150 MB, ~300 Teilnehmende). Datenbank

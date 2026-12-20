@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEV_TRUSTED_PROXIES, proxyTrust, type ProxyTrust } from './proxy.ts';
 
 const schema = z.object({
   NODE_ENV: z.string().default('development'),
@@ -35,11 +36,24 @@ const schema = z.object({
    * Bestimmt, welche IP aus X-Forwarded-For gilt – zu hoch erlaubt gefälschte IPs.
    */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  /**
+   * Adressen der Proxys, denen X-Forwarded-For geglaubt wird: IPs/Netze mit Komma (`127.0.0.1,::1,172.16.0.0/12`,
+   * IPv4 gilt auch für IPv4-gemappte IPv6-Adressen) oder `*` für jede (nur, wenn der Port sonst niemandem offensteht).
+   * Pflicht in Produktion, sobald TRUST_PROXY_HOPS > 0; in der Entwicklung ohne Angabe nur Loopback.
+   */
+  TRUSTED_PROXIES: z.string().optional(),
 });
 
-export type Config = z.infer<typeof schema> & { rpId: string; secureCookies: boolean };
+export type Config = z.infer<typeof schema> & { rpId: string; secureCookies: boolean; trustProxy: ProxyTrust };
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+const MISSING_PROXIES = (hops: number) =>
+  `TRUST_PROXY_HOPS=${hops}, aber TRUSTED_PROXIES fehlt. Ohne diese Angabe könnte jeder, der den Port direkt erreicht, ` +
+  'per X-Forwarded-For eine beliebige IP vortäuschen und so die Sperren bei Anmeldung und Beitrittscodes umgehen. ' +
+  'Setze TRUSTED_PROXIES auf die Adressen deines Reverse-Proxys (z. B. 127.0.0.1,::1 oder im Docker-Netz ' +
+  '172.16.0.0/12,192.168.0.0/16) – oder auf *, wenn nur der Proxy den Port erreicht. Ohne Proxy davor: TRUST_PROXY_HOPS=0.';
+
+/** `proxies: false` für die Migrationen – sie nehmen keine Anfragen an. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env, { proxies = true } = {}): Config {
   // Leere Werte (z. B. `PRIVACY_URL=` in Docker Compose) gelten als nicht gesetzt.
   const cleaned = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v !== ''));
   const parsed = schema.safeParse(cleaned);
@@ -48,5 +62,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`Konfiguration unvollständig oder ungültig: ${fields}`);
   }
   const origin = new URL(parsed.data.APP_ORIGIN);
-  return { ...parsed.data, rpId: origin.hostname, secureCookies: origin.protocol === 'https:' };
+  const { TRUST_PROXY_HOPS: hops, NODE_ENV } = parsed.data;
+  let trusted = parsed.data.TRUSTED_PROXIES;
+  if (proxies && hops > 0 && trusted === undefined) {
+    if (NODE_ENV === 'production') throw new Error(MISSING_PROXIES(hops));
+    trusted = DEV_TRUSTED_PROXIES;
+  }
+  const trustProxy = proxies ? proxyTrust(hops, trusted) : () => false;
+  return { ...parsed.data, rpId: origin.hostname, secureCookies: origin.protocol === 'https:', trustProxy };
 }

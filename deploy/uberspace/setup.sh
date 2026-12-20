@@ -66,6 +66,8 @@ DB_PASSWORD=$DB_PASSWORD
 DB_NAME=$DB_NAME
 # Proxys vor der App: Uberspace allein 1, mit Cloudflare (Proxy an) davor 2
 TRUST_PROXY_HOPS=${TRUST_PROXY_HOPS:-1}
+# Wessen X-Forwarded-For gilt: * = jede Adresse – den Port erreicht von außen nur das Web-Backend
+TRUSTED_PROXIES=*
 # Optional: rechtliche Links in der Fußzeile
 # IMPRINT_URL=https://example.org/impressum
 # PRIVACY_URL=https://example.org/datenschutz

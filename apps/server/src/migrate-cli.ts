@@ -2,7 +2,7 @@ import { loadConfig } from './config.ts';
 import { createPool } from './db.ts';
 import { migrate } from './migrate.ts';
 
-const config = loadConfig();
+const config = loadConfig(process.env, { proxies: false });
 const db = createPool(config);
 try {
   await migrate(db);

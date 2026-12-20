@@ -10,7 +10,15 @@ APP="${2:?Container App fehlt}"
 IMAGE="${3:?Image fehlt}"
 COMMIT="${4:-}"
 
-az containerapp update -g "$RG" -n "$APP" --image "$IMAGE" -o none
+# Seit F18 startet der Server mit TRUST_PROXY_HOPS > 0 nur mit TRUSTED_PROXIES. Ältere Apps (vor app.bicep mit
+# TRUSTED_PROXIES) bekommen den Wert in derselben Revision – den Container erreicht nur der Ingress.
+extra=()
+has_proxies="$(az containerapp show -g "$RG" -n "$APP" --query "length(properties.template.containers[0].env[?name=='TRUSTED_PROXIES'])" -o tsv)"
+if [ "$has_proxies" = 0 ]; then
+  echo "Ergänze TRUSTED_PROXIES=*"
+  extra=(--set-env-vars 'TRUSTED_PROXIES=*')
+fi
+az containerapp update -g "$RG" -n "$APP" --image "$IMAGE" ${extra[@]+"${extra[@]}"} -o none
 revision="$(az containerapp show -g "$RG" -n "$APP" --query properties.latestRevisionName -o tsv)"
 echo "Neue Revision: $revision"
 for _ in $(seq 1 60); do

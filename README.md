@@ -77,7 +77,8 @@ Set these as environment variables (with Compose, e.g. in a `.env` file next to 
 | `APP_ORIGIN`                                              | `http://localhost:8080` | Public address in the browser. Passkeys are bound to it.                                                                                  |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | see compose file        | MariaDB/MySQL connection. **Change `DB_PASSWORD`.**                                                                                       |
 | `DB_SSL` | `false` | `true`: connect to the database only via TLS with a verified certificate (required by Azure Database for MySQL). |
-| `TRUST_PROXY_HOPS`                                        | `0` (compose)           | Number of proxies in front of TakePart: none `0`, reverse proxy `1`, reverse proxy + Cloudflare `2`. Too high lets clients fake their IP. |
+| `TRUST_PROXY_HOPS`                                        | `0` (compose), `1` (image) | Number of proxies in front of TakePart: none `0`, reverse proxy `1`, reverse proxy + Cloudflare `2`. Too high lets clients fake their IP. |
+| `TRUSTED_PROXIES`                                         | –                       | Required as soon as `TRUST_PROXY_HOPS` is above `0` – otherwise the server refuses to start. Addresses of your proxies (IPs/CIDRs, comma-separated; IPv4 also matches IPv4-mapped IPv6), e.g. `172.16.0.0/12,192.168.0.0/16` for a proxy on the Docker host, or `*` if nothing but the proxy can reach the port. `X-Forwarded-For` only counts from these addresses. |
 | `SETUP_TOKEN`                                             | generated               | Fixed token for the first account instead of the generated one.                                                                           |
 | `IMPRINT_URL`, `PRIVACY_URL`                              | –                       | Legal links in the footer (shown only if set).                                                                                            |
 | `SOURCE_URL`                                              | this repository         | Source code link in the footer. If you run a modified version, link your code (AGPL).                                                     |
@@ -89,9 +90,13 @@ Example `.env` for a public instance:
 APP_ORIGIN=https://takepart.example.org
 DB_PASSWORD=a-long-random-password
 TRUST_PROXY_HOPS=1
+TRUSTED_PROXIES=172.16.0.0/12,192.168.0.0/16
+TAKEPART_PORT=127.0.0.1:8080
 IMPRINT_URL=https://example.org/imprint
 PRIVACY_URL=https://example.org/privacy
 ```
+
+`TAKEPART_PORT=127.0.0.1:8080` keeps the port off the network: only the reverse proxy on the same machine reaches it. Without that, anyone reaching port 8080 directly could pick their IP via `X-Forwarded-For` and get around the login and join-code limits.
 
 The reverse proxy must pass WebSockets through (Caddy and Traefik do by default). Example Caddyfile:
 

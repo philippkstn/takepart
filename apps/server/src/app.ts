@@ -61,9 +61,10 @@ async function presentationTitle(db: Db, link: NonNullable<ReturnType<typeof sha
 export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyInstance; live: LiveHub }> {
   const app = Fastify({
     logger: { level: config.NODE_ENV === 'test' ? 'warn' : 'info' },
-    // Nur so vielen Proxys glauben, wie wirklich davor sitzen. `true` würde den
-    // ersten – vom Client frei wählbaren – Eintrag aus X-Forwarded-For nehmen.
-    trustProxy: (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS,
+    // Nur so vielen Proxys glauben, wie wirklich davor sitzen, und nur von deren Adressen
+    // (TRUSTED_PROXIES, `proxy.ts`). `true` würde den ersten – vom Client frei wählbaren –
+    // Eintrag aus X-Forwarded-For nehmen.
+    trustProxy: config.trustProxy,
     bodyLimit: 64 * 1024,
   });
   const live = new LiveHub(db, app.log);
