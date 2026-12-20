@@ -26,6 +26,7 @@ import { applyBoardOp, collectSlideIds, loadBoard, targetsOf } from './board.ts'
 import { teamForNewCard } from './breakout.ts';
 import { CommandError } from './errors.ts';
 import type { LiveHub } from './live.ts';
+import { networkHash } from './network.ts';
 import { loadRunState, saveRunState, withRunLock } from './runs.ts';
 import { placeLatecomer } from './teams.ts';
 import { pauseRoutes } from './pause.ts';
@@ -118,7 +119,9 @@ export async function participantByToken(db: Db, token: string | undefined): Pro
   return row ? { id: row.id, runId: row.run_id, name: row.name } : null;
 }
 
-export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
+export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, netKey: Buffer) {
+  const netOf = (request: FastifyRequest, runId: number) => networkHash(netKey, runId, request.ip);
+
   async function auth(request: FastifyRequest, reply: FastifyReply): Promise<Participant | null> {
     const header = request.headers[PARTICIPANT_HEADER];
     const p = await participantByToken(db, typeof header === 'string' ? header : undefined);
@@ -165,7 +168,11 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
       const existing = await participantByToken(db, body.token);
       if (existing) {
         const own = await one<{ id: number }>(db, 'SELECT id FROM runs WHERE id = ? AND code = ?', [existing.runId, code]);
-        if (own) return { runId: existing.runId, token: body.token, name: existing.name };
+        if (own) {
+          // Immer das zuletzt genutzte Netz – maßgeblich fürs Übernehmen per Name
+          await exec(db, 'UPDATE participants SET net_hash = ? WHERE id = ?', [netOf(request, existing.runId), existing.id]);
+          return { runId: existing.runId, token: body.token, name: existing.name };
+        }
       }
       const address = addressKey(request.ip);
       if (joinBlocked(address))
@@ -187,7 +194,7 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
         return reply.code(503).send({ error: 'Diese Präsentation ist voll' });
       }
       const token = randomBytes(24).toString('base64url');
-      await exec(db, 'INSERT INTO participants (run_id, token) VALUES (?, ?)', [run.id, token]);
+      await exec(db, 'INSERT INTO participants (run_id, token, net_hash) VALUES (?, ?, ?)', [run.id, token, netOf(request, run.id)]);
       return { runId: run.id, token, name: null };
     },
   );
@@ -198,8 +205,10 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
    * Name setzen. Wer aus Versehen ein neues Token bekommen hat (anderer Browser, Daten
    * gelöscht) und denselben Namen eingibt, wird gefragt, ob er schon dabei war (409 mit
    * `nameTaken`). Mit `as: 'existing'` übernimmt das Gerät den alten Eintrag samt Stimmen,
-   * Karten, Gruppe und Quizpunkten – nur solange dort kein Gerät verbunden ist (sonst könnte
-   * jeder per Name fremde Einträge kapern). Der frische Eintrag wird dabei gelöscht.
+   * Karten, Gruppe und Quizpunkten – nur solange dort kein Gerät verbunden ist und nur aus demselben
+   * Netz, das der Eintrag zuletzt genutzt hat (`net_hash`; sonst könnte jeder per Name fremde
+   * Einträge kapern). Von der Moderation angelegte Personen (`host_added`, ohne Gerät) sind frei,
+   * bis jemand sie übernimmt – dann gilt dessen Netz. Der frische Eintrag wird dabei gelöscht.
    * Gefragt wird nur beim ersten Namen eines Eintrags, nie beim Umbenennen.
    */
   app.post('/api/p/name', perParticipant(20), async (request, reply) => {
@@ -212,25 +221,33 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
       let id = p.id;
       let token: string | undefined;
       let saved = name;
+      const net = netOf(request, p.runId);
       if (!p.name && as !== 'new') {
         const others = (
-          await query<{ id: number; name: string; token: string }>(
+          await query<{ id: number; name: string; token: string; net_hash: Buffer | null; host_added: number }>(
             db,
-            'SELECT id, name, token FROM participants WHERE run_id = ? AND id <> ? AND fake = 0 AND name IS NOT NULL ORDER BY id',
+            'SELECT id, name, token, net_hash, host_added FROM participants WHERE run_id = ? AND id <> ? AND fake = 0 AND name IS NOT NULL ORDER BY id',
             [p.runId, p.id],
           )
         ).filter((o) => sameName(o.name, name));
-        const free = others.find((o) => !live.connected(p.runId, o.id));
+        const offline = others.filter((o) => !live.connected(p.runId, o.id));
+        const sameNet = (o: (typeof others)[number]) => (o.net_hash ? Buffer.from(o.net_hash).equals(net) : o.host_added === 1);
+        const free = offline.find(sameNet);
+        // Getrennt, aber aus einem anderen Netz: nur „Neu mitmachen“, mit eigenem Hinweis
+        const busy = free ? null : offline.length > 0 ? ('network' as const) : ('device' as const);
+        const taken = others.length ? { name: others[0]!.name, busy: !free, ...(busy === 'network' && { reason: busy }) } : null;
         if (others.length > 0 && as !== 'existing') {
-          return reply.code(409).send({ error: `„${others[0]!.name}“ ist schon dabei`, nameTaken: { name: others[0]!.name, busy: !free } });
+          return reply.code(409).send({ error: `„${others[0]!.name}“ ist schon dabei`, nameTaken: taken });
         }
         if (as === 'existing') {
           if (!free) {
             return reply.code(409).send({
-              error: others.length
-                ? `„${others[0]!.name}“ ist gerade auf einem anderen Gerät dabei`
-                : 'Diesen Namen gibt es hier noch nicht',
-              nameTaken: others.length ? { name: others[0]!.name, busy: true } : null,
+              error: !others.length
+                ? 'Diesen Namen gibt es hier noch nicht'
+                : busy === 'network'
+                  ? 'Übernehmen geht nur aus demselben Netz – bitte neu mitmachen.'
+                  : `„${others[0]!.name}“ ist gerade auf einem anderen Gerät dabei`,
+              nameTaken: taken,
             });
           }
           await exec(db, 'DELETE FROM participants WHERE id = ?', [p.id]);
@@ -240,7 +257,8 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
           saved = free.name;
         }
       }
-      if (id === p.id) await exec(db, 'UPDATE participants SET name = ? WHERE id = ?', [name, p.id]);
+      if (id === p.id) await exec(db, 'UPDATE participants SET name = ?, net_hash = ? WHERE id = ?', [name, net, p.id]);
+      else await exec(db, 'UPDATE participants SET net_hash = ? WHERE id = ?', [net, id]);
       const run = await loadRunState(db, p.runId);
       if (run && !run.ended) {
         const next = await placeLatecomer(db, p.runId, run.state, await loadSlides(db, run.presentationId), id);

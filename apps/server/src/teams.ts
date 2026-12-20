@@ -164,7 +164,7 @@ export async function applyTeamsCommand(db: Conn, runId: number, state: RunState
       break;
     case 'teams-add': {
       // Ohne Gerät: eigener Eintrag mit zufälligem Token, das nie jemand erhält
-      const result = await exec(db, 'INSERT INTO participants (run_id, token, name) VALUES (?, ?, ?)', [
+      const result = await exec(db, 'INSERT INTO participants (run_id, token, name, host_added) VALUES (?, ?, ?, 1)', [
         runId,
         randomBytes(24).toString('base64url'),
         cmd.name,

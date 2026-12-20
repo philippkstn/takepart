@@ -23,6 +23,7 @@ import { LiveHub } from './live.ts';
 import { noteRoutes } from './notes.ts';
 import { addinPageKind, contentSecurityPolicy, officeRoutes } from './office.ts';
 import { addinRoutes } from './addin.ts';
+import { networkKey } from './network.ts';
 import { participantByToken, participantRoutes } from './participants.ts';
 import { moderationRoutes } from './moderation.ts';
 import { taskRoutes } from './tasks.ts';
@@ -194,7 +195,7 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   runRoutes(app, db, live);
   userRoutes(app, db, live);
   transferRoutes(app, db);
-  participantRoutes(app, db, live);
+  participantRoutes(app, db, live, networkKey(config));
   moderationRoutes(app, db, live);
   breakoutRoutes(app, db, live);
   taskRoutes(app, db, live);

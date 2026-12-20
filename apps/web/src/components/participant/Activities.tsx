@@ -115,6 +115,8 @@ interface NameTaken {
   name: string;
   /** Unter dem Namen ist gerade ein anderes Gerät verbunden – übernehmen geht dann nicht */
   busy: boolean;
+  /** `network`: nicht verbunden, aber aus einem anderen Netz beigetreten – übernehmen geht nur aus demselben */
+  reason?: 'network';
 }
 
 /**
@@ -171,7 +173,12 @@ export function NameForm({ token, title = 'Wie heißt du?', reason }: { token: s
       />
       {taken ? (
         <div className="name-taken stack-s anim-rise" role="alert">
-          {taken.busy ? (
+          {taken.reason === 'network' ? (
+            <p>
+              <strong>„{taken.name}“ ist schon dabei.</strong> Übernehmen geht nur aus demselben Netz – bitte neu mitmachen, z. B. mit dem
+              Anfangsbuchstaben deines Nachnamens.
+            </p>
+          ) : taken.busy ? (
             <p>
               <strong>„{taken.name}“ ist gerade auf einem anderen Gerät dabei.</strong> Bist du jemand anderes, mach mit diesem Namen neu
               mit – oder ergänze z. B. den Anfangsbuchstaben deines Nachnamens.

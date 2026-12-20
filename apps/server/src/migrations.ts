@@ -557,4 +557,12 @@ export const migrations: Migration[] = [
     name: '026_presentation_anonymous',
     statements: ['ALTER TABLE presentations ADD COLUMN anonymous TINYINT(1) NOT NULL DEFAULT 0'],
   },
+  {
+    // Übernehmen per Name nur aus demselben Netz: HMAC des Netzes (IPv4 ganz, IPv6 /64), nie die Adresse;
+    // von der Moderation angelegte Personen (ohne Gerät) markiert, damit sie übernehmbar bleiben
+    name: '027_participant_network',
+    statements: [
+      'ALTER TABLE participants ADD COLUMN net_hash VARBINARY(32) NULL, ADD COLUMN host_added TINYINT(1) NOT NULL DEFAULT 0',
+    ],
+  },
 ];
