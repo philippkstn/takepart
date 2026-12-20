@@ -19,13 +19,29 @@ interface EditClient {
   name: string;
   slideId: number | null;
   alive?: boolean;
+  /** Anwesenheit übersprungen (Puffer nicht leer) – bekommt den neuesten Stand, sobald er leer ist */
+  stale?: boolean;
+  /** Empfangene Nachrichten im laufenden Zeitfenster (Schutz gegen Fluten) */
+  frames?: number;
+  windowStart?: number;
 }
 
 const MAX_EDITORS_PER_PRESENTATION = 50;
 const PING_MS = 25_000;
+/** Anwesenheit je Präsentation höchstens so oft verschicken – dazwischen gewinnt der neueste Stand */
+const PRESENCE_MS = 50;
+/** Mehr Nachrichten je Zeitfenster schickt kein Editor (Fokus wechselt nur beim Folienwechsel) – Verbindung trennen */
+const MAX_FRAMES = 5000;
+const FRAME_WINDOW_MS = 10_000;
+/** Liest ein Editor nicht mehr mit (Sendepuffer voll), wird die Verbindung getrennt statt weiter zu puffern */
+const MAX_BUFFERED = 128 * 1024;
+const CATCH_UP_MS = 2000;
 
 export class EditHub {
   private rooms = new Map<number, Set<EditClient>>();
+  /** Geplante Anwesenheits-Meldung je Präsentation (gebündelt) */
+  private presenceTimers = new Map<number, NodeJS.Timeout>();
+  private roomOf = new WeakMap<EditClient, Set<EditClient>>();
   /** Wie in `LiveHub`: hält Verbindungen hinter Proxys offen und räumt schlafende Laptops ab (sonst bliebe ihre Anwesenheit stehen) */
   private pinger = setInterval(() => {
     for (const room of this.rooms.values()) {
@@ -40,8 +56,14 @@ export class EditHub {
     }
   }, PING_MS);
 
+  /** Rückfall, falls der Puffer ohne Sende-Rückmeldung leer wurde: übersprungene Anwesenheit nachreichen */
+  private catchUp = setInterval(() => {
+    for (const room of this.rooms.values()) for (const c of room) if (c.stale) this.presenceTo(c);
+  }, CATCH_UP_MS);
+
   constructor() {
     this.pinger.unref();
+    this.catchUp.unref();
   }
 
   attach(presentationId: number, client: EditClient): boolean {
@@ -54,16 +76,30 @@ export class EditHub {
     }
     if (room.size >= MAX_EDITORS_PER_PRESENTATION) return false;
     room.add(client);
+    this.roomOf.set(client, room);
     client.alive = true;
     client.ws.on('pong', () => {
       client.alive = true;
     });
     client.ws.on('close', () => {
       room.delete(client);
-      if (room.size === 0) this.rooms.delete(presentationId);
-      else this.presence(presentationId);
+      if (room.size === 0) {
+        this.rooms.delete(presentationId);
+        clearTimeout(this.presenceTimers.get(presentationId));
+        this.presenceTimers.delete(presentationId);
+      } else this.presence(presentationId);
     });
     client.ws.on('message', (raw: unknown) => {
+      const now = Date.now();
+      if (client.windowStart === undefined || now - client.windowStart >= FRAME_WINDOW_MS) {
+        client.windowStart = now;
+        client.frames = 0;
+      }
+      client.frames = (client.frames ?? 0) + 1;
+      if (client.frames > MAX_FRAMES) {
+        client.ws.terminate();
+        return;
+      }
       try {
         const msg = JSON.parse(String(raw)) as { type?: unknown; slideId?: unknown };
         if (msg.type !== 'focus') return;
@@ -79,22 +115,69 @@ export class EditHub {
     return true;
   }
 
-  private send(client: EditClient, msg: EditorServerMessage) {
-    if (client.ws.readyState === client.ws.OPEN) client.ws.send(JSON.stringify(msg));
+  /** Schickt eine fertig serialisierte Nachricht; wer nicht mitliest, wird getrennt statt endlos zu puffern */
+  private sendRaw(client: EditClient, data: string) {
+    const ws = client.ws;
+    if (ws.readyState !== ws.OPEN) return;
+    if (ws.bufferedAmount > MAX_BUFFERED) {
+      ws.terminate();
+      return;
+    }
+    ws.send(data, () => {
+      // Puffer geleert: übersprungene Anwesenheit nachreichen (nur der neueste Stand)
+      if (client.stale && ws.readyState === ws.OPEN && ws.bufferedAmount === 0) this.presenceTo(client);
+    });
   }
 
+  private send(client: EditClient, msg: EditorServerMessage) {
+    this.sendRaw(client, JSON.stringify(msg));
+  }
+
+  /** Anwesenheit gebündelt: viele Änderungen kurz hintereinander ergeben eine Meldung mit dem neuesten Stand */
   private presence(presentationId: number) {
+    if (this.presenceTimers.has(presentationId)) return;
+    const timer = setTimeout(() => {
+      this.presenceTimers.delete(presentationId);
+      this.flushPresence(presentationId);
+    }, PRESENCE_MS);
+    timer.unref();
+    this.presenceTimers.set(presentationId, timer);
+  }
+
+  /** Liste einmal serialisieren, je Empfänger nur `self` anhängen */
+  private presenceJson(room: Set<EditClient>): string {
+    const editors: EditorPresence[] = [...room].map((c) => ({ id: c.id, name: c.name, slideId: c.slideId }));
+    return `{"type":"presence","editors":${JSON.stringify(editors)},"self":`;
+  }
+
+  private presenceSend(client: EditClient, prefix: string) {
+    // Liegt noch etwas im Puffer, nicht nachlegen – der neueste Stand kommt, sobald er leer ist
+    if (client.ws.bufferedAmount > 0) {
+      client.stale = true;
+      if (client.ws.bufferedAmount > MAX_BUFFERED) client.ws.terminate();
+      return;
+    }
+    client.stale = false;
+    this.sendRaw(client, `${prefix}${JSON.stringify(client.id)}}`);
+  }
+
+  private flushPresence(presentationId: number) {
     const room = this.rooms.get(presentationId);
     if (!room) return;
-    const editors: EditorPresence[] = [...room].map((c) => ({ id: c.id, name: c.name, slideId: c.slideId }));
-    for (const c of room) this.send(c, { type: 'presence', editors, self: c.id });
+    const prefix = this.presenceJson(room);
+    for (const c of room) this.presenceSend(c, prefix);
+  }
+
+  private presenceTo(client: EditClient) {
+    const room = this.roomOf.get(client);
+    if (room?.has(client)) this.presenceSend(client, this.presenceJson(room));
   }
 
   changed(presentationId: number, change: EditChange) {
     const room = this.rooms.get(presentationId);
     if (!room) return;
     const msg = JSON.stringify({ type: 'changed', ...change } satisfies EditorServerMessage);
-    for (const c of room) if (c.ws.readyState === c.ws.OPEN) c.ws.send(msg);
+    for (const c of room) this.sendRaw(c, msg);
   }
 
   /** Zugriff entzogen (Freigabe gelöscht) oder Präsentation gelöscht: Editoren schließen */
@@ -103,7 +186,7 @@ export class EditHub {
     const room = this.rooms.get(presentationId);
     if (!room) return;
     const msg = JSON.stringify({ type: 'addin-progress', ...progress } satisfies EditorServerMessage);
-    for (const c of room) if (c.ws.readyState === c.ws.OPEN) c.ws.send(msg);
+    for (const c of room) this.sendRaw(c, msg);
   }
 
   revoke(presentationId: number, userId?: number) {
@@ -118,6 +201,9 @@ export class EditHub {
 
   close() {
     clearInterval(this.pinger);
+    clearInterval(this.catchUp);
+    for (const timer of this.presenceTimers.values()) clearTimeout(timer);
+    this.presenceTimers.clear();
     for (const room of this.rooms.values()) for (const c of room) c.ws.close(1001, 'Server fährt herunter');
     this.rooms.clear();
   }
