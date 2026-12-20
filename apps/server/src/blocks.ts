@@ -25,7 +25,7 @@ export function blockRoutes(app: FastifyInstance, db: Db) {
     return rows.map((r): CustomBlock => ({ id: r.id, name: r.name, slides: json<BatchSlide[]>(r.slides) }));
   });
 
-  app.post('/api/blocks', { ...host, bodyLimit: 2 * 1024 * 1024 }, async (request, reply) => {
+  app.post('/api/blocks', { onRequest: requireHost(db), bodyLimit: 2 * 1024 * 1024 }, async (request, reply) => {
     const body = customBlockInput.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: body.error.issues[0]?.message ?? 'Ungültige Eingabe' });
     let slides: BatchSlide[];

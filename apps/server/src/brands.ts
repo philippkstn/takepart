@@ -1,7 +1,7 @@
 import { brandInput, LOGO_MAX_BYTES, LOGO_TYPES, type BrandView } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { requireBrandOwner } from './access.ts';
+import { requireBrandOwner, requireBrandOwnerBeforeBody } from './access.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { exec, one, query, type Db } from './db.ts';
 import type { LiveHub } from './live.ts';
@@ -42,6 +42,8 @@ const idParam = z.object({ id: z.coerce.number().int() });
 export function brandRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
   const host = { preHandler: requireHost(db) };
   const ownBrand = requireBrandOwner(db);
+  /** Für das Logo (großes `bodyLimit`): Anmeldung vor dem Body */
+  const ownBrandBeforeBody = requireBrandOwnerBeforeBody(db);
 
   /** Laufende Durchführungen mit diesem Branding neu zeichnen. */
   async function touch(brandId: number) {
@@ -95,7 +97,7 @@ export function brandRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
   });
 
   // Logo als Data-URL (aus dem Dateiauswahl-Dialog), daher größeres Body-Limit nur hier.
-  app.put('/api/brands/:id/logo', { ...ownBrand, bodyLimit: Math.ceil(LOGO_MAX_BYTES * 1.4) + 1024 }, async (request, reply) => {
+  app.put('/api/brands/:id/logo', { ...ownBrandBeforeBody, bodyLimit: Math.ceil(LOGO_MAX_BYTES * 1.4) + 1024 }, async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const { dataUrl } = z.object({ dataUrl: z.string() }).parse(request.body);
     const match = /^data:([a-z+/.-]+);base64,(.+)$/.exec(dataUrl);

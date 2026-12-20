@@ -45,6 +45,8 @@ export class EditHub {
   }
 
   attach(presentationId: number, client: EditClient): boolean {
+    // Schon geschlossen (während der Prüfung in `/ws`): `close` kam vor dem Listener, die Verbindung bliebe für immer im Raum
+    if (client.ws.readyState !== client.ws.OPEN) return false;
     let room = this.rooms.get(presentationId);
     if (!room) {
       room = new Set();

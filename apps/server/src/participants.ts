@@ -44,6 +44,15 @@ const MAX_PARTICIPANTS_PER_RUN = 5000;
 /** Codes durchprobieren bremsen: falsche Codes pro IP und Zeitfenster */
 const MAX_FAILED_JOINS = 30;
 const FAILED_JOIN_WINDOW_MS = 10 * 60 * 1000;
+/**
+ * Obergrenze gemerkter Adressen. Ist sie erreicht, fallen die ältesten heraus und dürfen
+ * wieder von vorn zählen. Das nützt nur dem, der mehr Adressen hat, als hier Platz ist – und
+ * der könnte schon ohne Verdrängen alle Codes in einem Zeitfenster durchprobieren:
+ * 50.000 × MAX_FAILED_JOINS (30) = 1,5 Mio. ≥ 1 Mio. sechsstellige Codes (`newCode` in runs.ts).
+ * Unter 33.334 (⌈1 Mio. / 30⌉) darf die Grenze deshalb nie sinken.
+ */
+const MAX_FAILED_JOIN_KEYS = 50_000;
+/** Einfügereihenfolge = Ablaufreihenfolge (abgelaufene Einträge werden neu eingefügt). */
 const failedJoins = new Map<string, { count: number; until: number }>();
 
 function joinBlocked(ip: string): boolean {
@@ -58,10 +67,19 @@ function joinBlocked(ip: string): boolean {
 
 function recordFailedJoin(ip: string) {
   const now = Date.now();
-  if (failedJoins.size > 10_000) for (const [key, e] of failedJoins) if (e.until < now) failedJoins.delete(key);
   const entry = failedJoins.get(ip);
-  if (!entry || entry.until < now) failedJoins.set(ip, { count: 1, until: now + FAILED_JOIN_WINDOW_MS });
-  else entry.count++;
+  if (entry && entry.until >= now) {
+    entry.count++;
+    return;
+  }
+  if (entry) failedJoins.delete(ip);
+  // Nur vorn aufräumen: abgelaufene und – solange voll – die ältesten Einträge. Beim ersten
+  // gültigen mit freiem Platz aufhören, so kostet jeder Aufruf im Mittel nur einen Schritt.
+  for (const [key, e] of failedJoins) {
+    if (e.until >= now && failedJoins.size < MAX_FAILED_JOIN_KEYS) break;
+    failedJoins.delete(key);
+  }
+  failedJoins.set(ip, { count: 1, until: now + FAILED_JOIN_WINDOW_MS });
 }
 /** Toleranz für Netzlaufzeit beim Quiz-Zeitlimit */
 const QUIZ_GRACE_MS = 1500;

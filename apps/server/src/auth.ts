@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { Config } from './config.ts';
 import { exec, isDuplicateKey, one, query, transaction, type Conn, type Db } from './db.ts';
 import { insertDemoBrandsFor } from './demo.ts';
+import type { LiveHub } from './live.ts';
 import { getDummyHash, hashPassword, MIN_PASSWORD_LENGTH, verifyPassword } from './password.ts';
 
 /**
@@ -125,6 +126,21 @@ export async function currentAccount(db: Db, request: FastifyRequest): Promise<A
   return row ? toAccount(row) : null;
 }
 
+/** Sitzung der Anfrage als `host_sessions.token_hash` – bindet offene Steuerpulte an ihre Anmeldung */
+export function sessionOf(request: FastifyRequest): string | null {
+  const token = request.cookies[SESSION_COOKIE];
+  return token ? sha256(token) : null;
+}
+
+/** Besteht die Sitzung noch (nicht abgemeldet, nicht beendet, nicht abgelaufen)? */
+export async function sessionAlive(db: Db, session: string, userId: number): Promise<boolean> {
+  return !!(await one<{ ok: number }>(
+    db,
+    'SELECT 1 AS ok FROM host_sessions WHERE token_hash = ? AND user_id = ? AND expires_at > UTC_TIMESTAMP(3)',
+    [session, userId],
+  ));
+}
+
 export function requireHost(db: Db) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const account = await currentAccount(db, request);
@@ -163,10 +179,11 @@ export async function createAccount(
   return result.insertId;
 }
 
-/** Alle Sitzungen eines Kontos beenden – außer der aktuellen. */
-export async function endOtherSessions(db: Db, userId: number, request: FastifyRequest) {
-  const current = request.cookies[SESSION_COOKIE];
-  await exec(db, 'DELETE FROM host_sessions WHERE user_id = ? AND token_hash <> ?', [userId, current ? sha256(current) : '']);
+/** Alle Sitzungen eines Kontos beenden – außer der aktuellen. Offene Steuerpulte dieser Sitzungen schließen mit. */
+export async function endOtherSessions(db: Db, live: LiveHub, userId: number, request: FastifyRequest) {
+  const current = sessionOf(request);
+  await exec(db, 'DELETE FROM host_sessions WHERE user_id = ? AND token_hash <> ?', [userId, current ?? '']);
+  live.endHostSessions({ userId, except: current });
 }
 
 interface CredentialRow {
@@ -180,7 +197,7 @@ interface CredentialRow {
   last_used_at: Date | null;
 }
 
-export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
+export function authRoutes(app: FastifyInstance, db: Db, config: Config, live: LiveHub) {
   const origin = config.APP_ORIGIN;
   const rpID = config.rpId;
   const host = { preHandler: requireHost(db) };
@@ -401,8 +418,11 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
   });
 
   app.post('/api/auth/logout', async (request, reply) => {
-    const token = request.cookies[SESSION_COOKIE];
-    if (token) await exec(db, 'DELETE FROM host_sessions WHERE token_hash = ?', [sha256(token)]);
+    const session = sessionOf(request);
+    if (session) {
+      await exec(db, 'DELETE FROM host_sessions WHERE token_hash = ?', [session]);
+      live.endHostSessions({ session });
+    }
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
     return { ok: true };
   });
@@ -426,7 +446,7 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
     const body = z.object({ password: passwordInput }).parse(request.body);
     await exec(db, 'UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(body.password), account.id]);
     // Wie beim Entfernen eines Passkeys: alle anderen Sitzungen beenden.
-    await endOtherSessions(db, account.id, request);
+    await endOtherSessions(db, live, account.id, request);
     return { ok: true };
   });
 
@@ -457,7 +477,7 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
     const result = await exec(db, 'DELETE FROM credentials WHERE id = ? AND user_id = ?', [id, account.id]);
     if (result.affectedRows === 0) return reply.code(404).send({ error: 'Passkey nicht gefunden' });
     // Ein entfernter Passkey gehört oft zu einem verlorenen Gerät: alle anderen Sitzungen beenden.
-    await endOtherSessions(db, account.id, request);
+    await endOtherSessions(db, live, account.id, request);
     return { ok: true };
   });
 }

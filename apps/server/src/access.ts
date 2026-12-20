@@ -1,5 +1,5 @@
 import { can, type Permission } from '@slides/shared';
-import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
+import type { FastifyReply, FastifyRequest, onRequestAsyncHookHandler, preHandlerAsyncHookHandler } from 'fastify';
 import { addinAccount } from './addin.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { one, type Db } from './db.ts';
@@ -105,6 +105,20 @@ export function requireAccess(
   return { preHandler: [login, check] };
 }
 
+/**
+ * Wie `requireAccess`, aber schon in `onRequest` – bevor der Body gelesen wird. Für Routen mit eigenem,
+ * großem `bodyLimit`: sonst nähme der Server von Fremden erst Megabytes entgegen und antwortete dann mit 401.
+ * Bei jedem Aufruf eine neue Liste, nicht zwischen Routen teilen (`@fastify/rate-limit` hängt seinen Hook an).
+ */
+export function requireAccessBeforeBody(
+  db: Db,
+  kind: AccessKind,
+  permission: Permission,
+  param = 'id',
+): { onRequest: onRequestAsyncHookHandler[] } {
+  return { onRequest: [...requireAccess(db, kind, permission, param).preHandler] };
+}
+
 export function accessOf(request: FastifyRequest): Access {
   if (!request.access) throw new Error('requireAccess fehlt');
   return request.access;
@@ -123,4 +137,9 @@ export function requireBrandOwner(db: Db, param = 'id'): { preHandler: preHandle
     }
   };
   return { preHandler: [requireHost(db), check] };
+}
+
+/** Wie `requireBrandOwner`, aber vor dem Lesen des Bodys (siehe `requireAccessBeforeBody`) */
+export function requireBrandOwnerBeforeBody(db: Db, param = 'id'): { onRequest: onRequestAsyncHookHandler[] } {
+  return { onRequest: [...requireBrandOwner(db, param).preHandler] };
 }
