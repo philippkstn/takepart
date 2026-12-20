@@ -651,6 +651,17 @@
   display: grid;
   gap: 10px;
 }
+/* Wortwolke: weicher Hinweis, wenn ein Begriff wie ein Satz aussieht (blockiert nicht) */
+.term-hint {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+  border-radius: var(--radius-s);
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
 .char-count {
   font-size: 0.8rem;
   color: var(--ink-3);
