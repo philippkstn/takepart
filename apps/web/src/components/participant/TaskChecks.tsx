@@ -86,7 +86,7 @@ export function TaskCheckStatus({ allDone, byGroup }: { allDone: boolean; byGrou
             : 'Alles erledigt – die Moderation sieht, dass du fertig bist.'}
         </>
       ) : byGroup ? (
-        'Hakt gemeinsam ab, was erledigt ist – alle in der Gruppe sehen denselben Stand.'
+        'Hakt gemeinsam ab – alle in der Gruppe sehen denselben Stand.'
       ) : (
         'Hake ab, was erledigt ist.'
       )}

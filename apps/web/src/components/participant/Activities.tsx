@@ -82,17 +82,37 @@ function Info({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
-/** `aside`: kleiner Knopf oben rechts in der Zeile der Kennzeile (z. B. Hilfe bei Aufgaben) – der Titel behält die volle Breite */
-function Question({ kicker, text, task = '', aside }: { kicker: string; text: string; task?: string; aside?: ReactNode }) {
+/**
+ * Kopf einer Mitmach-Folie auf dem Handy.
+ * - `hint`: wie man antwortet („Eine Antwort wählen“, „Skala 1–5“) – steht immer über dem Titel.
+ * - `fallback`: Art der Folie („Pinnwand“, „Feedback“) – nur ohne Titel, sonst wiederholte die
+ *   Kennzeile meist nur die Überschrift („Gruppen bilden“ über „Gruppen bilden“).
+ * - `aside`: kleiner Knopf oben rechts (z. B. Hilfe bei Aufgaben) – der Titel behält die volle Breite.
+ */
+function Question({
+  hint,
+  fallback,
+  text,
+  task = '',
+  aside,
+}: {
+  hint?: string;
+  fallback?: string;
+  text: string;
+  task?: string;
+  aside?: ReactNode;
+}) {
+  const kicker = hint ?? (text ? null : fallback);
+  const kickerEl = kicker ? <span className="p-kicker">{kicker}</span> : null;
   return (
     <div className="stack-s anim-rise">
       {aside ? (
         <div className="p-question-head">
-          <span className="p-kicker">{kicker}</span>
+          {kickerEl ?? <span />}
           {aside}
         </div>
       ) : (
-        <span className="p-kicker">{kicker}</span>
+        kickerEl
       )}
       {text && <h1 className={`p-question ${headlineSize(text)}`}>{text}</h1>}
       {task && <p className="p-task">{task}</p>}
@@ -213,9 +233,7 @@ function ImageSlide({ slide, step, ink }: { slide: Slide<'image'>; step: number;
   const shown = useDecodedSlide(slide.config.asset ? slide : null);
   // Ohne Bildkennung hat die Vortragende das Mitlesen ausgeschaltet.
   if (!slide.config.asset)
-    return (
-      <Info icon={<Hourglass size={20} />}>Schau auf die Präsentation – sobald du mitmachen kannst, erscheint es hier von selbst.</Info>
-    );
+    return <Info icon={<Hourglass size={20} />}>Schau nach vorn – zum Mitmachen erscheint hier alles von selbst.</Info>;
   const ratio = { '--slide-ratio': slide.config.width / slide.config.height } as CSSProperties;
   if (!shown) return <div className="p-slide is-loading anim-rise" style={ratio} aria-busy />;
   const src = assetUrl(shown.config.asset);
@@ -245,7 +263,7 @@ function Content({ slide }: { slide: Slide<'content'> }) {
           {slide.config.body}
         </p>
       )}
-      <Info icon={<Hourglass size={20} />}>Bleib dran – sobald du mitmachen kannst, erscheint es hier von selbst.</Info>
+      <Info icon={<Hourglass size={20} />}>Zum Mitmachen erscheint hier alles von selbst.</Info>
     </div>
   );
 }
@@ -265,7 +283,7 @@ function Choice({ view, slide, token }: Props<'choice'>) {
   return (
     <div className="stack">
       <Question
-        kicker={multiple ? 'Mehrere Antworten möglich' : 'Eine Antwort wählen'}
+        hint={multiple ? 'Mehrere Antworten möglich' : 'Eine Antwort wählen'}
         text={slide.config.question}
         task={slideTask(slide)}
       />
@@ -308,9 +326,9 @@ function Teams({ view, slide, token }: Props<'teams'>) {
   const { tags, tagLabel, title } = slide.config;
   const team = view.team?.slideId === slide.id ? view.team : null;
   return (
-    <NameGate view={view} token={token} reason="Damit du einer Gruppe zugeteilt werden kannst.">
+    <NameGate view={view} token={token} reason="Damit du in eine Gruppe kommst.">
       <div className="stack">
-        <Question kicker="Gruppen bilden" text={title} task={slideTask(slide)} />
+        <Question fallback="Gruppen bilden" text={title} task={slideTask(slide)} />
         {team ? (
           <TeamCard team={team} />
         ) : (
@@ -336,8 +354,9 @@ function Teams({ view, slide, token }: Props<'teams'>) {
               </div>
             )}
             <Info icon={<Hourglass size={20} />}>
-              Hallo {view.name}! Gleich wirst du einer Gruppe zugeteilt
-              {tags.length > 0 && own?.tag == null ? ' – wähle vorher noch aus, was auf dich zutrifft.' : '.'}
+              {tags.length > 0 && own?.tag == null
+                ? 'Wähle aus, was auf dich zutrifft – gleich wirst du einer Gruppe zugeteilt.'
+                : 'Gleich wirst du einer Gruppe zugeteilt.'}
             </Info>
           </>
         )}
@@ -364,7 +383,7 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
   return (
     <div className="stack">
       {team && <TaskGroupCard view={view} slideId={slide.id} config={{ ...slide.config, groupTasks }} team={team} offset={offset} />}
-      <Question kicker="Aufgabe" text={title} task={body} aside={<TaskHelpButton view={view} slideId={slide.id} token={token} />} />
+      <Question fallback="Aufgabe" text={title} task={body} aside={<TaskHelpButton view={view} slideId={slide.id} token={token} />} />
       {!team && <TaskGroupCard view={view} slideId={slide.id} config={{ ...slide.config, groupTasks }} team={null} offset={offset} />}
       <div className="stack-s">
         <TaskSteps
@@ -384,9 +403,7 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
           <DownloadList item={released} token={token} />
         </div>
       ) : (
-        hasFiles && (
-          <Info icon={<Download size={20} />}>Die Dateien kommen gleich – sobald sie freigegeben sind, hier und oben unter „Dateien“.</Info>
-        )
+        hasFiles && <Info icon={<Download size={20} />}>Die Dateien kommen gleich – hier und oben unter „Dateien“.</Info>
       )}
     </div>
   );
@@ -395,9 +412,8 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
 export function TeamCard({ team }: { team: NonNullable<ParticipantView['team']> }) {
   return (
     <div className="card card-pad stack-s team-card anim-rise">
-      <span className="p-kicker">Deine Gruppe</span>
-      <strong className="team-card-name">{team.name}</strong>
-      <span className="muted">{team.members.length > 0 ? `mit ${team.members.join(', ')}` : 'Weitere Personen kommen gleich dazu.'}</span>
+      <strong className="team-card-name">Du bist in {team.name}</strong>
+      <span className="muted">{team.members.length > 0 ? `mit ${team.members.join(', ')}` : 'Die anderen kommen gleich dazu.'}</span>
     </div>
   );
 }
@@ -413,7 +429,7 @@ function Scale({ view, slide, token }: Props<'scale'>) {
   };
   return (
     <div className="stack">
-      <Question kicker={`Skala 1–${max}`} text={slide.config.question} />
+      <Question hint={`Skala 1–${max}`} text={slide.config.question} />
       {own && !editing ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong> <span className="muted">Deine Bewertung: {own.value}</span>
@@ -457,7 +473,7 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
   };
   return (
     <div className="stack">
-      <Question kicker={n === 1 ? 'Ein Begriff' : `Bis zu ${n} Begriffe`} text={slide.config.question} />
+      <Question hint={n === 1 ? 'Ein Begriff' : `Bis zu ${n} Begriffe`} text={slide.config.question} />
       {own && !editing ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong> <span className="muted">{own.words.join(', ')}</span>
@@ -479,13 +495,15 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
               />
               {/* Live-Bereich bleibt stehen, nur der Text kommt und geht – sonst liest ihn nicht jeder Screenreader vor */}
               <div id={`${hintId}-${i}`} aria-live="polite">
-                {looksLikeSentence(w) && (
-                  <p className="term-hint">Gesucht ist ein Begriff, kein Satz – fasse es in einem Wort oder kurzen Begriff zusammen.</p>
-                )}
+                {looksLikeSentence(w) && <p className="term-hint">Ein Begriff, kein Satz – höchstens drei Wörter.</p>}
               </div>
             </div>
           ))}
-          <button className="btn btn-primary btn-large" aria-busy={busy} disabled={busy || words.every((w) => !w.trim()) || words.some(looksLikeSentence)}>
+          <button
+            className="btn btn-primary btn-large"
+            aria-busy={busy}
+            disabled={busy || words.every((w) => !w.trim()) || words.some(looksLikeSentence)}
+          >
             Abschicken <Send />
           </button>
         </form>
@@ -506,7 +524,7 @@ function Ranking({ view, slide, token }: Props<'ranking'>) {
   };
   return (
     <div className="stack">
-      <Question kicker="In Reihenfolge antippen – Wichtigstes zuerst" text={slide.config.question} task={slideTask(slide)} />
+      <Question hint="In Reihenfolge antippen – Wichtigstes zuerst" text={slide.config.question} task={slideTask(slide)} />
       {own && !editing ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong>
@@ -562,10 +580,10 @@ function Quiz({ view, slide, token }: Props<'quiz'>) {
   const answer = (i: number) => send('/api/p/respond', { slideId: slide.id, payload: { choice: i } });
 
   return (
-    <NameGate view={view} token={token} reason="Für die Rangliste beim Quiz brauchen wir einen Namen.">
+    <NameGate view={view} token={token} reason="Dein Name erscheint in der Rangliste.">
       <div className="stack">
-        <Question kicker="Quizfrage" text={slide.config.question} task={slideTask(slide)} />
-        {quiz.phase === 'ready' && <Info icon={<Hourglass size={20} />}>Gleich geht es los – die Zeit läuft ab dem Start.</Info>}
+        <Question hint="Quizfrage" text={slide.config.question} task={slideTask(slide)} />
+        {quiz.phase === 'ready' && <Info icon={<Hourglass size={20} />}>Gleich geht’s los.</Info>}
         {quiz.phase === 'open' && remaining !== null && (
           <div className="countdown" aria-live="off">
             <div className="countdown-bar">
@@ -593,7 +611,7 @@ function Quiz({ view, slide, token }: Props<'quiz'>) {
             })}
           </div>
         )}
-        {own && !quiz.revealed && <Done>Antwort gespeichert – warte auf die Auflösung.</Done>}
+        {own && !quiz.revealed && <Done>Gespeichert – gleich kommt die Auflösung.</Done>}
         {!own && quiz.phase === 'closed' && <Info icon={<Clock size={20} />}>Die Zeit ist abgelaufen.</Info>}
         {quiz.revealed && own && (
           <div className="big-result anim-pop">
@@ -617,7 +635,7 @@ function Feedback({ view, slide, token }: Props<'feedback'>) {
   };
   return (
     <div className="stack">
-      <Question kicker="Feedback" text={slide.config.question} task={slideTask(slide)} />
+      <Question fallback="Feedback" text={slide.config.question} task={slideTask(slide)} />
       {view.recall && view.recall.length > 0 && (
         <section className="recall-box stack-s" aria-label="Deine Erwartung vom Anfang">
           <span className="label">Deine Erwartung vom Anfang</span>
@@ -697,11 +715,11 @@ function Sentence({ view, slide, token }: Props<'sentence'>) {
         {!s.done && <span className="gap">&nbsp;</span>}
       </p>
       {s.done ? (
-        <Info icon={<Check size={20} />}>Der Satz ist fertig. Danke!</Info>
+        <Info icon={<Check size={20} />}>Fertig. Danke!</Info>
       ) : own ? (
         <Done>
           Dein Wort: <strong>{own.word}</strong>
-          <div className="small muted">{s.revealed ? 'Die Runde wird gerade ausgewertet …' : 'Warte auf die Auswertung.'}</div>
+          <div className="small muted">{s.revealed ? 'Wird ausgewertet …' : 'Gleich wird ausgewertet.'}</div>
         </Done>
       ) : s.revealed ? (
         <Info icon={<Hourglass size={20} />}>Die Runde wird gerade ausgewertet – gleich kommt das nächste Wort.</Info>
@@ -829,7 +847,7 @@ export function Compose({
 function Open({ view, slide, token }: Props<'open'>) {
   return (
     <div className="stack">
-      <Question kicker="Deine Antwort" text={slide.config.question} task={slideTask(slide)} />
+      <Question fallback="Offene Frage" text={slide.config.question} task={slideTask(slide)} />
       {view.locked ? (
         <LockedNote />
       ) : (
@@ -852,7 +870,7 @@ function Open({ view, slide, token }: Props<'open'>) {
 function Brainstorm({ view, slide, token }: Props<'brainstorm'>) {
   return (
     <div className="stack">
-      <Question kicker="Brainstorming – so viele Ideen wie du magst" text={slide.config.question} task={slideTask(slide)} />
+      <Question hint="So viele Ideen, wie du magst" text={slide.config.question} task={slideTask(slide)} />
       {view.locked ? (
         <LockedNote />
       ) : (
@@ -874,7 +892,7 @@ function Pinboard({ view, slide, token }: Props<'pinboard'>) {
   const { columns } = slide.config;
   return (
     <div className="stack pinboard">
-      <Question kicker="Pinnwand" text={slide.config.title} task={slideTask(slide)} />
+      <Question fallback="Pinnwand" text={slide.config.title} task={slideTask(slide)} />
       {view.locked ? (
         <LockedNote />
       ) : (
@@ -905,9 +923,9 @@ export const questionDone = (moderated: boolean) => (moderated ? 'Danke! Deine F
 
 function Qa({ view, slide, token }: Props<'qa'>) {
   return (
-    <NameGate view={view} token={token} reason="Damit du gefragt werden kannst, erscheint dein Name bei deiner Frage.">
+    <NameGate view={view} token={token} reason="Dein Name steht bei deiner Frage.">
       <div className="stack">
-        <Question kicker="Fragen an die Vortragenden" text={slide.config.title} task={slideTask(slide)} />
+        <Question fallback="Fragen an die Vortragenden" text={slide.config.title} task={slideTask(slide)} />
         {view.locked ? (
           <LockedNote />
         ) : (
@@ -988,7 +1006,7 @@ function Podium({ view }: { view: ParticipantView }) {
 export function ParticipantActivity({ view, token, ink }: { view: ParticipantView; token: string; ink?: InkState }) {
   const slide = view.slide;
   if (view.leaderboard) return <Leaderboard view={view} />;
-  if (!slide) return <Info icon={<Hourglass size={20} />}>Gleich geht es los – die erste Frage erscheint hier von selbst.</Info>;
+  if (!slide) return <Info icon={<Hourglass size={20} />}>Gleich geht’s los – alles erscheint hier von selbst.</Info>;
   switch (slide.type) {
     case 'content':
       return <Content slide={slide} />;
@@ -997,7 +1015,7 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
         <div className="big-result anim-pop">
           <Check size={40} />
           <span className="num">{view.name ? `Du bist dabei, ${view.name}!` : 'Du bist dabei!'}</span>
-          <span className="muted">Gleich geht’s los – alles Weitere erscheint hier von selbst.</span>
+          <span className="muted">Alles Weitere erscheint hier von selbst.</span>
         </div>
       );
     case 'podium':
@@ -1029,7 +1047,7 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
     case 'board':
       if (slide.config.mode === 'collect' && slide.config.askName)
         return (
-          <NameGate view={view} token={token} reason="Damit wir reihum in einer festen Reihenfolge sprechen können.">
+          <NameGate view={view} token={token} reason="Damit ihr reihum sprechen könnt.">
             <BoardActivity view={view} slide={slide} token={token} />
           </NameGate>
         );
@@ -1046,16 +1064,16 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
       const released = view.downloads.find((d) => d.slideId === slide.id);
       return (
         <div className="stack">
-          <Question kicker="Zum Herunterladen" text={slide.config.title} task={slideTask(slide)} />
+          <Question fallback="Dateien" text={slide.config.title} task={slideTask(slide)} />
           {released ? (
             <>
               <DownloadList item={released} token={token} />
-              <p className="small faint">Auch später oben in der Kopfzeile.</p>
+              <p className="small faint">Auch später oben unter „Dateien“.</p>
             </>
           ) : (
             <Info icon={<Download size={20} />}>
-              {slide.config.files.length + slide.config.links.length === 1 ? 'Die Datei kommt' : 'Die Dateien kommen'} gleich – sobald sie
-              freigegeben sind, hier und oben unter „Dateien“.
+              {slide.config.files.length + slide.config.links.length === 1 ? 'Die Datei kommt' : 'Die Dateien kommen'} gleich – hier und
+              oben unter „Dateien“.
             </Info>
           )}
         </div>
