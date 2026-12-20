@@ -2,6 +2,7 @@ import {
   assetUrl,
   headlineSize,
   isCheckable,
+  looksLikeSentence,
   slideTask,
   type ParticipantView,
   type PostView,
@@ -11,7 +12,7 @@ import {
 } from '@slides/shared';
 import { SlideTextLayer } from '../SlideTextLayer.tsx';
 import { Check, ChevronUp, Clock, Download, Hourglass, Lock, MessageCircleQuestion, RotateCcw, Send, Star, Trophy } from 'lucide-react';
-import { useContext, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useContext, useId, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, errorMessage } from '../../lib/api.ts';
 import { AdoptToken } from '../../lib/join.ts';
 import { useCountdown, type InkState } from '../../lib/live.ts';
@@ -462,6 +463,7 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
   const [words, setWords] = useState<string[]>(() => Array.from({ length: n }, (_, i) => own?.words[i] ?? ''));
   const [editing, setEditing] = useState(!own);
   const { send, busy } = useSend(token);
+  const hintId = useId();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (await send('/api/p/respond', { slideId: slide.id, payload: { words: words.filter((w) => w.trim()) } })) setEditing(false);
@@ -478,15 +480,23 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
       ) : (
         <form className="compose" onSubmit={submit}>
           {words.map((w, i) => (
-            <input
-              key={i}
-              className="input input-large"
-              value={w}
-              maxLength={40}
-              placeholder={n === 1 ? 'Dein Begriff' : `Begriff ${i + 1}`}
-              onChange={(e) => setWords((ws) => ws.map((x, j) => (j === i ? e.target.value : x)))}
-              autoFocus={i === 0}
-            />
+            <div key={i}>
+              <input
+                className="input input-large"
+                value={w}
+                maxLength={40}
+                placeholder={n === 1 ? 'Dein Begriff' : `Begriff ${i + 1}`}
+                onChange={(e) => setWords((ws) => ws.map((x, j) => (j === i ? e.target.value : x)))}
+                autoFocus={i === 0}
+                aria-describedby={`${hintId}-${i}`}
+              />
+              {/* Live-Bereich bleibt stehen, nur der Text kommt und geht – sonst liest ihn nicht jeder Screenreader vor */}
+              <div id={`${hintId}-${i}`} aria-live="polite">
+                {looksLikeSentence(w) && (
+                  <p className="term-hint">Gesucht ist ein Begriff, kein Satz – fasse es in einem Wort oder kurzen Begriff zusammen.</p>
+                )}
+              </div>
+            </div>
           ))}
           <button className="btn btn-primary btn-large" aria-busy={busy} disabled={busy || words.every((w) => !w.trim())}>
             Abschicken <Send />

@@ -34,12 +34,25 @@ export function validateSingleWord(input: string): { ok: true; word: string } | 
   return { ok: true, word };
 }
 
+/** Höchstens so viele Wörter hat ein Begriff der Wortwolke („Mensch > Maschine“ = drei). */
+const MAX_TERM_WORDS = 3;
+
+/**
+ * Sieht die Eingabe nach einem Satz statt nach einem Begriff aus? Mehr als zwei Leerzeichen –
+ * gezählt nach `cleanWord` (Rand weg, jeder Leerraum-Block = eins, auch Tabs und geschützte
+ * Leerzeichen), also genau wie `validateTerm` zählt.
+ */
+export function looksLikeSentence(input: string): boolean {
+  const word = cleanWord(input);
+  return word !== '' && word.split(' ').length > MAX_TERM_WORDS;
+}
+
 /** Kurzer Begriff für die Wortwolke: bis zu drei Wörter, höchstens 40 Zeichen. */
 export function validateTerm(input: string): { ok: true; word: string } | { ok: false; error: string } {
   const word = cleanWord(input);
   if (!word) return { ok: false, error: 'Bitte einen Begriff eingeben' };
   if (word.length > 40) return { ok: false, error: 'Der Begriff ist zu lang' };
-  if (word.split(' ').length > 3) return { ok: false, error: 'Höchstens drei Wörter pro Begriff' };
+  if (word.split(' ').length > MAX_TERM_WORDS) return { ok: false, error: 'Höchstens drei Wörter pro Begriff' };
   return { ok: true, word };
 }
 

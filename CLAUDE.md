@@ -193,6 +193,7 @@ npm run build
 ## Aufgabenbeschreibung und lange Überschriften
 
 - Folien mit Beteiligung (Abstimmungen, Q&A, Pinnwand, Wand, Gruppen, Feedback …) haben `config.task` (≤ 600 Zeichen): klein unter der Frage auf Beamer (`.stage-task`, höchstens 5 Zeilen) und Handy (`.p-task`). `slideTask(slide)` liest sie typunabhängig, `headlineSize(text)` setzt lange Überschriften kleiner (`is-long` > 70, `is-longer` > 140 Zeichen). Lange Anleitungen gehören in die Aufgabe, nicht in die Frage.
+- **Wortwolke, Satz statt Begriff**: Mehr als zwei Leerzeichen (gezählt nach `cleanWord`, Leerraum-Block = eins) zeigen unter dem jeweiligen Feld einen weichen Hinweis (`looksLikeSentence` in shared `words.ts`, `.term-hint`, `aria-live`) – dieselbe Grenze, an der `validateTerm` mit „Höchstens drei Wörter“ ablehnt; das Satz-Spiel lässt ohnehin keine Leerzeichen zu.
 
 ## SEO und GEO
 
