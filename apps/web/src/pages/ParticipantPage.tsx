@@ -222,7 +222,8 @@ export default function ParticipantPage({ code }: { code: string }) {
                   Folien
                 </Link>
               )}
-              {view.slideCount > 0 && view.slideIndex >= 0 && (
+              {/* Bei nur einer Folie sagt „1 / 1“ nichts */}
+              {view.slideCount > 1 && view.slideIndex >= 0 && (
                 <span className="pill tabular">
                   {view.slideIndex + 1} / {view.slideCount}
                 </span>
