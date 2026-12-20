@@ -1473,10 +1473,6 @@ button.board-group-name:hover {
   color: var(--good);
   flex-shrink: 0;
 }
-.welcome-joined > div {
-  display: grid;
-  min-width: 0;
-}
 .welcome-joined strong {
   font-size: 1.15rem;
 }

@@ -233,7 +233,7 @@ function ImageSlide({ slide, step, ink }: { slide: Slide<'image'>; step: number;
   const shown = useDecodedSlide(slide.config.asset ? slide : null);
   // Ohne Bildkennung hat die Vortragende das Mitlesen ausgeschaltet.
   if (!slide.config.asset)
-    return <Info icon={<Hourglass size={20} />}>Schau nach vorn – zum Mitmachen erscheint hier alles von selbst.</Info>;
+    return <Info icon={<Hourglass size={20} />}>Schau auf die Präsentation – sobald du mitmachen kannst, erscheint es hier.</Info>;
   const ratio = { '--slide-ratio': slide.config.width / slide.config.height } as CSSProperties;
   if (!shown) return <div className="p-slide is-loading anim-rise" style={ratio} aria-busy />;
   const src = assetUrl(shown.config.asset);
@@ -263,7 +263,7 @@ function Content({ slide }: { slide: Slide<'content'> }) {
           {slide.config.body}
         </p>
       )}
-      <Info icon={<Hourglass size={20} />}>Zum Mitmachen erscheint hier alles von selbst.</Info>
+      <Info icon={<Hourglass size={20} />}>Sobald du mitmachen kannst, erscheint es hier.</Info>
     </div>
   );
 }
@@ -582,7 +582,7 @@ function Quiz({ view, slide, token }: Props<'quiz'>) {
   return (
     <NameGate view={view} token={token} reason="Dein Name erscheint in der Rangliste.">
       <div className="stack">
-        <Question hint="Quizfrage" text={slide.config.question} task={slideTask(slide)} />
+        <Question fallback="Quizfrage" text={slide.config.question} task={slideTask(slide)} />
         {quiz.phase === 'ready' && <Info icon={<Hourglass size={20} />}>Gleich geht’s los.</Info>}
         {quiz.phase === 'open' && remaining !== null && (
           <div className="countdown" aria-live="off">
