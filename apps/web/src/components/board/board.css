@@ -624,7 +624,9 @@
 
 /* Neue Karte: kurz aufblenden und leicht aus der Fläche wachsen (nur beim Hinzukommen) */
 .board-card.is-fresh {
-  animation: card-in 420ms var(--ease) both;
+  /* `backwards`, nicht `both`: ein festgehaltenes `transform: none` des letzten Schritts würde
+     die Gleitbewegung beim Umordnen (motion, Inline-Transform) dauerhaft überdecken */
+  animation: card-in 420ms var(--ease) backwards;
 }
 @keyframes card-in {
   0% {

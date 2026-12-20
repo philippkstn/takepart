@@ -5,6 +5,13 @@ import { useEffect, useState } from 'react';
 export const EASE = [0.2, 0.8, 0.2, 1] as const;
 
 /**
+ * Umordnen auf dem Beamer (Namen in Gruppen, Karten in Felder): ruhig gleiten, weich abbremsen,
+ * kein Überschwingen. Nur die Lage (`layout="position"`), die Größe springt – Text verzerrt nie.
+ * `delay` staffelt viele gleichzeitige Bewegungen leicht, damit sich die Ordnung sichtbar aufbaut.
+ */
+export const moveTransition = (delay = 0) => ({ layout: { type: 'tween' as const, duration: 0.45, ease: EASE, delay } });
+
+/**
  * Zahl, die bei neuen Antworten vom alten zum neuen Wert zählt, statt zu springen.
  * Ohne Bewegung (prefers-reduced-motion) steht sofort der neue Wert da.
  */

@@ -17,7 +17,7 @@ import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { brandStyle } from '../lib/brand.ts';
 import { useCountdown } from '../lib/live.ts';
-import { AnimatedNumber, EASE } from '../lib/liveMotion.tsx';
+import { AnimatedNumber, EASE, moveTransition } from '../lib/liveMotion.tsx';
 import { useDecodedSlide, useSlideSrc } from '../lib/slideImage.ts';
 import { BoardStage } from './board/BoardStage.tsx';
 import { StageCallback } from './board/Breakout.tsx';
@@ -470,8 +470,22 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
   const teams = view.teams ?? { groups: [], unassigned: [], unnamed: 0 };
   const named = teams.unassigned.length + teams.groups.reduce((n, g) => n + g.members.length, 0);
   const tagOf = (tag: number | null) => (tag === null ? null : (slide.config.tags[tag] ?? null));
+  // Gleiche Kennung je Person in Sammelliste und Gruppen: beim Einteilen gleitet jeder Name in
+  // seine Gruppe (leicht gestaffelt, damit sich die Ordnung sichtbar aufbaut). Kennung aus Name +
+  // Vorkommen – der Beamer bekommt keine Teilnehmer-IDs.
+  const seen = new Map<string, number>();
+  const moveKey = (name: string) => {
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    return `team-${slide.id}-${name}-${n}`;
+  };
+  let order = 0;
+  const nameMotion = (name: string) => {
+    const id = moveKey(name);
+    return { layout: 'position' as const, layoutId: id, transition: moveTransition(Math.min(order++ * 0.012, 0.36)) };
+  };
   return (
-    <>
+    <LayoutGroup id={`teams-${slide.id}`}>
       <div className="row-between stage-head-row">
         <Headline kicker="Gruppen bilden" text={slide.config.title} task={slideTask(slide)} field="title" />
         <span className="stage-pill">
@@ -487,12 +501,15 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
                   {g.name} <span className="faint tabular">{g.members.length}</span>
                 </h2>
                 <ul>
-                  {g.members.map((m, i) => (
-                    <li key={i}>
-                      {m.name}
-                      {tagOf(m.tag) && <span className="teams-tag">{tagOf(m.tag)}</span>}
-                    </li>
-                  ))}
+                  {g.members.map((m) => {
+                    const move = nameMotion(m.name);
+                    return (
+                      <motion.li key={move.layoutId} {...move}>
+                        {m.name}
+                        {tagOf(m.tag) && <span className="teams-tag">{tagOf(m.tag)}</span>}
+                      </motion.li>
+                    );
+                  })}
                 </ul>
               </section>
             ))}
@@ -503,13 +520,18 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
           </div>
         ) : (
           <ul className="teams-names">
-            {teams.unassigned.map((m, i) => (
-              <li key={i}>{m.name}</li>
-            ))}
+            {teams.unassigned.map((m) => {
+              const move = nameMotion(m.name);
+              return (
+                <motion.li key={move.layoutId} {...move}>
+                  {m.name}
+                </motion.li>
+              );
+            })}
           </ul>
         )}
       </ScrollingResults>
-    </>
+    </LayoutGroup>
   );
 }
 

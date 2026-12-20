@@ -19,10 +19,12 @@ import {
   type PublicSlide,
 } from '@slides/shared';
 import { EyeOff, Plus } from 'lucide-react';
+import { LayoutGroup, motion } from 'motion/react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { axisPosition, cardSections, cardsByGroup, itemsByCell, labelOf, shortName } from '../../lib/board.ts';
 import { startDrag, useDropZone } from '../../lib/dnd.ts';
 import { ScrollingResults } from '../../lib/autoScroll.tsx';
+import { moveTransition } from '../../lib/liveMotion.tsx';
 import { BarList } from '../Results.tsx';
 import { BreakoutWall, doneSummary } from './Breakout.tsx';
 import { TagChips, TieMark, tiedSet, topTieText } from './BoardMarks.tsx';
@@ -51,6 +53,7 @@ export function BoardStage({ view, slide, onBoard }: { view: DisplayView; slide:
       slide.id,
       view.posts.map((p) => p.id),
     ),
+    move: MOVING_MODES.has(config.mode),
   };
   const tie =
     config.top > 0 && config.mode !== 'collect' && config.mode !== 'cluster' && config.mode !== 'table'
@@ -86,6 +89,7 @@ export function BoardStage({ view, slide, onBoard }: { view: DisplayView; slide:
         </div>
         <Count ctx={ctx} />
       </div>
+      <LayoutGroup id={`board-${slide.id}`}>
       <div className="board-body">
         {/* Auf dem Beamer wachsen Felder, Gruppen und Tabelle mit ihrem Inhalt und scrollen
             bei Überlänge – nie abschneiden. Im Steuerpult (Drag & Drop) bleibt das Layout fest. */}
@@ -97,6 +101,7 @@ export function BoardStage({ view, slide, onBoard }: { view: DisplayView; slide:
           <Body ctx={ctx} />
         )}
       </div>
+      </LayoutGroup>
     </>
   );
 }
@@ -117,7 +122,12 @@ interface Ctx {
   tied: Set<string>;
   /** Gerade hinzugekommene Karten – werden eingeblendet */
   fresh: ReadonlySet<number>;
+  /** Karten/Gruppen gleiten beim Umordnen an ihren neuen Platz (nur wo umgeordnet wird) */
+  move: boolean;
 }
+
+/** Wände, auf denen Karten und Gruppen umgeordnet werden – beim Sammeln würde jede neue Karte alle anderen mitbewegen */
+const MOVING_MODES: ReadonlySet<Config['mode']> = new Set(['cluster', 'place', 'table']);
 
 /** Wie lange eine neue Karte als neu gilt (länger als die Einblendung, kürzer als ein Umsortieren danach) */
 const FRESH_MS = 1500;
@@ -280,7 +290,8 @@ function Card({ post, ctx, tag = true }: { post: PostView; ctx: Ctx; tag?: boole
   // Herkunft aus der Gruppenarbeit (gruppenweises Sammeln), z. B. „G2“ – nicht beim Sammeln selbst (dort sind es Spalten)
   const team = ctx.config.mode !== 'collect' && post.team !== null && post.team !== undefined ? teamShort(post.team) : undefined;
   return (
-    <li
+    <motion.li
+      {...moveProps(ctx, cardKey(post.id))}
       className={`board-card ${ctx.focus === post.id ? 'is-focus' : ''} ${ctx.fresh.has(post.id) ? 'is-fresh' : ''}`}
       {...dragProps(cardKey(post.id), post.text, !!ctx.onBoard)}
     >
@@ -296,8 +307,16 @@ function Card({ post, ctx, tag = true }: { post: PostView; ctx: Ctx; tag?: boole
           )}
         </span>
       )}
-    </li>
+    </motion.li>
   );
+}
+
+/**
+ * Gleiten beim Umordnen: gleiche `layoutId` je Karte/Gruppe, damit sie auch in ein anderes Feld
+ * (anderes Elternelement) gleitet statt zu springen. Ohne `move` keine Layout-Animation.
+ */
+function moveProps(ctx: Ctx, key: string) {
+  return ctx.move ? { layout: 'position' as const, layoutId: key, transition: moveTransition() } : {};
 }
 
 /** Eintrag (Karte oder Gruppe) als kompakte Marke */
@@ -305,7 +324,8 @@ function Item({ itemKey, ctx, extra }: { itemKey: string; ctx: Ctx; extra?: Reac
   const parsed = parseBoardKey(itemKey);
   const group = parsed?.kind === 'group' ? ctx.board.groups.find((g) => g.id === parsed.id) : undefined;
   return (
-    <li
+    <motion.li
+      {...moveProps(ctx, itemKey)}
       className={`board-card ${group ? 'is-group' : ''} ${parsed?.kind === 'card' && ctx.focus === parsed.id ? 'is-focus' : ''}`}
       {...dragProps(itemKey, labelOf(itemKey, ctx.view.posts, ctx.board), !!ctx.onBoard)}
     >
@@ -314,7 +334,7 @@ function Item({ itemKey, ctx, extra }: { itemKey: string; ctx: Ctx; extra?: Reac
       <TagChips board={ctx.board} itemKey={itemKey} />
       {ctx.tied.has(itemKey) && <TieMark />}
       {extra}
-    </li>
+    </motion.li>
   );
 }
 
