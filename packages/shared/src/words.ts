@@ -6,10 +6,19 @@
  * eingegeben wurde. „Server“, „server“ und „Server!“ sind also ein Wort.
  */
 
-const EDGE_PUNCTUATION = /^[\s"'„“”‚‘’«»()[\]{}.,;:!?…–—-]+|[\s"'„“”‚‘’«»()[\]{}.,;:!?…–—-]+$/gu;
+/** Ein Zeichen, das am Rand wegfällt (alle aus der Basisebene, also je eine UTF-16-Einheit) */
+const EDGE_PUNCTUATION = /[\s"'„“”‚‘’«»()[\]{}.,;:!?…–—-]/u;
+/** Eingaben haben höchstens 60 Zeichen – mehr wird bei gespeicherten Werten gar nicht erst angesehen */
+const MAX_WORD_INPUT = 200;
 
 export function cleanWord(input: string): string {
-  return input.normalize('NFC').replace(/\s+/g, ' ').replace(EDGE_PUNCTUATION, '').trim();
+  const text = input.slice(0, MAX_WORD_INPUT).normalize('NFC').replace(/\s+/g, ' ');
+  // Ränder Zeichen für Zeichen abtragen: ein Regex mit „[…]+$“ bräuchte bei langen Satzzeichen-Folgen quadratisch lange
+  let start = 0;
+  let end = text.length;
+  while (start < end && EDGE_PUNCTUATION.test(text.charAt(start))) start++;
+  while (end > start && EDGE_PUNCTUATION.test(text.charAt(end - 1))) end--;
+  return text.slice(start, end).trim();
 }
 
 export function wordKey(input: string): string {

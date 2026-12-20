@@ -104,14 +104,16 @@ export function quizResults(config: SlideConfigs['quiz'], rows: QuizAnswer[]): S
 }
 
 export function feedbackResults(rows: ResponsePayloads['feedback'][]): SlideResults {
+  // Nur Bewertungen 1–5 – die Bewertung ist der Index in `distribution`
+  const valid = rows.filter((r) => Number.isInteger(r.rating) && r.rating >= 1 && r.rating <= 5);
   const distribution = [0, 0, 0, 0, 0];
   let sum = 0;
-  for (const r of rows) {
+  for (const r of valid) {
     distribution[r.rating - 1]!++;
     sum += r.rating;
   }
-  const comments = rows.map((r) => r.comment.trim()).filter(Boolean);
-  return { type: 'feedback', voters: rows.length, distribution, average: avg(sum, rows.length), comments };
+  const comments = valid.map((r) => r.comment.trim()).filter(Boolean);
+  return { type: 'feedback', voters: valid.length, distribution, average: avg(sum, valid.length), comments };
 }
 
 export function sentenceResults(rows: ResponsePayloads['sentence'][]): SlideResults {

@@ -6,11 +6,11 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { ZodError, z } from 'zod';
-import { EDIT_CLIENT_PATTERN, type ServerMessage } from '@slides/shared';
+import { can, EDIT_CLIENT_PATTERN, type ServerMessage } from '@slides/shared';
 import { assetRoutes, deleteAllOrphanAssets } from './assets.ts';
 import { deleteOrphanFiles, fileRoutes } from './files.ts';
-import { accessTo, hasAccess } from './access.ts';
-import { authRoutes, currentAccount } from './auth.ts';
+import { accessTo } from './access.ts';
+import { authRoutes, currentAccount, sessionOf } from './auth.ts';
 import { blockRoutes } from './blocks.ts';
 import { brandRoutes } from './brands.ts';
 import { compareRoutes } from './compare.ts';
@@ -181,11 +181,11 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
     return { status: 'ok', release: config.RELEASE };
   });
 
-  authRoutes(app, db, config);
+  authRoutes(app, db, config, live);
   presentationRoutes(app, db, live, edits);
   sectionRoutes(app, db, live, edits);
   skippedRoutes(app, db, live, edits);
-  shareRoutes(app, db, edits);
+  shareRoutes(app, db, edits, live);
   versionRoutes(app, db, live, edits);
   googleRoutes(app, db, live, edits);
   assetRoutes(app, db);
@@ -278,10 +278,32 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
       // Cookie-Anmeldung über WebSocket nur von der eigenen Seite (Schutz vor Cross-Site-WebSocket-Hijacking).
       if (request.headers.origin !== config.APP_ORIGIN) return reject(4003, 'Herkunft nicht erlaubt');
       const account = await currentAccount(db, request);
-      if (!account) return reject(4001, 'Nicht angemeldet');
+      const session = sessionOf(request);
+      if (!account || !session) return reject(4001, 'Nicht angemeldet');
       const run = { id: q.data.run };
-      if (!(await hasAccess(db, 'run', run.id, account.id, 'host'))) return reject(4004, 'Nicht gefunden');
-      const client = { ws: socket, role: 'host' as const, alive: true };
+      const access = await accessTo(db, 'run', run.id, account.id);
+      if (!access || !can(access.role, 'host')) return reject(4004, 'Nicht gefunden');
+      // An Konto und Sitzung gebunden: Entziehen, Abmelden und beendete Sitzungen schließen es (live.ts)
+      const client = {
+        ws: socket,
+        role: 'host' as const,
+        alive: true,
+        runId: run.id,
+        presentationId: access.presentationId,
+        userId: account.id,
+        session,
+      };
+      // Erst erreichbar machen, dann noch einmal prüfen, dann aufnehmen: Was während der Prüfung
+      // oben entzogen wurde, findet die zweite Prüfung, was danach entzogen wird, schließt es –
+      // bevor die Verbindung irgendetwas bekommt.
+      if (!live.trackHost(client)) return;
+      try {
+        if (!(await live.hostAllowed(client))) return;
+      } catch (err) {
+        request.log.warn({ err }, 'Prüfung des Steuerpults fehlgeschlagen');
+        return socket.close(1011, 'Bitte erneut verbinden');
+      }
+      if (socket.readyState !== socket.OPEN) return;
       if (!live.attach(run.id, client)) return reject(1013, 'Zu viele Verbindungen');
       // Nur Hosts senden: Laserpointer und Zeichnen
       listen((raw) => live.ink(run.id, client, raw));

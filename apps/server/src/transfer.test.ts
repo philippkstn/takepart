@@ -1,6 +1,6 @@
 import { initialRunState, type RunState } from '@slides/shared';
 import { describe, expect, it } from 'vitest';
-import { remapBoardKey, remapPayload, remapState } from './transfer.ts';
+import { importedPayload, remapBoardKey, remapPayload, remapState } from './transfer.ts';
 
 const slides = new Map([
   [10, 110],
@@ -48,6 +48,28 @@ describe('Import: Verweise umschreiben', () => {
     });
     expect(remapPayload({ picks: { g7: [0, 2], g8: [1] } }, posts, groups)).toEqual({ picks: { g707: [0, 2] } });
     expect(remapPayload({ choice: 1 }, posts, groups)).toEqual({ choice: 1 });
+  });
+});
+
+describe('Import: Antworten prüfen', () => {
+  it('übernimmt Antworten in der Form, in der TakePart sie speichert', () => {
+    const quiz = { choice: 1, correct: true, points: 840, ms: 3200 };
+    expect(importedPayload('quiz', quiz)).toEqual(quiz);
+    expect(importedPayload('feedback', { rating: 4, comment: 'Gut' })).toEqual({ rating: 4, comment: 'Gut' });
+    expect(importedPayload('tasks', { done: [0, 2] })).toEqual({ done: [0, 2] });
+    expect(importedPayload('teams', { tag: null })).toEqual({ tag: null });
+    expect(importedPayload('board', { dots: { c5: 2 } })).toEqual({ dots: { c5: 2 } });
+  });
+
+  it('lässt Antworten weg, die TakePart so nie speichert', () => {
+    expect(importedPayload('feedback', { rating: 6, comment: '' })).toBeNull();
+    expect(importedPayload('feedback', { rating: 0, comment: '' })).toBeNull();
+    expect(importedPayload('feedback', { rating: 1.5, comment: '' })).toBeNull();
+    expect(importedPayload('feedback', { rating: '3', comment: '' })).toBeNull();
+    expect(importedPayload('quiz', { choice: 1 })).toBeNull();
+    expect(importedPayload('wordcloud', { words: ['x'.repeat(61)] })).toBeNull();
+    expect(importedPayload('scale', null)).toBeNull();
+    expect(importedPayload('content', { rating: 3, comment: '' })).toBeNull();
   });
 });
 

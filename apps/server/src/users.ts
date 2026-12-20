@@ -71,7 +71,10 @@ export function userRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     if (body.password !== undefined) {
       await exec(db, 'UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(body.password), id]);
       // Neues Passwort von außen: alle Sitzungen dieses Kontos beenden (die eigene bleibt).
-      if (id !== accountOf(request).id) await exec(db, 'DELETE FROM host_sessions WHERE user_id = ?', [id]);
+      if (id !== accountOf(request).id) {
+        await exec(db, 'DELETE FROM host_sessions WHERE user_id = ?', [id]);
+        live.endHostSessions({ userId: id });
+      }
     }
     return { ok: true };
   });
@@ -88,6 +91,7 @@ export function userRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     for (const r of runs) live.end(r.id);
     const result = await exec(db, 'DELETE FROM users WHERE id = ?', [id]);
     if (result.affectedRows === 0) return reply.code(404).send({ error: 'Konto nicht gefunden' });
+    live.endHostSessions({ userId: id });
     return { ok: true };
   });
 }

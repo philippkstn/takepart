@@ -1,16 +1,18 @@
+import { can } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { accessTo, requireAccess, SHARE_ROLES } from './access.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { exec, one, query, type Db } from './db.ts';
 import type { EditHub } from './editing.ts';
+import type { LiveHub } from './live.ts';
 
 /**
  * Präsentationen mit anderen Konten derselben Installation teilen (per
  * Benutzername). Nur der Eigentümer vergibt und entzieht Rollen; wer eine
  * geteilte Präsentation hat, kann sie selbst wieder abgeben.
  */
-export function shareRoutes(app: FastifyInstance, db: Db, edits: EditHub) {
+export function shareRoutes(app: FastifyInstance, db: Db, edits: EditHub, live: LiveHub) {
   const owner = requireAccess(db, 'presentation', 'owner');
   const idParam = z.object({ id: z.coerce.number().int() });
 
@@ -40,6 +42,8 @@ export function shareRoutes(app: FastifyInstance, db: Db, edits: EditHub) {
     );
     // Offene Editoren der Person laden ihre Rechte neu
     edits.changed(id, { by: null, who: null, slides: [] });
+    // Ohne „durchführen“: offene Steuerpulte der Person schließen
+    if (!can(body.role, 'host')) live.revokeHosts(id, user.id);
     return { userId: user.id, username: user.username, role: body.role };
   });
 
@@ -57,6 +61,8 @@ export function shareRoutes(app: FastifyInstance, db: Db, edits: EditHub) {
       return reply.code(403).send({ error: 'Freigaben verwaltet nur, wem die Präsentation gehört' });
     await exec(db, 'DELETE FROM presentation_shares WHERE presentation_id = ? AND user_id = ?', [id, userId]);
     edits.revoke(id, userId);
+    // Ohne Freigabe bleibt nur der Eigentümer – dessen Steuerpulte bleiben offen
+    if (userId !== access.ownerId) live.revokeHosts(id, userId);
     return { ok: true };
   });
 }

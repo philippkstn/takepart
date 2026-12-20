@@ -14,7 +14,7 @@ import {
 } from '@slides/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { requireAccess } from './access.ts';
+import { requireAccessBeforeBody } from './access.ts';
 import { newPublicId } from './assets.ts';
 import { exec, json, one, query, type Conn, type Db } from './db.ts';
 import type { LiveHub } from './live.ts';
@@ -258,7 +258,7 @@ export function fileRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
   app.post(
     '/api/presentations/:id/files',
     {
-      ...requireAccess(db, 'presentation', 'edit'),
+      ...requireAccessBeforeBody(db, 'presentation', 'edit'),
       bodyLimit: MAX_FILE_BYTES + 1024,
       config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
     },

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { anchorKey, buildsConfig, isAnchorKey, manualBuildsOutcome, syncedImageConfig } from '@slides/shared';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { requireAccess } from './access.ts';
+import { requireAccess, requireAccessBeforeBody } from './access.ts';
 import { exec, json, one, query, transaction, type Conn, type Db } from './db.ts';
 import { touchOf, touchPresentation, type EditHub } from './editing.ts';
 import type { LiveHub } from './live.ts';
@@ -212,6 +212,8 @@ const applyItem = z.object({
 
 export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits: EditHub) {
   const edit = requireAccess(db, 'presentation', 'edit');
+  /** Für `/source/apply` (großes `bodyLimit`): Anmeldung vor dem Body */
+  const editBeforeBody = requireAccessBeforeBody(db, 'presentation', 'edit');
   const idParam = z.object({ id: z.coerce.number().int() });
   const notify = (request: Parameters<typeof touchOf>[0], id: number) =>
     edits.changed(id, { by: touchOf(request).client, who: touchOf(request).username, source: true, slides: [] });
@@ -353,7 +355,7 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
    * von dem der Browser ausging – hat inzwischen jemand anderes abgeglichen, 409.
    * Entfernt werden nur Bildfolien ohne Ergebnisse; die übrigen bleiben und werden gemeldet.
    */
-  app.post('/api/presentations/:id/source/apply', { ...edit, bodyLimit: 8 * 1024 * 1024 }, async (request, reply) => {
+  app.post('/api/presentations/:id/source/apply', { ...editBeforeBody, bodyLimit: 8 * 1024 * 1024 }, async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const body = z
       .object({

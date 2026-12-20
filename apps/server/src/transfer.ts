@@ -4,9 +4,11 @@ import { promisify } from 'node:util';
 import { gunzip as gunzipCb, gzip as gzipCb } from 'node:zlib';
 import {
   cleanTextRuns,
+  isResponseType,
   liveTurns,
   parseConfig,
   plannedMinutes,
+  responsePayloads,
   schedulePhases,
   sectionInput,
   SLIDE_TYPES,
@@ -241,6 +243,26 @@ export function remapPayload(payload: unknown, posts: IdMap, groups: IdMap): unk
     ...(p.ratings && { ratings: remapKeys(p.ratings, key) }),
     ...(p.picks && { picks: remapKeys(p.picks, key) }),
   };
+}
+
+/** Gespeicherte Quiz-Antwort (`QuizAnswer`): Auswahl plus beim Abgeben berechnete Punkte */
+const storedQuizAnswer = responsePayloads.quiz.extend({
+  correct: z.boolean(),
+  points: z.number().int().min(0),
+  ms: z.number().min(0),
+});
+
+/**
+ * Antwort aus der Datei nur in der Form, in der TakePart sie selbst speichert (Schema des
+ * Folientyps, nicht die Folienkonfiguration – die kann sich seit der Durchführung geändert
+ * haben); sonst `null`, die Zeile fällt weg. Auswertungen rechnen mit diesen Werten, etwa
+ * mit der Bewertung als Index.
+ */
+export function importedPayload(type: SlideType, payload: unknown): unknown {
+  if (!isResponseType(type)) return null;
+  const schema: z.ZodType = type === 'quiz' ? storedQuizAnswer : responsePayloads[type];
+  const parsed = schema.safeParse(payload);
+  return parsed.success ? parsed.data : null;
 }
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -559,6 +581,7 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
     }
 
     const slides: IdMap = new Map();
+    const slideTypes = new Map<number, SlideType>();
     for (const [position, s] of file.slides.entries()) {
       let config: Record<string, unknown>;
       try {
@@ -590,6 +613,7 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
         ],
       );
       slides.set(s.id, result.insertId);
+      slideTypes.set(s.id, s.type);
     }
 
     for (const run of file.runs) {
@@ -662,6 +686,8 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
         const slideId = slides.get(r.slideId);
         const participantId = participants.get(r.participantId);
         if (!slideId || !participantId) continue;
+        const payload = importedPayload(slideTypes.get(r.slideId)!, r.payload);
+        if (payload === null) continue;
         await exec(
           conn,
           'INSERT IGNORE INTO responses (run_id, slide_id, participant_id, round, payload, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -670,7 +696,7 @@ export async function importPresentation(db: Db, userId: number, file: ExportFil
             slideId,
             participantId,
             r.round,
-            JSON.stringify(remapPayload(r.payload, posts, groups)),
+            JSON.stringify(remapPayload(payload, posts, groups)),
             sqlDate(r.createdAt),
             sqlDate(r.updatedAt),
           ],

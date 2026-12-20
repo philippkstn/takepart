@@ -24,7 +24,7 @@ import {
   MAX_PRESENTATION_FILE_BYTES,
   withFileIds,
 } from './files.ts';
-import { accessOf, hasAccess, ownsBrand, requireAccess, type Role } from './access.ts';
+import { accessOf, hasAccess, ownsBrand, requireAccess, requireAccessBeforeBody, type Role } from './access.ts';
 import { accountOf, requireHost } from './auth.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
 import { exec, json, one, query, transaction, type Conn, type Db } from './db.ts';
@@ -99,6 +99,8 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
   const viewPresentation = requireAccess(db, 'presentation', 'view');
   const ownPresentation = requireAccess(db, 'presentation', 'edit');
   const ownSlide = requireAccess(db, 'slide', 'edit');
+  /** Für Routen mit großem `bodyLimit`: Anmeldung vor dem Body, je Route eine eigene Liste */
+  const editBeforeBody = () => requireAccessBeforeBody(db, 'presentation', 'edit');
 
   /** Laufende Durchführungen und offene Editoren über Folienänderungen informieren. */
   const touch = (request: import('fastify').FastifyRequest, presentationId: number, change: Parameters<typeof touchPresentation>[5] = {}) =>
@@ -499,7 +501,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
    * Mehrere Folien auf einmal hinter `afterId` einfügen (Übungsbausteine, eigene
    * Bausteine) – alle oder keine. Importierte Bild-Folien sind hier nicht erlaubt.
    */
-  app.post('/api/presentations/:id/slides/batch', { ...ownPresentation, bodyLimit: 2 * 1024 * 1024 }, async (request, reply) => {
+  app.post('/api/presentations/:id/slides/batch', { ...editBeforeBody(), bodyLimit: 2 * 1024 * 1024 }, async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const body = z.object({ afterId: z.number().int().nullable().default(null), slides: batchSlides }).safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: body.error.issues[0]?.message ?? 'Ungültige Eingabe' });
@@ -904,7 +906,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
    * Bild-Folien einfügen – hinter `afterId` oder am Ende.
    */
   // Eigenes Limit: 100+ Folien mit Sprechernotizen sprengen die üblichen 64 KB.
-  app.post('/api/presentations/:id/slides/import', { ...ownPresentation, bodyLimit: 8 * 1024 * 1024 }, async (request, reply) => {
+  app.post('/api/presentations/:id/slides/import', { ...editBeforeBody(), bodyLimit: 8 * 1024 * 1024 }, async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const body = z
       .object({
@@ -969,7 +971,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
    * Notizen und alle Ergebnisse bleiben; nur Bild, Maße und Titel wechseln.
    * Die alten Bilder räumt `deleteOrphanAssets` später ab.
    */
-  app.post('/api/presentations/:id/slides/replace-images', { ...ownPresentation, bodyLimit: 1024 * 1024 }, async (request, reply) => {
+  app.post('/api/presentations/:id/slides/replace-images', { ...editBeforeBody(), bodyLimit: 1024 * 1024 }, async (request, reply) => {
     const { id } = idParam.parse(request.params);
     const body = z
       .object({

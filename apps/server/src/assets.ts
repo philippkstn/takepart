@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { assetId, cleanTextRuns } from '@slides/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { requireAccess } from './access.ts';
+import { requireAccessBeforeBody } from './access.ts';
 import { exec, one, type Conn, type Db } from './db.ts';
 
 /**
@@ -107,14 +107,15 @@ export async function copyAssets(conn: Conn, fromId: number, toId: number, used:
 }
 
 export function assetRoutes(app: FastifyInstance, db: Db) {
-  // Rohe Bilddaten als Body (nur für die Upload-Routen relevant; alle anderen erwarten JSON)
-  app.addContentTypeParser([...IMAGE_TYPES], { parseAs: 'buffer', bodyLimit: MAX_HIRES_BYTES }, (_req, body, done) => done(null, body));
+  // Rohe Bilddaten als Body (nur für die Upload-Routen relevant; alle anderen erwarten JSON). Ohne eigene
+  // Grenze: Es gilt die der Route, sonst die allgemeine (64 KB) – die Upload-Routen setzen ihre selbst.
+  app.addContentTypeParser([...IMAGE_TYPES], { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
 
   const uploadQuery = z.object({ width: z.coerce.number().int().min(1).max(10000), height: z.coerce.number().int().min(1).max(10000) });
 
   app.post(
     '/api/presentations/:id/assets',
-    { ...requireAccess(db, 'presentation', 'edit'), bodyLimit: MAX_IMAGE_BYTES },
+    { ...requireAccessBeforeBody(db, 'presentation', 'edit'), bodyLimit: MAX_IMAGE_BYTES },
     async (request, reply) => {
       const { id } = z.object({ id: z.coerce.number().int() }).parse(request.params);
       const { width, height } = uploadQuery.parse(request.query);
@@ -139,7 +140,7 @@ export function assetRoutes(app: FastifyInstance, db: Db) {
 
   app.put(
     '/api/assets/:asset/thumb',
-    { ...requireAccess(db, 'asset', 'edit', 'asset'), bodyLimit: MAX_IMAGE_BYTES },
+    { ...requireAccessBeforeBody(db, 'asset', 'edit', 'asset'), bodyLimit: MAX_IMAGE_BYTES },
     async (request, reply) => {
       const { asset } = z.object({ asset: assetId }).parse(request.params);
       const data = request.body;
@@ -154,7 +155,7 @@ export function assetRoutes(app: FastifyInstance, db: Db) {
   /** Druckbild in doppelter Auflösung – für Fotoprotokoll und große Beamer */
   app.put(
     '/api/assets/:asset/hires',
-    { ...requireAccess(db, 'asset', 'edit', 'asset'), bodyLimit: MAX_HIRES_BYTES },
+    { ...requireAccessBeforeBody(db, 'asset', 'edit', 'asset'), bodyLimit: MAX_HIRES_BYTES },
     async (request, reply) => {
       const { asset } = z.object({ asset: assetId }).parse(request.params);
       const data = request.body;
@@ -169,7 +170,7 @@ export function assetRoutes(app: FastifyInstance, db: Db) {
   /** Textebene der PDF-Seite (`TextRun[]`), unsichtbar über dem Bild im Fotoprotokoll */
   app.put(
     '/api/assets/:asset/text',
-    { ...requireAccess(db, 'asset', 'edit', 'asset'), bodyLimit: 2 * 1024 * 1024 },
+    { ...requireAccessBeforeBody(db, 'asset', 'edit', 'asset'), bodyLimit: 2 * 1024 * 1024 },
     async (request, reply) => {
       const { asset } = z.object({ asset: assetId }).parse(request.params);
       const runs = cleanTextRuns((request.body as { runs?: unknown } | null)?.runs);

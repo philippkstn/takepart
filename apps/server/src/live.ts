@@ -15,6 +15,8 @@ import {
 } from '@slides/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { WebSocket } from 'ws';
+import { hasAccess } from './access.ts';
+import { sessionAlive } from './auth.ts';
 import type { Db } from './db.ts';
 import { effectiveQuiz, loadSnapshot, type Snapshot } from './snapshot.ts';
 import { displayView, hostView, participantView } from './views.ts';
@@ -56,13 +58,32 @@ type Client =
     }
   | {
       ws: WebSocket;
-      role: 'display' | 'host';
+      role: 'display';
       alive: boolean;
       inkWindow?: number;
       inkCount?: number;
       /** Beamer-Fenster meldet, dass es verdeckt/minimiert ist (Page Visibility) – nur flüchtig */
       hidden?: boolean;
-    };
+    }
+  | HostClient;
+
+/**
+ * Steuerpult: gebunden an Konto und Sitzung, mit der es geöffnet wurde. Der Zugriff wird nicht
+ * nur beim Verbinden geprüft – Entziehen, Abmelden und beendete Sitzungen schließen es
+ * (`revokeHosts`/`endHostSessions` sofort, `recheckHosts` bei jedem Ping).
+ */
+export interface HostClient {
+  ws: WebSocket;
+  role: 'host';
+  alive: boolean;
+  runId: number;
+  presentationId: number;
+  userId: number;
+  /** SHA-256 des Sitzungs-Cookies wie `host_sessions.token_hash` */
+  session: string;
+  inkWindow?: number;
+  inkCount?: number;
+}
 
 interface Room {
   clients: Set<Client>;
@@ -162,7 +183,85 @@ export class LiveHub {
           client.ws.ping();
         }
       }
+      void this.recheckHosts();
     }, PING_MS);
+  }
+
+  /** Alle Steuerpulte – auch die, deren Zugriff beim Verbinden noch geprüft wird (`trackHost`) */
+  private hosts = new Set<HostClient>();
+  private recheckRunning = false;
+
+  /**
+   * Steuerpult ab sofort für `revokeHosts`/`endHostSessions` erreichbar machen – vor der
+   * letzten Prüfung in `hostAllowed`. Was danach entzogen wird, schließt es; was davor
+   * entzogen wurde, sieht die Prüfung. Aufgenommen (`attach`) wird es erst danach.
+   * Schon geschlossen (während der Anmeldung getrennt): false, nicht merken – sein `close` kam schon.
+   */
+  trackHost(client: HostClient): boolean {
+    if (client.ws.readyState !== client.ws.OPEN) return false;
+    this.hosts.add(client);
+    client.ws.on('close', () => this.hosts.delete(client));
+    return true;
+  }
+
+  /**
+   * Darf das Steuerpult weiter steuern? Sitzung besteht noch (nicht abgemeldet, nicht beendet,
+   * nicht abgelaufen) und das Konto hat das Recht „durchführen“ (Freigabe nicht entzogen oder
+   * verkleinert, Präsentation nicht gelöscht). Sonst wird es geschlossen (4xxx: kein Neuversuch).
+   * Datenbankfehler werfen – dann entscheidet der Aufrufer.
+   */
+  async hostAllowed(client: HostClient): Promise<boolean> {
+    const denied = await this.hostDenied(client);
+    if (denied) client.ws.close(...denied);
+    return !denied;
+  }
+
+  private async hostDenied(client: HostClient): Promise<[number, string] | null> {
+    if (!(await sessionAlive(this.db, client.session, client.userId))) return [4001, 'Nicht angemeldet'];
+    if (!(await hasAccess(this.db, 'run', client.runId, client.userId, 'host'))) return [4004, 'Kein Zugriff mehr'];
+    return null;
+  }
+
+  /**
+   * Bei jedem Ping alle Steuerpulte neu prüfen (abgelaufene Sitzungen, gelöschte Präsentationen,
+   * alles, was kein sofortiges Schließen auslöst). Nacheinander und je Sitzung + Durchführung
+   * nur einmal, damit viele Verbindungen den Pool nicht fluten; läuft eine Runde noch, entfällt die nächste.
+   */
+  private async recheckHosts() {
+    if (this.recheckRunning) return;
+    this.recheckRunning = true;
+    try {
+      const checked = new Map<string, [number, string] | null>();
+      for (const client of this.hosts) {
+        if (client.ws.readyState !== client.ws.OPEN) continue;
+        const key = `${client.runId}:${client.session}`;
+        let denied = checked.get(key);
+        if (denied === undefined) checked.set(key, (denied = await this.hostDenied(client)));
+        if (denied) client.ws.close(...denied);
+      }
+    } catch (err) {
+      // Datenbank kurz weg: niemanden mitten im Vortrag hinauswerfen, beim nächsten Ping wieder
+      this.log.warn({ err }, 'Prüfung der Steuerpulte fehlgeschlagen');
+    } finally {
+      this.recheckRunning = false;
+    }
+  }
+
+  /** Freigabe entzogen oder ohne „durchführen“: Steuerpulte dieses Kontos an der Präsentation sofort schließen */
+  revokeHosts(presentationId: number, userId: number) {
+    for (const c of this.hosts) if (c.presentationId === presentationId && c.userId === userId) c.ws.close(4004, 'Kein Zugriff mehr');
+  }
+
+  /**
+   * Sitzungen beendet (Abmelden, Passwort geändert, Passkey entfernt, Passwort zurückgesetzt,
+   * Konto gelöscht): passende Steuerpulte sofort schließen – je Sitzung oder alle eines Kontos,
+   * auf Wunsch außer der eigenen Sitzung.
+   */
+  endHostSessions(match: { session: string } | { userId: number; except?: string | null }) {
+    for (const c of this.hosts) {
+      const hit = 'session' in match ? c.session === match.session : c.userId === match.userId && c.session !== match.except;
+      if (hit) c.ws.close(4001, 'Nicht angemeldet');
+    }
   }
 
   close() {
@@ -196,8 +295,13 @@ export class LiveHub {
     return room;
   }
 
-  /** Meldet false, wenn eine Obergrenze erreicht ist – dann wird die Verbindung nicht aufgenommen. */
+  /**
+   * Meldet false, wenn eine Obergrenze erreicht ist oder die Verbindung nicht mehr offen ist – dann wird sie
+   * nicht aufgenommen. Ging sie während der Datenbankabfrage in `/ws` schon zu, kam ihr einziges `close` vor
+   * dem Listener hier an: aufgenommen bliebe sie für immer im Raum (zählte gegen die Obergrenzen).
+   */
   attach(runId: number, client: Client): boolean {
+    if (client.ws.readyState !== client.ws.OPEN) return false;
     const room = this.room(runId);
     if (room.clients.size >= MAX_CONNECTIONS_PER_RUN) return false;
     if (client.role === 'participant') {
@@ -255,7 +359,8 @@ export class LiveHub {
 
   /** Nachricht eines Hosts (Laserpointer/Zeichnen): prüfen, merken, an Beamer und Hosts weiterreichen. */
   ink(runId: number, sender: Client, raw: unknown) {
-    if (sender.role !== 'host') return;
+    // Geschlossene (z. B. Zugriff entzogen) zeichnen nicht weiter, auch wenn noch Nachrichten ankommen
+    if (sender.role !== 'host' || sender.ws.readyState !== sender.ws.OPEN) return;
     const now = Date.now();
     if (!sender.inkWindow || now - sender.inkWindow >= 1000) {
       sender.inkWindow = now;
