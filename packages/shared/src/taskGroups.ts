@@ -84,9 +84,13 @@ export function taskAudienceAt(
   return { groups: assignment !== null, team, step };
 }
 
-/** Beginn der nächsten Unteraufgabe (zum Aufwecken der Ansichten); null nach der letzten */
+/**
+ * Beginn der nächsten Unteraufgabe (zum Aufwecken der Ansichten); null nach der letzten
+ * und in einer offenen Unteraufgabe – die endet nur mit `countdown-skip`, und der
+ * Befehl benachrichtigt ohnehin (`endsAt` ist dort `Infinity`).
+ */
 export function nextTaskStepAt(countdown: Countdown | null | undefined, now: number): number | null {
   const phase = currentPhase(countdown, now);
-  if (!phase || phase.index >= phase.count - 1) return null;
+  if (!phase || phase.open || phase.index >= phase.count - 1) return null;
   return phase.endsAt;
 }

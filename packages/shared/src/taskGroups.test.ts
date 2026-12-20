@@ -289,4 +289,18 @@ describe('Wer gehört zu welcher Gruppe, wie weit ist die Folie', () => {
     expect(nextTaskStepAt(countdown, now + 25 * 60_000)).toBeNull();
     expect(nextTaskStepAt(null, now)).toBeNull();
   });
+
+  it('offene Unteraufgabe (ohne feste Zeit) hat keinen Wechselzeitpunkt – sie endet nur von Hand', () => {
+    const countdown = {
+      endsAt: now + 10 * 60_000,
+      seconds: 600,
+      slideId: 3,
+      phases: [
+        { label: 'Ohne Zeit', seconds: 0, open: true },
+        { label: 'Danach', seconds: 600 },
+      ],
+    };
+    expect(nextTaskStepAt(countdown, now)).toBeNull();
+    expect(nextTaskStepAt(countdown, now + 60 * 60_000)).toBeNull();
+  });
 });

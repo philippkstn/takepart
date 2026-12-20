@@ -587,8 +587,8 @@ export class LiveHub {
     const countdown = snap.run.state.countdown;
     const slide = snap.slides.find((s) => s.id === countdown?.slideId);
     if (slide?.type !== 'tasks' || !(slide.config.targets ?? []).some((t) => t.step !== null)) return;
-    const at = nextTaskStepAt(countdown, Date.now());
-    if (at !== null) room.stepTimer = setTimeout(() => this.notify(runId, true), at - Date.now() + 50);
+    const delay = wakeDelay(nextTaskStepAt(countdown, Date.now()));
+    if (delay !== null) room.stepTimer = setTimeout(() => this.notify(runId, true), delay);
   }
 
   /** Wenn bei einer Quizfrage die Zeit abläuft, allen den geschlossenen Zustand schicken. */
@@ -600,7 +600,22 @@ export class LiveHub {
     const slide = snap.current;
     if (!slide || slide.type !== 'quiz') return;
     const q = effectiveQuiz(snap.run.state, slide.id, Date.now());
-    if (q.phase !== 'open' || q.closesAt === null) return;
-    room.quizTimer = setTimeout(() => this.notify(runId, true), q.closesAt - Date.now() + 50);
+    if (q.phase !== 'open') return;
+    const delay = wakeDelay(q.closesAt);
+    if (delay !== null) room.quizTimer = setTimeout(() => this.notify(runId, true), delay);
   }
+}
+
+/** Größte Wartezeit, die setTimeout annimmt – darüber feuert Node sofort (nach 1 ms) */
+const MAX_TIMER_MS = 2_147_483_647;
+
+/**
+ * Wartezeit bis kurz nach `at` (Serverzeit) für einen Weck-Timer, oder null, wenn es
+ * nichts zu wecken gibt. Kein Zeitpunkt, `Infinity` oder kein Zahlwert (etwa aus einem
+ * importierten Zustand) dürfen nie einen Timer stellen: setTimeout macht daraus 1 ms,
+ * und jedes notify stellt ihn neu – eine Schleife.
+ */
+function wakeDelay(at: unknown): number | null {
+  if (typeof at !== 'number' || !Number.isFinite(at)) return null;
+  return Math.min(Math.max(at - Date.now() + 50, 0), MAX_TIMER_MS);
 }
