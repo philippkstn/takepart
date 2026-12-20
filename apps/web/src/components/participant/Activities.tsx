@@ -3,6 +3,7 @@ import {
   headlineSize,
   isCheckable,
   looksLikeSentence,
+  sameName,
   slideTask,
   type ParticipantView,
   type PostView,
@@ -113,19 +114,17 @@ export function NameGate({ view, token, reason, children }: { view: ParticipantV
   );
 }
 
+/** Den Namen gibt es schon, und der Eintrag lässt sich von hier übernehmen */
 interface NameTaken {
   name: string;
-  /** Unter dem Namen ist gerade ein anderes Gerät verbunden – übernehmen geht dann nicht */
-  busy: boolean;
-  /** `network`: nicht verbunden, aber aus einem anderen Netz beigetreten – übernehmen geht nur aus demselben */
-  reason?: 'network';
 }
 
 /**
  * Namensfeld mit Erklärung; gespeichert wird über `/api/p/name`, die neue Ansicht kommt per WebSocket.
- * Gibt es den Namen schon (z. B. nach versehentlichem Abmelden oder in einem anderen Browser),
- * fragt das Formular, ob die Person schon dabei war – „Das bin ich“ übernimmt den alten Eintrag
- * samt Stimmen und Gruppe, „Ich bin neu“ tritt mit demselben Namen neu bei.
+ * Gibt es den Namen schon und lässt sich der Eintrag übernehmen (z. B. nach versehentlichem Abmelden),
+ * fragt das Formular, ob die Person schon dabei war – „Ja, das bin ich“ übernimmt den alten Eintrag
+ * samt Stimmen und Gruppe. Sonst vergibt der Server den nächsten freien Namen („Anna 2“), und das
+ * Formular sagt kurz Bescheid.
  */
 export function NameForm({ token, title = 'Wie heißt du?', reason }: { token: string; title?: string; reason?: ReactNode }) {
   const [name, setName] = useState('');
@@ -141,6 +140,7 @@ export function NameForm({ token, title = 'Wie heißt du?', reason }: { token: s
         participant: token,
       });
       if (res.token) adopt(res.token);
+      else if (!sameName(res.name, name)) toast(`„${name.trim()}“ ist schon dabei – du bist jetzt „${res.name}“.`);
     } catch (err) {
       const conflict = err instanceof ApiError ? (err.data as { nameTaken?: NameTaken | null } | null)?.nameTaken : null;
       if (conflict) setTaken(conflict);
@@ -175,37 +175,23 @@ export function NameForm({ token, title = 'Wie heißt du?', reason }: { token: s
       />
       {taken ? (
         <div className="name-taken stack-s anim-rise" role="alert">
-          {taken.reason === 'network' ? (
-            <p>
-              <strong>„{taken.name}“ ist schon dabei.</strong> Übernehmen geht nur aus demselben Netz – bitte neu mitmachen, z. B. mit dem
-              Anfangsbuchstaben deines Nachnamens.
-            </p>
-          ) : taken.busy ? (
-            <p>
-              <strong>„{taken.name}“ ist gerade auf einem anderen Gerät dabei.</strong> Bist du jemand anderes, mach mit diesem Namen neu
-              mit – oder ergänze z. B. den Anfangsbuchstaben deines Nachnamens.
-            </p>
-          ) : (
-            <p>
-              <strong>„{taken.name}“ ist schon dabei. Bist du das?</strong> Dann machst du mit deinen bisherigen Antworten und deiner Gruppe
-              weiter.
-            </p>
-          )}
+          <p>
+            <strong>„{taken.name}“ ist schon dabei. Bist du das?</strong> Dann machst du mit deinen bisherigen Antworten und deiner Gruppe
+            weiter.
+          </p>
           <div className="name-taken-actions">
             <button type="button" className="btn btn-large" aria-busy={busy === 'new'} disabled={!!busy} onClick={() => void save('new')}>
-              {taken.busy ? 'Neu mitmachen' : 'Nein, ich bin neu'}
+              Nein, ich bin neu
             </button>
-            {!taken.busy && (
-              <button
-                type="button"
-                className="btn btn-primary btn-large"
-                aria-busy={busy === 'existing'}
-                disabled={!!busy}
-                onClick={() => void save('existing')}
-              >
-                Ja, das bin ich
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-primary btn-large"
+              aria-busy={busy === 'existing'}
+              disabled={!!busy}
+              onClick={() => void save('existing')}
+            >
+              Ja, das bin ich
+            </button>
           </div>
         </div>
       ) : (
