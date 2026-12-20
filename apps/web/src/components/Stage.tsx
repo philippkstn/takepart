@@ -17,7 +17,7 @@ import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { brandStyle } from '../lib/brand.ts';
 import { useCountdown } from '../lib/live.ts';
-import { AnimatedNumber, EASE, moveTransition } from '../lib/liveMotion.tsx';
+import { AnimatedNumber, DEAL_SPREAD, EASE, dealIn } from '../lib/liveMotion.tsx';
 import { useDecodedSlide, useSlideSrc } from '../lib/slideImage.ts';
 import { BoardStage } from './board/BoardStage.tsx';
 import { StageCallback } from './board/Breakout.tsx';
@@ -481,19 +481,33 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
   const teams = view.teams ?? { groups: [], unassigned: [], unnamed: 0 };
   const named = teams.unassigned.length + teams.groups.reduce((n, g) => n + g.members.length, 0);
   const tagOf = (tag: number | null) => (tag === null ? null : (slide.config.tags[tag] ?? null));
-  // Gleiche Kennung je Person in Sammelliste und Gruppen: beim Einteilen gleitet jeder Name in
-  // seine Gruppe (leicht gestaffelt, damit sich die Ordnung sichtbar aufbaut). Kennung aus Name +
-  // Vorkommen – der Beamer bekommt keine Teilnehmer-IDs.
+  // Kennung je Person aus Name + Vorkommen – der Beamer bekommt keine Teilnehmer-IDs.
   const seen = new Map<string, number>();
-  const moveKey = (name: string) => {
+  const personKey = (name: string) => {
     const n = (seen.get(name) ?? 0) + 1;
     seen.set(name, n);
-    return `team-${slide.id}-${name}-${n}`;
+    return `${name}#${n}`;
   };
-  let order = 0;
-  const nameMotion = (name: string) => {
-    const id = moveKey(name);
-    return { layout: 'position' as const, layoutId: id, transition: moveTransition(Math.min(order++ * 0.012, 0.36)) };
+  const groupOf = new Map<string, number>();
+  teams.groups.forEach((g, gi) => g.members.forEach((m) => groupOf.set(personKey(m.name), gi)));
+  teams.unassigned.forEach((m) => groupOf.set(personKey(m.name), -1));
+  // Wechseln viele zugleich die Gruppe (Einteilen, Neu-Einteilen, Auflösen), beginnt eine neue
+  // „Welle“: neue Kennungen, alle Namen erscheinen ruhig an ihrem Platz statt quer zu fliegen.
+  // Einzelne Wechsel (Verschieben, Nachzügler) behalten die Kennung und gleiten.
+  const deal = useRef<{ groups: Map<string, number>; wave: number }>({ groups: new Map(), wave: 0 });
+  let changed = 0;
+  for (const [k, gi] of groupOf) if (deal.current.groups.has(k) && deal.current.groups.get(k) !== gi) changed++;
+  const wave = changed > 2 ? deal.current.wave + 1 : deal.current.wave;
+  useLayoutEffect(() => {
+    deal.current = { groups: groupOf, wave };
+  });
+  seen.clear();
+  // Welle zeilenweise über alle Gruppen: erst die ersten Namen jeder Gruppe, dann die zweiten …
+  const cols = Math.max(1, teams.groups.length);
+  const step = Math.min(0.06, DEAL_SPREAD / Math.max(1, Math.ceil(named / cols)));
+  const nameMotion = (name: string, row: number) => {
+    const id = `team-${slide.id}-${wave}-${personKey(name)}`;
+    return { layout: 'position' as const, layoutId: id, ...dealIn(0.2 + row * step) };
   };
   return (
     <LayoutGroup id={`teams-${slide.id}`}>
@@ -507,13 +521,19 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
         {teams.groups.length > 0 ? (
           <div className="teams-grid">
             {teams.groups.map((g) => (
-              <section key={g.name} className="teams-group">
+              <motion.section
+                key={g.name}
+                className="teams-group"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.3, ease: EASE }}
+              >
                 <h2 title={g.name}>
                   {g.name} <span className="faint tabular">{g.members.length}</span>
                 </h2>
                 <ul>
-                  {g.members.map((m) => {
-                    const move = nameMotion(m.name);
+                  {g.members.map((m, row) => {
+                    const move = nameMotion(m.name, row);
                     return (
                       <motion.li key={move.layoutId} {...move}>
                         {m.name}
@@ -522,7 +542,7 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
                     );
                   })}
                 </ul>
-              </section>
+              </motion.section>
             ))}
           </div>
         ) : named === 0 ? (
@@ -531,8 +551,8 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
           </div>
         ) : (
           <ul className="teams-names">
-            {teams.unassigned.map((m) => {
-              const move = nameMotion(m.name);
+            {teams.unassigned.map((m, i) => {
+              const move = nameMotion(m.name, Math.floor(i / 6));
               return (
                 <motion.li key={move.layoutId} {...move}>
                   {m.name}
