@@ -42,9 +42,36 @@ const INK_MAX_STROKES = 300;
 const INK_MAX_POINTS_PER_STROKE = 3000;
 /** Handys bekommen Laserpointer und Striche höchstens alle INK_PARTICIPANT_MS gesammelt (~12 Sendungen/s) */
 const INK_PARTICIPANT_MS = 80;
+/**
+ * Handys und Beamer schicken nur die Sichtbarkeit ihres Tabs (beim Verbinden und je
+ * `visibilitychange`). Wer mehr als CLIENT_MAX_MESSAGES in CLIENT_MESSAGE_WINDOW_MS schickt,
+ * flutet den Server (jedes Aufdecken schickt den Zeichenstand, jede Änderung löst ein
+ * `notify` aus) – seine Verbindung wird getrennt, nur seine.
+ */
+const CLIENT_MAX_MESSAGES = 30;
+const CLIENT_MESSAGE_WINDOW_MS = 10_000;
+/**
+ * Gegendruck: Liegt bei einem Handy schon so viel ungesendet im Puffer, lässt es Zeichnungen
+ * aus (und bekommt danach den ganzen Stand) – Ansichten gehen weiter.
+ */
+const INK_MAX_BUFFERED = 512 * 1024;
+/**
+ * Liest ein Handy oder Beamer gar nicht mehr mit (Funkloch, absichtlich nicht gelesen),
+ * wächst sein Sendepuffer im Speicher des einzigen Prozesses. Ab dieser Größe wird die
+ * Verbindung getrennt; der Client verbindet sich neu und bekommt den aktuellen Stand.
+ */
+const MAX_BUFFERED = 4 * 1024 * 1024;
+/** Nach ausgelassenen Zeichnungen: so oft erneut versuchen, den ganzen Stand zu schicken */
+const INK_RETRY_MS = 1000;
+
+/** Zähler für die Obergrenze der Nachrichten von Handys und Beamern */
+interface MessageLimit {
+  msgWindow?: number;
+  msgCount?: number;
+}
 
 type Client =
-  | {
+  | ({
       ws: WebSocket;
       role: 'participant';
       participantId: number;
@@ -55,8 +82,16 @@ type Client =
       hiddenAt?: number;
       /** Eintrag übernommen (`forget`) – das Schließen zählt nicht als Weggehen */
       forgotten?: boolean;
-    }
-  | {
+      /** Ein Zeichenstand ist noch unterwegs – weitere warten darauf (höchstens einer je Verbindung) */
+      inkStateBusy?: boolean;
+      /** Während er unterwegs war, wurde erneut aufgedeckt: danach den neuesten Stand schicken */
+      inkStateAgain?: boolean;
+      /** Zeichnungen wegen vollen Puffers ausgelassen – bekommt bei nächster Gelegenheit den ganzen Stand */
+      inkStale?: boolean;
+      /** Neuer Versuch für den ausgelassenen Stand, falls bis dahin nichts anderes sendet */
+      inkRetry?: NodeJS.Timeout;
+    } & MessageLimit)
+  | ({
       ws: WebSocket;
       role: 'display';
       alive: boolean;
@@ -64,7 +99,7 @@ type Client =
       inkCount?: number;
       /** Beamer-Fenster meldet, dass es verdeckt/minimiert ist (Page Visibility) – nur flüchtig */
       hidden?: boolean;
-    }
+    } & MessageLimit)
   | HostClient;
 
 /**
@@ -115,6 +150,8 @@ interface Room {
     pending: PendingInk;
     flushTimer: NodeJS.Timeout | null;
     lastFlush: number;
+    /** `ink-state` mit allen Strichen, einmal serialisiert – verworfen bei jeder Änderung der Striche */
+    stateJson: string | null;
   };
 }
 
@@ -135,7 +172,38 @@ const emptyInk = (slideId: number | null): Room['ink'] => ({
   pending: emptyPendingInk(),
   flushTimer: null,
   lastFlush: 0,
+  stateJson: null,
 });
+
+const EMPTY_INK_STATE = JSON.stringify({ type: 'ink-state', strokes: [] } satisfies ServerMessage);
+
+/**
+ * Obergrenze je Verbindung (Handys, Beamer): true, wenn die Nachricht verarbeitet werden darf.
+ * Darüber wird die Verbindung des Absenders getrennt.
+ */
+function withinLimit(sender: MessageLimit & { ws: WebSocket }): boolean {
+  const now = Date.now();
+  if (!sender.msgWindow || now - sender.msgWindow >= CLIENT_MESSAGE_WINDOW_MS) {
+    sender.msgWindow = now;
+    sender.msgCount = 0;
+  }
+  if ((sender.msgCount = (sender.msgCount ?? 0) + 1) <= CLIENT_MAX_MESSAGES) return true;
+  sender.ws.terminate();
+  return false;
+}
+
+/**
+ * An ein Handy oder einen Beamer senden – außer sein Sendepuffer ist übervoll (liest nicht mehr
+ * mit), dann wird die Verbindung getrennt. Steuerpulte (angemeldet) sind ausgenommen.
+ */
+function deliver(c: Client, msg: string): boolean {
+  if (c.role !== 'host' && c.ws.bufferedAmount > MAX_BUFFERED) {
+    c.ws.terminate();
+    return false;
+  }
+  c.ws.send(msg);
+  return true;
+}
 
 export class LiveHub {
   private rooms = new Map<number, Room>();
@@ -327,7 +395,7 @@ export class LiveHub {
     });
     client.ws.on('error', () => client.ws.terminate());
     if ((client.role !== 'participant' || room.ink.audience) && room.ink.strokes.size > 0) {
-      client.ws.send(JSON.stringify({ type: 'ink-state', strokes: this.strokes(room) } satisfies ServerMessage));
+      client.ws.send(this.inkState(room));
     }
     this.notify(runId, true);
     return true;
@@ -357,6 +425,11 @@ export class LiveHub {
     return [...room.ink.strokes.entries()].map(([id, points]) => ({ id, points }));
   }
 
+  /** Alle Striche als `ink-state` – zwischengespeichert, bis sich die Striche ändern */
+  private inkState(room: Room): string {
+    return (room.ink.stateJson ??= JSON.stringify({ type: 'ink-state', strokes: this.strokes(room) } satisfies ServerMessage));
+  }
+
   /** Nachricht eines Hosts (Laserpointer/Zeichnen): prüfen, merken, an Beamer und Hosts weiterreichen. */
   ink(runId: number, sender: Client, raw: unknown) {
     // Geschlossene (z. B. Zugriff entzogen) zeichnen nicht weiter, auch wenn noch Nachrichten ankommen
@@ -380,8 +453,12 @@ export class LiveHub {
     if (!room) return;
     // Für die Handys nur, was der Server sich auch merkt (Obergrenzen je Strich)
     let forParticipants: InkEvent = parsed;
-    if (parsed.type === 'clear') room.ink.strokes.clear();
+    if (parsed.type === 'clear') {
+      room.ink.strokes.clear();
+      room.ink.stateJson = null;
+    }
     if (parsed.type === 'stroke') {
+      room.ink.stateJson = null;
       const points = room.ink.strokes.get(parsed.id);
       if (points) {
         const added = parsed.points.slice(0, Math.max(0, INK_MAX_POINTS_PER_STROKE - points.length));
@@ -411,13 +488,57 @@ export class LiveHub {
       // Nach Folienwechsel gehört der Timer zu einem verworfenen Stand
       if (room.ink !== ink || !ink.audience) return;
       const events = takeInk(ink.pending);
-      if (events.length > 0) this.sendParticipants(room, { type: 'ink-batch', events });
+      if (events.length === 0) return;
+      const msg = JSON.stringify({ type: 'ink-batch', events } satisfies ServerMessage);
+      for (const c of room.clients) {
+        if (c.role !== 'participant' || c.hidden || c.ws.readyState !== c.ws.OPEN) continue;
+        // Vorher etwas ausgelassen oder Puffer voll: der ganze Stand ersetzt alles (enthält auch
+        // diese Änderungen) – `sendInkState` lässt ihn bei vollem Puffer aus und versucht es erneut
+        if (c.inkStale || c.ws.bufferedAmount > INK_MAX_BUFFERED) {
+          this.sendInkState(room, c);
+          continue;
+        }
+        deliver(c, msg);
+      }
     }, wait);
+  }
+
+  /**
+   * Den ganzen Zeichenstand an ein Handy (Zurückkehren in den Tab, nach ausgelassenen Zeichnungen).
+   * Höchstens einer je Verbindung unterwegs: Kommt währenddessen ein weiterer Anlass, geht nach dem
+   * Senden einmal der dann neueste Stand hinterher (das Handy ersetzt seinen Stand damit ganz).
+   * Bei vollem Puffer bleibt er aus und wird spätestens nach INK_RETRY_MS erneut versucht.
+   */
+  private sendInkState(room: Room, c: Extract<Client, { role: 'participant' }>) {
+    if (c.inkStateBusy) {
+      c.inkStateAgain = true;
+      return;
+    }
+    if (c.ws.readyState !== c.ws.OPEN || c.hidden) return;
+    if (c.ws.bufferedAmount > INK_MAX_BUFFERED) {
+      c.inkStale = true;
+      c.inkRetry ??= setTimeout(() => {
+        c.inkRetry = undefined;
+        if (c.inkStale) this.sendInkState(room, c);
+      }, INK_RETRY_MS);
+      return;
+    }
+    c.inkStale = false;
+    // Auch ohne Striche: Im verdeckten Tab kann ein Löschen verpasst worden sein
+    const msg = room.ink.audience ? this.inkState(room) : EMPTY_INK_STATE;
+    c.inkStateBusy = true;
+    c.ws.send(msg, () => {
+      c.inkStateBusy = false;
+      if (!c.inkStateAgain) return;
+      c.inkStateAgain = false;
+      // Solange die Verbindung offen ist, bleibt ihr Raum bestehen; `room.ink` wird frisch gelesen
+      this.sendInkState(room, c);
+    });
   }
 
   /** Nachricht eines Handys: Sichtbarkeit des Tabs. Beim Zurückkehren bekommt es den aktuellen Stand. */
   participantMessage(runId: number, sender: Client, raw: unknown) {
-    if (sender.role !== 'participant') return;
+    if (sender.role !== 'participant' || !withinLimit(sender)) return;
     let hidden: boolean;
     try {
       const result = displayMessage.safeParse(JSON.parse(String(raw)));
@@ -433,14 +554,12 @@ export class LiveHub {
     this.notify(runId);
     const room = this.rooms.get(runId);
     if (hidden || !room || sender.ws.readyState !== sender.ws.OPEN) return;
-    // Auch ohne Striche: Im verdeckten Tab kann ein Löschen verpasst worden sein
-    const strokes = room.ink.audience ? this.strokes(room) : [];
-    sender.ws.send(JSON.stringify({ type: 'ink-state', strokes } satisfies ServerMessage));
+    this.sendInkState(room, sender);
   }
 
   /** Nachricht eines Beamer-Fensters: Sichtbarkeit für die Anzeige im Steuerpult merken. */
   displayMessage(runId: number, sender: Client, raw: unknown) {
-    if (sender.role !== 'display') return;
+    if (sender.role !== 'display' || !withinLimit(sender)) return;
     let hidden: boolean;
     try {
       const result = displayMessage.safeParse(JSON.parse(String(raw)));
@@ -456,13 +575,13 @@ export class LiveHub {
 
   private relayInk(room: Room, message: ServerMessage) {
     const msg = JSON.stringify(message);
-    for (const c of room.clients) if (c.role !== 'participant' && c.ws.readyState === c.ws.OPEN) c.ws.send(msg);
+    for (const c of room.clients) if (c.role !== 'participant' && c.ws.readyState === c.ws.OPEN) deliver(c, msg);
   }
 
   /** An alle sichtbaren Handys – einmal serialisiert. */
   private sendParticipants(room: Room, message: ServerMessage) {
     const msg = JSON.stringify(message);
-    for (const c of room.clients) if (c.role === 'participant' && !c.hidden && c.ws.readyState === c.ws.OPEN) c.ws.send(msg);
+    for (const c of room.clients) if (c.role === 'participant' && !c.hidden && c.ws.readyState === c.ws.OPEN) deliver(c, msg);
   }
 
   /** Neue Daten für eine Durchführung – gebündelt verschicken. */
@@ -522,8 +641,10 @@ export class LiveHub {
       if (audience !== room.ink.audience) {
         room.ink.audience = audience;
         room.ink.pending = emptyPendingInk();
-        if (!audience) this.sendParticipants(room, { type: 'ink-state', strokes: [] });
-        else if (room.ink.strokes.size > 0) this.sendParticipants(room, { type: 'ink-state', strokes: this.strokes(room) });
+        // Leer bzw. ganzer Stand – je Handy über `sendInkState` (Gegendruck, höchstens einer unterwegs)
+        if (!audience || room.ink.strokes.size > 0) {
+          for (const c of room.clients) if (c.role === 'participant' && !c.hidden) this.sendInkState(room, c);
+        }
       }
       const participantIds = new Set<number>();
       const connections: { participantId: number; hiddenAt: number | null }[] = [];
@@ -561,7 +682,9 @@ export class LiveHub {
             view: hostView(snap, participants, participantIds, displays, { connections, left: room.left }, rejoin),
           } satisfies ServerMessage);
         }
-        c.ws.send(msg);
+        // Zeichnungen ausgelassen (voller Puffer): bei jeder Sendung erneut versuchen, sonst bliebe
+        // z. B. ein verpasstes Löschen stehen, bis wieder gezeichnet wird
+        if (deliver(c, msg) && c.role === 'participant' && c.inkStale) this.sendInkState(room, c);
       }
       this.scheduleQuizClose(runId, room, snap);
       this.scheduleTaskStep(runId, room, snap);
