@@ -29,6 +29,7 @@ import type { LiveHub } from './live.ts';
 import { loadRunState, saveRunState, withRunLock } from './runs.ts';
 import { placeLatecomer } from './teams.ts';
 import { pauseRoutes } from './pause.ts';
+import { addressKey, WindowCounter } from './joinGuard.ts';
 import { effectiveQuiz, loadSlides } from './snapshot.ts';
 
 /**
@@ -45,7 +46,7 @@ const MAX_GROUPS_PER_BOARD = 20;
 const MAX_BOARD_GROUPS = 300;
 /** Schutz vor massenhaft angelegten Teilnehmenden (z. B. per Skript) */
 const MAX_PARTICIPANTS_PER_RUN = 5000;
-/** Codes durchprobieren bremsen: falsche Codes pro IP und Zeitfenster */
+/** Codes durchprobieren bremsen: falsche Codes pro Adresse (IPv4 genau, IPv6 je /64, `addressKey`) und Zeitfenster */
 const MAX_FAILED_JOINS = 30;
 const FAILED_JOIN_WINDOW_MS = 10 * 60 * 1000;
 /**
@@ -85,6 +86,19 @@ function recordFailedJoin(ip: string) {
   }
   failedJoins.set(ip, { count: 1, until: now + FAILED_JOIN_WINDOW_MS });
 }
+
+/**
+ * Gemeinsames Rate-Budget für falsche Codes über alle Adressen: Wer viele IPv6-Netze hat,
+ * kommt an der Sperre je Adresse vorbei. Ist das Budget einer Minute erschöpft, pausiert
+ * jeder Beitritt per Code kurz (auch mit richtigem Code – sonst verriete der Erfolg den Code);
+ * Wiederkommen mit gültigem Token bleibt frei. 3000/min = höchstens ~4,3 Mio. Versuche am Tag,
+ * echte Vertipper liegen weit darunter.
+ */
+const MAX_FAILED_JOINS_PER_MINUTE = 3000;
+/** Wartezeit in Sekunden, die der Client bei der Pause abwartet und dann von selbst erneut versucht */
+const JOIN_PAUSE_SECONDS = 5;
+const failedJoinsGlobal = new WindowCounter(60_000, 12);
+
 /** Toleranz für Netzlaufzeit beim Quiz-Zeitlimit */
 const QUIZ_GRACE_MS = 1500;
 
@@ -141,28 +155,42 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
   });
 
   // Beitritt ist der Moment, in dem alle gleichzeitig kommen – oft über dieselbe Firmen-IP.
-  app.post('/api/join', { config: { rateLimit: { max: 2000, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const body = z.object({ code: z.string().trim(), token: z.string().optional() }).parse(request.body);
-    if (joinBlocked(request.ip))
-      return reply.code(429).send({ error: 'Zu viele falsche Codes – bitte in ein paar Minuten erneut versuchen' });
-    const code = body.code.replace(/\D/g, '');
-    const run = await one<{ id: number }>(db, 'SELECT id FROM runs WHERE code = ? AND ended_at IS NULL', [code]);
-    if (!run) {
-      recordFailedJoin(request.ip);
-      return reply.code(404).send({ error: 'Diesen Code gibt es nicht (mehr)' });
-    }
+  app.post(
+    '/api/join',
+    { config: { rateLimit: { max: 2000, timeWindow: '1 minute', keyGenerator: (req: FastifyRequest) => addressKey(req.ip) } } },
+    async (request, reply) => {
+      const body = z.object({ code: z.string().trim(), token: z.string().optional() }).parse(request.body);
+      const code = body.code.replace(/\D/g, '');
+      // Wiederkommen mit gültigem Token ist kein Raten: läuft an allen Sperren vorbei.
+      const existing = await participantByToken(db, body.token);
+      if (existing) {
+        const own = await one<{ id: number }>(db, 'SELECT id FROM runs WHERE id = ? AND code = ?', [existing.runId, code]);
+        if (own) return { runId: existing.runId, token: body.token, name: existing.name };
+      }
+      const address = addressKey(request.ip);
+      if (joinBlocked(address))
+        return reply.code(429).send({ error: 'Zu viele falsche Codes – bitte in ein paar Minuten erneut versuchen' });
+      if (failedJoinsGlobal.count(Date.now()) >= MAX_FAILED_JOINS_PER_MINUTE)
+        return reply
+          .code(429)
+          .header('Retry-After', String(JOIN_PAUSE_SECONDS))
+          .send({ error: 'Gerade versuchen sehr viele, beizutreten – bitte einen Moment warten', retryAfter: JOIN_PAUSE_SECONDS });
+      const run = await one<{ id: number }>(db, 'SELECT id FROM runs WHERE code = ? AND ended_at IS NULL', [code]);
+      if (!run) {
+        recordFailedJoin(address);
+        failedJoinsGlobal.add(Date.now());
+        return reply.code(404).send({ error: 'Diesen Code gibt es nicht (mehr)' });
+      }
 
-    const existing = await participantByToken(db, body.token);
-    if (existing && existing.runId === run.id) return { runId: run.id, token: body.token, name: existing.name };
-
-    const count = await one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM participants WHERE run_id = ?', [run.id]);
-    if (Number(count?.n ?? 0) >= MAX_PARTICIPANTS_PER_RUN) {
-      return reply.code(503).send({ error: 'Diese Präsentation ist voll' });
-    }
-    const token = randomBytes(24).toString('base64url');
-    await exec(db, 'INSERT INTO participants (run_id, token) VALUES (?, ?)', [run.id, token]);
-    return { runId: run.id, token, name: null };
-  });
+      const count = await one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM participants WHERE run_id = ?', [run.id]);
+      if (Number(count?.n ?? 0) >= MAX_PARTICIPANTS_PER_RUN) {
+        return reply.code(503).send({ error: 'Diese Präsentation ist voll' });
+      }
+      const token = randomBytes(24).toString('base64url');
+      await exec(db, 'INSERT INTO participants (run_id, token) VALUES (?, ?)', [run.id, token]);
+      return { runId: run.id, token, name: null };
+    },
+  );
 
   pauseRoutes(app, db, live, { auth, rateLimit: perParticipant(30) });
 

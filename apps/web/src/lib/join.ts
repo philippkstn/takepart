@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import { api } from './api.ts';
+import { api, ApiError } from './api.ts';
 
 /**
  * Beitritt per Code – gemeinsam für Startseite und Teilnahme-Seite. Das Token liegt
@@ -28,9 +28,25 @@ export function writeToken(code: string, token: string) {
 
 /** Beitreten (oder bestätigen) und das Token merken; wirft `ApiError` mit der Meldung des Servers. */
 export async function joinRun(code: string): Promise<string> {
-  const res = await api<{ token: string }>('/api/join', { body: { code, token: readToken(code) } });
+  const res = await joinWithRetry(code);
   writeToken(code, res.token);
   return res.token;
+}
+
+/**
+ * Pausiert der Server den Beitritt kurz (gemeinsames Budget für falsche Codes erschöpft,
+ * Antwort 429 mit `retryAfter`), wartet der Client von selbst und versucht es erneut.
+ */
+async function joinWithRetry(code: string, attempts = 6): Promise<{ token: string }> {
+  for (let i = 1; ; i++) {
+    try {
+      return await api<{ token: string }>('/api/join', { body: { code, token: readToken(code) } });
+    } catch (e) {
+      const wait = e instanceof ApiError && e.status === 429 ? (e.data as { retryAfter?: unknown } | null)?.retryAfter : undefined;
+      if (typeof wait !== 'number' || i >= attempts) throw e;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(wait, 30) * 1000 + Math.random() * 2000));
+    }
+  }
 }
 
 /**
