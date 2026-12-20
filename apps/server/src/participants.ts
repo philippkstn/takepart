@@ -39,6 +39,10 @@ import { effectiveQuiz, loadSlides } from './snapshot.ts';
 
 export const PARTICIPANT_HEADER = 'x-participant';
 const MAX_POSTS_PER_SLIDE = 20;
+/** Eigene Gruppen je Person und Wand – sonst legt jedes `group-add` eine weitere Zeile an */
+const MAX_GROUPS_PER_BOARD = 20;
+/** Alle Gruppen je Wand und Durchführung, egal von wem (ON DELETE SET NULL setzt so nichts zurück) */
+const MAX_BOARD_GROUPS = 300;
 /** Schutz vor massenhaft angelegten Teilnehmenden (z. B. per Skript) */
 const MAX_PARTICIPANTS_PER_RUN = 5000;
 /** Codes durchprobieren bremsen: falsche Codes pro IP und Zeitfenster */
@@ -413,13 +417,33 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
       if (!allowed) return reply.code(403).send({ error: 'Du kannst nur deine eigenen Karten und Gruppen bearbeiten' });
     }
     try {
-      await withRunLock(p.runId, () =>
-        op.op === 'card-add'
+      await withRunLock(p.runId, async () => {
+        const { board } = slide.config;
+        if (op.op === 'group-add') {
+          const own = await one<{ n: number }>(
+            db,
+            'SELECT COUNT(*) AS n FROM board_groups WHERE run_id = ? AND board = ? AND participant_id = ?',
+            [p.runId, board, p.id],
+          );
+          if (Number(own?.n ?? 0) >= MAX_GROUPS_PER_BOARD) throw new CommandError('Höchstens 20 eigene Gruppen auf dieser Wand');
+          const all = await one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM board_groups WHERE run_id = ? AND board = ?', [
+            p.runId,
+            board,
+          ]);
+          if (Number(all?.n ?? 0) >= MAX_BOARD_GROUPS) throw new CommandError('Auf dieser Wand gibt es schon sehr viele Gruppen');
+        }
+        if (op.op === 'card-add') {
+          const cards = await one<{ n: number }>(
+            db,
+            'SELECT COUNT(*) AS n FROM posts WHERE run_id = ? AND slide_id = ? AND participant_id = ?',
+            [p.runId, slide.id, p.id],
+          );
+          if (Number(cards?.n ?? 0) >= MAX_POSTS_PER_SLIDE) throw new CommandError('Du hast hier schon sehr viel beigetragen');
+        }
+        await (op.op === 'card-add' || op.op === 'group-add'
           ? applyBoardOp(db, p.runId, ctx.slides, slide, op, p.id)
-          : op.op === 'group-add'
-            ? applyBoardOp(db, p.runId, ctx.slides, slide, op, p.id)
-            : applyBoardOp(db, p.runId, ctx.slides, slide, op),
-      );
+          : applyBoardOp(db, p.runId, ctx.slides, slide, op));
+      });
     } catch (err) {
       if (err instanceof CommandError) return reply.code(409).send({ error: err.message });
       throw err;
