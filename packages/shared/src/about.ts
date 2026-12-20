@@ -152,7 +152,7 @@ export const ABOUT = {
       id: 'protocol',
       group: 'prep',
       title: 'Fotoprotokoll',
-      text: 'Ergebnisse, Karten, Gruppen und Notizen als druckfertiges PDF oder als Link – auf Wunsch ohne Namen und mit den Dateien.',
+      text: 'Ergebnisse, Karten, Gruppen und Notizen als druckfertiges PDF oder als Link – auf Wunsch ohne Namen, mit den Dateien oder mehrere Durchführungen in einem Link.',
     },
     {
       id: 'handout',

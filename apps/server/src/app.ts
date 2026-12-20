@@ -36,6 +36,7 @@ import { rehearsalRoutes, simulateRehearsals } from './rehearsal.ts';
 import { shareRoutes } from './shares.ts';
 import { isIndexable, linkPreview, renderIndex, seoRoutes, sharedLink } from './seo.ts';
 import { protocolRoutes } from './protocol.ts';
+import { collectionOverview, protocolCollectionRoutes, sharedCollection } from './protocolCollections.ts';
 import { endedLinks, handoutData, runRoutes } from './runs.ts';
 import { transferRoutes } from './transfer.ts';
 import { userRoutes } from './users.ts';
@@ -56,7 +57,9 @@ async function presentationTitle(db: Db, link: NonNullable<ReturnType<typeof sha
     `SELECT p.title FROM runs r JOIN presentations p ON p.id = r.presentation_id WHERE ${where} AND p.deleted_at IS NULL`,
     [link.token],
   ).catch(() => null);
-  return row?.title ?? null;
+  if (row || link.kind !== 'protocol') return row?.title ?? null;
+  // Sammel-Link: dessen eigener Titel
+  return (await sharedCollection(db, link.token).catch(() => null))?.title ?? null;
 }
 
 export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyInstance; live: LiveHub }> {
@@ -212,7 +215,8 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   blockRoutes(app, db);
   // Nach dem Workshop: Protokollnotizen, geteiltes Fotoprotokoll, Folgetermin, Vergleich
   noteRoutes(app, db);
-  protocolRoutes(app, db);
+  protocolRoutes(app, db, (token) => collectionOverview(db, token));
+  protocolCollectionRoutes(app, db);
   followupRoutes(app, db);
   compareRoutes(app, db);
   seoRoutes(app, config);

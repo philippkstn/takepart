@@ -22,6 +22,7 @@ const DisplayPage = lazy(() => import('./pages/DisplayPage.tsx'));
 const HandoutPage = lazy(() => import('./pages/HandoutPage.tsx'));
 const ProtocolSharePage = lazy(() => import('./pages/ProtocolSharePage.tsx'));
 const ComparePage = lazy(() => import('./pages/admin/ComparePage.tsx'));
+const ProtocolCollectionsPage = lazy(() => import('./pages/admin/ProtocolCollectionsPage.tsx'));
 
 function CodeRoute() {
   const { code = '' } = useParams();
@@ -35,6 +36,7 @@ const router = createBrowserRouter([
   { path: '/d/:token', element: <DisplayPage /> },
   { path: '/h/:token', element: <HandoutPage /> },
   { path: '/p/:token', element: <ProtocolSharePage /> },
+  { path: '/p/:token/:n', element: <ProtocolSharePage /> },
   {
     path: '/admin',
     element: <AdminLayout />,
@@ -44,6 +46,7 @@ const router = createBrowserRouter([
       { path: 'p/:id/vergleich', element: <ComparePage /> },
       { path: 'runs/:runId', element: <ArchivePage /> },
       { path: 'runs/:runId/protokoll', element: <ProtocolPage /> },
+      { path: 'protokolle', element: <ProtocolCollectionsPage /> },
       { path: 'einstellungen', element: <SettingsPage /> },
     ],
   },
