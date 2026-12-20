@@ -612,6 +612,8 @@ export interface ParticipantView {
   sentence: SentenceView | null;
   /** Sichtbare Beiträge (Q&A, Brainstorming, Pinnwand) und eigene offene Antworten */
   posts: PostView[];
+  /** Nicht mitgeschickte fremde Beiträge bzw. Karten (über `MAX_POSTS_TO_PHONES`); fehlt = keine */
+  postsOmitted?: number;
   /** Eigener Platz in der Rangliste, falls die Rangliste gezeigt wird */
   rank: { rank: number; points: number; of: number } | null;
   /** Quiz-Finale: eigener Platz (auf dem Treppchen erst nach dem Aufdecken) */

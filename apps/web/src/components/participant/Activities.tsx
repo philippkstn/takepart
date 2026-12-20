@@ -20,6 +20,7 @@ import { BuildLayer } from '../BuildLayer.tsx';
 import { InkOverlay } from '../Ink.tsx';
 import { usePageVisible } from '../Stage.tsx';
 import { BoardActivity } from './BoardActivity.tsx';
+import { OmittedNote } from './OmittedNote.tsx';
 import { DownloadList } from './Downloads.tsx';
 import { TaskSteps } from '../TaskSteps.tsx';
 import { TaskCheckStatus, TaskHelpButton, useTaskChecks } from './TaskChecks.tsx';
@@ -868,6 +869,7 @@ function Brainstorm({ view, slide, token }: Props<'brainstorm'>) {
           ))}
         </ul>
       )}
+      <OmittedNote view={view} />
     </div>
   );
 }
@@ -898,6 +900,7 @@ function Pinboard({ view, slide, token }: Props<'pinboard'>) {
           );
         })}
       </div>
+      <OmittedNote view={view} />
     </div>
   );
 }
@@ -930,6 +933,7 @@ function Qa({ view, slide, token }: Props<'qa'>) {
             ))}
           </ul>
         )}
+        <OmittedNote view={view} what="Fragen" />
       </div>
     </NameGate>
   );

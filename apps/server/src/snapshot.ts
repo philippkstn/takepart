@@ -1,4 +1,4 @@
-import { hasDownloads, parseRejoinHint, type RejoinHint } from '@slides/shared';
+import { hasDownloads, MAX_POSTS_TO_PHONES, parseRejoinHint, type PhoneCapKeep, type RejoinHint } from '@slides/shared';
 import {
   boardResults,
   buildSentence,
@@ -217,11 +217,18 @@ export async function loadSnapshot(db: Conn, runId: number): Promise<Snapshot | 
       createdAt: r.created_at.getTime(),
     }));
     if (current.type === 'qa' || current.type === 'brainstorm') {
+      // Stimmen braucht nur das Handy (eigene Stimme je Beitrag) – also nur für die Beiträge,
+      // die es bekommt: die gemeinsamen nach `MAX_POSTS_TO_PHONES` und die eigenen
+      const shown = publicPostsOf(current, posts);
+      const kept =
+        shown.length > MAX_POSTS_TO_PHONES
+          ? (phoneCapKeep(current) === 'top' ? shown.slice(0, MAX_POSTS_TO_PHONES) : shown.slice(-MAX_POSTS_TO_PHONES)).map((p) => p.id)
+          : null;
       const voteRows = await query<{ post_id: number; participant_id: number }>(
         db,
         `SELECT v.post_id, v.participant_id FROM post_votes v JOIN posts p ON p.id = v.post_id
-          WHERE p.run_id = ? AND p.slide_id IN (?)`,
-        [runId, postSlideIds],
+          WHERE p.run_id = ? AND p.slide_id IN (?)${kept ? ' AND (v.post_id IN (?) OR v.participant_id = p.participant_id)' : ''}`,
+        kept ? [runId, postSlideIds, kept] : [runId, postSlideIds],
       );
       for (const v of voteRows) {
         let set = votes.get(v.participant_id);
@@ -435,11 +442,19 @@ export function stripPost({ participantId: _p, ...post }: SnapshotPost): PostVie
 
 /** Beiträge, die öffentlich sichtbar sind (Beamer und Publikum). */
 export function publicPosts(snap: Snapshot): SnapshotPost[] {
-  const slide = snap.current;
-  if (!slide) return [];
-  const visible = snap.posts.filter((p) => p.status === 'visible' || (slide.type === 'qa' && p.status === 'answered'));
-  if (slide.type === 'qa' || (slide.type === 'brainstorm' && slide.config.allowVotes)) {
+  return snap.current ? publicPostsOf(snap.current, snap.posts) : [];
+}
+
+/** Nach Stimmen sortiert (Q&A, Brainstorming mit Abstimmen), sonst in zeitlicher Reihenfolge */
+const ranked = (slide: Slide) => slide.type === 'qa' || (slide.type === 'brainstorm' && slide.config.allowVotes);
+
+function publicPostsOf<T extends PostView>(slide: Slide, posts: T[]): T[] {
+  const visible = posts.filter((p) => p.status === 'visible' || (slide.type === 'qa' && p.status === 'answered'));
+  if (ranked(slide)) {
     return visible.sort((a, b) => Number(a.status === 'answered') - Number(b.status === 'answered') || byVotes(a, b));
   }
   return visible;
 }
+
+/** Welche Beiträge die Handys behalten, wenn es zu viele sind: die vordersten nach Rang, sonst die neuesten */
+export const phoneCapKeep = (slide: Slide): PhoneCapKeep => (ranked(slide) ? 'top' : 'newest');
