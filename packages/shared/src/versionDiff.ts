@@ -1,7 +1,6 @@
 import type { SlideSchedule } from './schedule.ts';
 import type { SlideType } from './slides.ts';
 import { sameValue } from './editing.ts';
-import { lcs } from './sync.ts';
 
 /**
  * Versionen einer Präsentation (Schnappschuss, wie ihn der Server speichert) und
@@ -65,6 +64,46 @@ function changedFields(a: VersionSlide, b: VersionSlide): string[] {
   return keys;
 }
 
+/**
+ * Folien, die ihre Reihenfolge behalten: die längste gemeinsame Teilfolge beider
+ * Listen (gleiche, eindeutige IDs), bei mehreren gleich langen die mit den frühesten
+ * Stellen in `prev`. Über die längste aufsteigende Teilfolge der Stellen in `next`
+ * in O(n log n) – eine LCS-Tabelle bräuchte n·m Speicher.
+ */
+function stableOrder(prev: number[], next: number[]): Set<number> {
+  const at = new Map(next.map((id, i) => [id, i]));
+  const pos = prev.map((id) => at.get(id)!);
+  const n = pos.length;
+  // longest[i] = Länge der längsten aufsteigenden Teilfolge, die bei i beginnt (von hinten:
+  // absteigende Folge der Stellen, `tails[k]` = größte Startstelle einer Folge der Länge k+1)
+  const longest = Array.from<number>({ length: n }).fill(0);
+  const tails: number[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const p = pos[i]!;
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (tails[mid]! > p) lo = mid + 1;
+      else hi = mid;
+    }
+    tails[lo] = p;
+    longest[i] = lo + 1;
+  }
+  // Von vorn: jede Stelle nehmen, die noch zu einer längsten Folge passt
+  const stay = new Set<number>();
+  let need = tails.length;
+  let last = -1;
+  for (let i = 0; i < n && need > 0; i++) {
+    if (longest[i] === need && pos[i]! > last) {
+      stay.add(prev[i]!);
+      last = pos[i]!;
+      need--;
+    }
+  }
+  return stay;
+}
+
 /** Was hat sich von `prev` zu `next` geändert? */
 export function diffVersions(prev: VersionSnapshot | null, next: VersionSnapshot): VersionDiff {
   if (!prev) return { initial: true, meta: [], slides: [] };
@@ -77,7 +116,7 @@ export function diffVersions(prev: VersionSnapshot | null, next: VersionSnapshot
   // Verschoben: gemeinsame Folien außerhalb der längsten gleich geordneten Folge
   const commonPrev = prev.slides.filter((s) => after.has(s.id)).map((s) => s.id);
   const commonNext = next.slides.filter((s) => before.has(s.id)).map((s) => s.id);
-  const stay = new Set(lcs(commonPrev, commonNext, (x, y) => x === y).map(([i]) => commonPrev[i]!));
+  const stay = stableOrder(commonPrev, commonNext);
 
   const slides: SlideChange[] = [];
   for (const s of next.slides) {

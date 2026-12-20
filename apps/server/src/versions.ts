@@ -40,6 +40,27 @@ import { SCHEDULE_COLUMNS, scheduleFromRow, scheduleValues, type ScheduleRow } f
 const AUTO_AFTER_MINUTES = 10;
 /** Unbenannte Versionen je Präsentation; benannte bleiben immer */
 const KEEP_UNNAMED = 50;
+/** Benannte Versionen je Präsentation – werden nie abgeräumt, deshalb begrenzt */
+const MAX_NAMED = 200;
+
+/**
+ * Darf noch eine Version einen Namen bekommen? Nur unter der Sperre der Präsentation
+ * aufrufen (`SELECT … FROM presentations … FOR UPDATE`), sonst zählen zwei gleichzeitige
+ * Anfragen dieselbe Lücke.
+ */
+async function ensureNamedRoom(conn: Conn, presentationId: number): Promise<void> {
+  const row = await one<{ n: number }>(
+    conn,
+    'SELECT COUNT(*) AS n FROM presentation_versions WHERE presentation_id = ? AND label IS NOT NULL',
+    [presentationId],
+  );
+  if (Number(row?.n ?? 0) >= MAX_NAMED) {
+    throw Object.assign(
+      new Error(`Diese Präsentation hat schon ${MAX_NAMED} benannte Versionen – mehr lassen sich nicht speichern`),
+      { statusCode: 409 },
+    );
+  }
+}
 
 export const VERSION_REASONS = ['auto', 'named', 'import', 'images', 'google', 'powerpoint', 'run', 'restore', 'delete'] as const;
 export type VersionReason = (typeof VERSION_REASONS)[number];
@@ -127,9 +148,13 @@ export async function snapshotVersion(
       [presentationId],
     );
     if (last && last.hash === hash) {
-      if (label && !last.label) await exec(conn, 'UPDATE presentation_versions SET label = ? WHERE id = ?', [label, last.id]);
+      if (label && !last.label) {
+        await ensureNamedRoom(conn, presentationId);
+        await exec(conn, 'UPDATE presentation_versions SET label = ? WHERE id = ?', [label, last.id]);
+      }
       if (!label || !last.label) return last.id;
     }
+    if (label) await ensureNamedRoom(conn, presentationId);
     // Wer seit der letzten Version bearbeitet hat
     const editors = (
       await query<{ username: string }>(
@@ -287,7 +312,8 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
 
   app.get('/api/presentations/:id/versions', view, async (request) => {
     const { id } = z.object({ id: z.coerce.number().int() }).parse(request.params);
-    const rows = await query<{
+    // Erst nur die Kopfdaten; die Schnappschüsse einzeln nachladen – höchstens zwei zugleich im Speicher
+    const allRows = await query<{
       id: number;
       created_at: Date;
       reason: VersionReason;
@@ -295,18 +321,33 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
       editors: string | null;
       slide_count: number;
       created_by: string | null;
-      data: string;
     }>(
       db,
-      `SELECT v.id, v.created_at, v.reason, v.label, v.editors, v.slide_count, u.username AS created_by, v.data
+      `SELECT v.id, v.created_at, v.reason, v.label, v.editors, v.slide_count, u.username AS created_by
          FROM presentation_versions v LEFT JOIN users u ON u.id = v.created_by
         WHERE v.presentation_id = ? ORDER BY v.created_at DESC, v.id DESC`,
       [id],
     );
-    // Jede Version gegen ihre Vorgängerin (die nächstältere) – für die Zeitleiste
-    const snapshots = rows.map((r) => json<VersionData>(r.data));
+    const loadSnapshot = async (versionId: number) => {
+      const row = await one<{ data: string }>(db, 'SELECT data FROM presentation_versions WHERE id = ?', [versionId]);
+      return row ? json<VersionData>(row.data) : null;
+    };
+    // Jede Version gegen ihre Vorgängerin (die nächstältere) – von alt nach neu, je Schritt nur zwei
+    // Stände; inzwischen abgeräumte Versionen fallen heraus
+    const rows: typeof allRows = [];
+    const changes: ReturnType<typeof summarize>[] = [];
+    let older: VersionData | null = null;
+    for (let i = allRows.length - 1; i >= 0; i--) {
+      const r = allRows[i]!;
+      const snapshot = await loadSnapshot(r.id);
+      if (!snapshot) continue;
+      rows.unshift(r);
+      changes.unshift(summarize(diffVersions(older, snapshot)));
+      older = snapshot;
+    }
     const now = await currentData(db, id);
-    const sinceLast = now && snapshots[0] ? diffVersions(snapshots[0], now) : null;
+    // `older` ist jetzt die neueste Version
+    const sinceLast = now && older ? diffVersions(older, now) : null;
     return {
       // Änderungen seit der letzten Version (oben in der Zeitleiste als „Aktueller Stand“)
       unsaved: !!sinceLast && (sinceLast.slides.length > 0 || sinceLast.meta.length > 0),
@@ -319,7 +360,7 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
         editors: r.editors ? json<string[]>(r.editors) : [],
         createdBy: r.created_by,
         slideCount: Number(r.slide_count),
-        changes: summarize(diffVersions(snapshots[i + 1] ?? null, snapshots[i]!)),
+        changes: changes[i]!,
       })),
     };
   });
@@ -484,8 +525,21 @@ export function versionRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits
   app.patch('/api/presentations/:id/versions/:vid', edit, async (request, reply) => {
     const { id, vid } = params.parse(request.params);
     const { label } = z.object({ label: labelInput.nullable() }).parse(request.body);
-    const result = await exec(db, 'UPDATE presentation_versions SET label = ? WHERE id = ? AND presentation_id = ?', [label, vid, id]);
-    if (result.affectedRows === 0) return reply.code(404).send({ error: 'Version nicht gefunden' });
+    const found = await transaction(db, async (conn) => {
+      // Sperre wie beim Speichern – sonst zählten zwei gleichzeitige Umbenennungen dieselbe Lücke
+      await exec(conn, 'SELECT id FROM presentations WHERE id = ? FOR UPDATE', [id]);
+      const version = await one<{ label: string | null }>(
+        conn,
+        'SELECT label FROM presentation_versions WHERE id = ? AND presentation_id = ? FOR UPDATE',
+        [vid, id],
+      );
+      if (!version) return false;
+      // Nur eine bisher unbenannte Version kommt neu dazu; Umbenennen und Entfernen gehen immer
+      if (label && !version.label) await ensureNamedRoom(conn, id);
+      await exec(conn, 'UPDATE presentation_versions SET label = ? WHERE id = ?', [label, vid]);
+      return true;
+    });
+    if (!found) return reply.code(404).send({ error: 'Version nicht gefunden' });
     edits.changed(id, { by: touchOf(request).client, who: touchOf(request).username, versions: true, slides: [] });
     return { ok: true };
   });
