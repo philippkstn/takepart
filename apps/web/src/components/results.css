@@ -240,19 +240,26 @@
   color: var(--ink-2);
   overflow-wrap: break-word;
 }
-/* Zoom des Wortes: beim Erscheinen aus dem Kleinen (gestaffelt nach Rang), bei jeder weiteren
-   Nennung kurz größer. Eigenes Element, weil motion die Schriftgröße am Wort selbst animiert. */
+/* Zoom des Wortes: beim Erscheinen aus dem Kleinen (gestaffelt nach Rang). Eigenes Element,
+   weil motion die Schriftgröße am Wort selbst animiert. Seine Klasse ändert sich nie – sonst
+   startete `cloud-in` neu, und das Wort verschwände kurz. */
 .cloud-zoom {
   display: inline-block;
   transform-origin: center;
   animation: cloud-in 600ms var(--ease-grow) both;
   animation-delay: calc(var(--i, 0) * 35ms);
 }
-.cloud-zoom.is-bump-a {
-  animation: cloud-bump-a 550ms var(--ease-grow);
+/* Erneute Nennung: kurzer Puls um die aktuelle Größe (inneres Element, Klassen aus useBump –
+   zwei Namen, damit jede Nennung neu startet; fällt die Klasse weg, läuft nichts nach). */
+.cloud-bump {
+  display: inline-block;
+  transform-origin: center;
 }
-.cloud-zoom.is-bump-b {
-  animation: cloud-bump-b 550ms var(--ease-grow);
+.cloud-bump.is-bump-a {
+  animation: cloud-bump-a 450ms var(--ease);
+}
+.cloud-bump.is-bump-b {
+  animation: cloud-bump-b 450ms var(--ease);
 }
 @keyframes cloud-in {
   from {
@@ -261,13 +268,19 @@
   }
 }
 @keyframes cloud-bump-a {
-  40% {
-    transform: scale(1.35);
+  45% {
+    transform: scale(1.15);
   }
 }
 @keyframes cloud-bump-b {
-  40% {
-    transform: scale(1.35);
+  45% {
+    transform: scale(1.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cloud-zoom,
+  .cloud-bump {
+    animation: none !important;
   }
 }
 .cloud-word.is-top {
