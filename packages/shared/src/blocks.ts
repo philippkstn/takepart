@@ -1062,6 +1062,15 @@ export function blockSlides(block: SlideBlock, board?: string, context: BlockCon
 /** Wand für Fragen und Themen, die jederzeit vom Handy aus abgelegt werden können */
 export const PARKING_BOARD = 'Parkplatz';
 
+/** Beitritt zu Beginn (Startfolien und Vorlagen): Code, QR-Code und wer schon da ist */
+export const JOIN_SLIDE: BlockSlide = {
+  type: 'join',
+  config: { title: 'Gleich geht’s los.', body: 'Mach schon mal mit – auf dem Handy oder im Browser.', style: 'welcome' },
+  notes:
+    'Läuft, während alle ankommen. Unten erscheint für jede Person, die beitritt, ein Kreis. Wer schon dabei ist, ist bei den ersten Fragen gleich mit.',
+  schedule: { plannedMinutes: 5 },
+};
+
 /**
  * Startfolien einer neuen Präsentation („Mit Startfolien“): das Gerüst eines
  * Workshops – Ankommen, Parkplatz, wer ist da, Erwartungen; am Ende Vorsatz,
@@ -1070,12 +1079,7 @@ export const PARKING_BOARD = 'Parkplatz';
  * Zugleich die Vorlage „Workshop-Gerüst“ (`templates.ts`).
  */
 export const STARTER_SLIDES: BlockSlide[] = [
-  {
-    type: 'content',
-    config: { title: 'Gleich geht’s los.', body: 'Mach schon mal mit: Link öffnen oder QR-Code scannen.', showJoin: true },
-    notes: 'Läuft, während alle ankommen. Wer schon beigetreten ist, ist bei den ersten Fragen gleich dabei.',
-    schedule: { plannedMinutes: 5 },
-  },
+  JOIN_SLIDE,
   {
     type: 'board',
     config: {

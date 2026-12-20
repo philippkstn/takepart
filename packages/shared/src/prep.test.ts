@@ -346,6 +346,27 @@ describe('Vorlagen für neue Präsentationen', () => {
     for (const t of TEMPLATES) expectChained(t.slides, t.id);
   });
 
+  /*
+   * Fehlerfälle:
+   * - Vorlage ohne Beitritts-Folie – der Beamer zeigt nirgends groß Code und QR-Code
+   * - Beitritt nur als Textfolie mit „Beitritt anzeigen“ (alte Form) statt Folientyp `join`
+   * - Beitritt zusätzlich zu einer solchen Textfolie (doppelt) oder zwei Beitritts-Folien
+   * - Beitritt erst mitten im Ablauf (nach den ersten zwei Folien), wenn die ersten Fragen schon laufen
+   * - Vorlage ohne Feedback-Folie oder Feedback nur in der ersten Hälfte
+   */
+  it('beginnen mit genau einem Beitritt und enden mit Feedback', () => {
+    for (const t of TEMPLATES) {
+      const types = t.slides.map((s) => s.type);
+      const joins = types.flatMap((type, i) => (type === 'join' ? [i] : []));
+      expect(joins.length, `${t.id}: Beitritts-Folien`).toBe(1);
+      expect(joins[0], `${t.id}: Beitritt am Anfang`).toBeLessThan(2);
+      const oldJoins = t.slides.filter((s) => s.type === 'content' && parseConfig('content', s.config).showJoin);
+      expect(oldJoins.length, `${t.id}: Textfolie mit Beitritt`).toBe(0);
+      const lastFeedback = types.lastIndexOf('feedback');
+      expect(lastFeedback, `${t.id}: Feedback in der zweiten Hälfte`).toBeGreaterThanOrEqual(types.length / 2);
+    }
+  });
+
   it('„Mit Startfolien“ (alt) ist das Workshop-Gerüst, „Leer beginnen“ hat keine Folien, Unbekanntes wird abgelehnt', () => {
     expect(resolveTemplate({ template: true })?.id).toBe(DEFAULT_TEMPLATE_ID);
     expect(resolveTemplate({})?.id).toBe(DEFAULT_TEMPLATE_ID);

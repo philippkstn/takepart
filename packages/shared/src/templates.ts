@@ -1,4 +1,4 @@
-import { batchSlides, EXPECTATIONS_BOARD, PARKING_BOARD, STARTER_SLIDES, type BatchSlide, type BlockSlide } from './blocks.ts';
+import { batchSlides, EXPECTATIONS_BOARD, JOIN_SLIDE, PARKING_BOARD, STARTER_SLIDES, type BatchSlide, type BlockSlide } from './blocks.ts';
 import { slidePlannedMinutes } from './schedule.ts';
 
 /**
@@ -25,13 +25,6 @@ export interface PresentationTemplate {
 export const BLANK_TEMPLATE_ID = 'leer';
 /** Vorlage für `template: true` (früher „Mit Startfolien“) */
 export const DEFAULT_TEMPLATE_ID = 'workshop';
-
-const join: BlockSlide = {
-  type: 'content',
-  config: { title: 'Gleich geht’s los.', body: 'Mach schon mal mit: Link öffnen oder QR-Code scannen.', showJoin: true },
-  notes: 'Läuft, während alle ankommen. Wer schon beigetreten ist, ist bei den ersten Fragen gleich dabei.',
-  schedule: { plannedMinutes: 5 },
-};
 
 const thanks = (body = 'Schön, dass du dabei warst.'): BlockSlide => ({
   type: 'content',
@@ -89,11 +82,11 @@ export const TEMPLATES: PresentationTemplate[] = [
     audience: 'Teams nach einem Sprint, Projektabschnitt oder Quartal',
     slides: [
       {
-        type: 'content',
+        type: 'join',
         config: {
           title: 'Retrospektive',
-          body: 'Wir gehen davon aus, dass alle nach bestem Wissen und mit den Möglichkeiten gearbeitet haben, die sie hatten.\n\nMach mit: Link öffnen oder QR-Code scannen.',
-          showJoin: true,
+          body: 'Wir gehen davon aus, dass alle nach bestem Wissen und mit den Möglichkeiten gearbeitet haben, die sie hatten.',
+          style: 'welcome',
         },
         notes:
           'Grundhaltung der Retro vorlesen: Es geht um das Wie, nicht um Schuld. Zeitraum klar benennen, auf den wir zurückblicken. Ergebnisse der letzten Retro kurz zeigen, falls vorhanden.',
@@ -175,7 +168,7 @@ export const TEMPLATES: PresentationTemplate[] = [
     description: 'Ziele klären, Hoffnungen und Bedenken sammeln, Risiken einschätzen und erste Schritte vereinbaren.',
     audience: 'Projektteams und Beteiligte zum Start eines Vorhabens',
     slides: [
-      join,
+      JOIN_SLIDE,
       parking(),
       {
         type: 'wordcloud',
@@ -306,7 +299,7 @@ export const TEMPLATES: PresentationTemplate[] = [
     description: 'Zwei Lernblöcke mit Quizfragen und Rangliste, eine Übung, Pause, offene Fragen und Vorher-Nachher-Vergleich.',
     audience: 'Trainings, Einführungen und Unterweisungen',
     slides: [
-      join,
+      JOIN_SLIDE,
       {
         type: 'scale',
         config: { question: 'Wie sicher fühlst du dich heute mit dem Thema?', max: 5, minLabel: 'unsicher', maxLabel: 'sehr sicher' },
@@ -431,7 +424,7 @@ export const TEMPLATES: PresentationTemplate[] = [
     description: 'Ein Vortrag mit Fragen, die das Publikum jederzeit stellen kann, einer Fragerunde am Ende und kurzem Feedback.',
     audience: 'Vorträge, Keynotes und Info-Veranstaltungen',
     slides: [
-      join,
+      JOIN_SLIDE,
       {
         type: 'qa',
         config: {
@@ -473,7 +466,7 @@ export const TEMPLATES: PresentationTemplate[] = [
       },
       {
         type: 'feedback',
-        config: { question: 'Wie hat dir der Vortrag gefallen?', withComment: true },
+        config: { question: 'Wie hat dir der Vortrag gefallen?', withComment: true, commentLabel: 'Was nimmst du mit?' },
         notes: 'Feedback läuft, während die letzten Fragen beantwortet werden.',
         schedule: { plannedMinutes: 2 },
       },
@@ -486,7 +479,7 @@ export const TEMPLATES: PresentationTemplate[] = [
     description: 'Ideen allein sammeln, gemeinsam zu Themen bündeln, punkten und die Top 3 mit Verantwortlichen festhalten.',
     audience: 'Teams, die Lösungen für eine konkrete Frage suchen',
     slides: [
-      join,
+      JOIN_SLIDE,
       parking(),
       {
         type: 'wordcloud',
@@ -567,7 +560,7 @@ export const TEMPLATES: PresentationTemplate[] = [
     description: 'Vorhaben sammeln, bündeln, nach Nutzen und Aufwand in einer Matrix einschätzen und die Prioritäten festhalten.',
     audience: 'Leitungsteams und Gremien, die entscheiden müssen, was zuerst kommt',
     slides: [
-      join,
+      JOIN_SLIDE,
       parking(),
       {
         type: 'content',
@@ -667,7 +660,7 @@ export const TEMPLATES: PresentationTemplate[] = [
     description: 'Neue Kolleginnen und Kollegen lernen sich in kleinen Gruppen kennen, testen ihr Wissen und sagen, was sie brauchen.',
     audience: 'Einstiegstage, neue Teams und Netzwerktreffen',
     slides: [
-      join,
+      JOIN_SLIDE,
       {
         type: 'qa',
         config: {
