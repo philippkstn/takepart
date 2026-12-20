@@ -9,9 +9,11 @@ import {
   type SignalEntry,
   type SignalKind,
 } from '@slides/shared';
-import { Check, Dices, Download, Eye, EyeOff, RotateCcw, Users } from 'lucide-react';
+import { Check, Dices, Download, Eye, EyeOff, RotateCcw, UserMinus, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useToast } from '../../components/ui.tsx';
+import { useConfirm } from '../../components/ConfirmDialog.tsx';
+import { BusyIcon, useToast } from '../../components/ui.tsx';
+import { api, errorMessage } from '../../lib/api.ts';
 import { useServerNow } from '../../lib/serverNow.ts';
 import './moderation.css';
 
@@ -216,11 +218,66 @@ const STATUS_HINT: Record<PresenceStatus, string> = {
  * Teilnehmende mit aktiv/inaktiv/getrennt, filter- und durchsuchbar. Gibt es freigegebene
  * Unterlagen, steht bei jeder Person, wie viele Einträge sie geöffnet hat.
  */
-export function ParticipantList({ view, offset, compact = false }: { view: HostView; offset: number; compact?: boolean }) {
+/**
+ * „Unbekannte entfernen“: Einträge ohne Namen, ohne Beiträge und ohne Verbindung löschen – etwa
+ * massenhaft per Skript angelegte. Echte Geräte treten beim nächsten Verbinden von selbst neu bei.
+ */
+function RemoveUnknown({ runId, count }: { runId: number; count: number }) {
+  const confirm = useConfirm();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    const ok = await confirm({
+      title: `${count} unbekannte ${count === 1 ? 'Eintrag' : 'Einträge'} entfernen?`,
+      text: 'Gelöscht werden nur Einträge ohne Namen, ohne Antworten oder Beiträge und ohne Verbindung. Wer doch noch dabei ist, tritt beim nächsten Verbinden von selbst neu bei.',
+      confirmLabel: 'Entfernen',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const res = await api<{ removed?: number }>(`/api/runs/${runId}/command`, {
+        body: { action: 'unknown-remove' } satisfies HostCommand,
+      });
+      const n = res.removed ?? 0;
+      toast(n === 1 ? '1 Eintrag entfernt' : `${n} Einträge entfernt`);
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      className="btn btn-small"
+      onClick={remove}
+      disabled={busy}
+      title="Einträge ohne Namen, ohne Beiträge und ohne Verbindung löschen"
+    >
+      <BusyIcon busy={busy}>
+        <UserMinus />
+      </BusyIcon>{' '}
+      {busy ? 'Entferne …' : 'Unbekannte entfernen'} <span className="tabular">{count}</span>
+    </button>
+  );
+}
+
+export function ParticipantList({
+  view,
+  offset,
+  compact = false,
+  runId,
+}: {
+  view: HostView;
+  offset: number;
+  compact?: boolean;
+  /** Mit Durchführung: Knopf „Unbekannte entfernen“ */
+  runId?: number;
+}) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<PresenceStatus | null>(null);
   const now = useServerNow(offset, true, 30_000);
-  const { people, unnamed, simulated } = view.presence;
+  const { people, unnamed, simulated, removable } = view.presence;
   const counts: Record<PresenceStatus, number> = { active: 0, idle: 0, offline: 0 };
   for (const p of people) counts[p.status]++;
 
@@ -301,18 +358,25 @@ export function ParticipantList({ view, offset, compact = false }: { view: HostV
           )}
         </p>
       )}
+      {runId !== undefined && removable > 0 && (
+        <div className="actions">
+          <RemoveUnknown runId={runId} count={removable} />
+        </div>
+      )}
     </div>
   );
 }
 
 /** Teilnehmerzahl mit aufklappbarer Anwesenheitsliste (die ausführliche steht im Reiter „Teilnehmende“) */
-export function PresenceButton({ view, offset }: { view: HostView; offset: number }) {
+export function PresenceButton({ view, offset, runId }: { view: HostView; offset: number; runId: number }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => {
+      // Rückfrage aus der Liste („Unbekannte entfernen“) schließt sie nicht
+      if (e.target instanceof Element && e.target.closest('.confirm-backdrop')) return;
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const key = (e: KeyboardEvent) => {
@@ -342,7 +406,7 @@ export function PresenceButton({ view, offset }: { view: HostView; offset: numbe
       </button>
       {open && (
         <div className="presence-panel card" role="dialog" aria-label="Anwesenheit">
-          <ParticipantList view={view} offset={offset} compact />
+          <ParticipantList view={view} offset={offset} compact runId={runId} />
         </div>
       )}
     </span>

@@ -281,7 +281,7 @@ export default function ControlPage() {
         <SignalsBar view={view} offset={offset} command={command} />
         <HostToasts view={view} />
         <InboxButton view={view} command={command} />
-        <PresenceButton view={view} offset={offset} />
+        <PresenceButton view={view} offset={offset} runId={runId} />
         <DisplayStatus displays={view.displays} />
         <div className="row control-head-actions">
           {/* Beamer öffnen, Links und Einladung in einem Menü – die Kopfzeile bleibt einzeilig */}

@@ -30,7 +30,8 @@ import { networkHash } from './network.ts';
 import { loadRunState, saveRunState, withRunLock } from './runs.ts';
 import { placeLatecomer } from './teams.ts';
 import { pauseRoutes } from './pause.ts';
-import { addressKey, WindowCounter } from './joinGuard.ts';
+import { addressKey, NewEntryBudget, WindowCounter } from './joinGuard.ts';
+import { pruneStaleEntries } from './unknown.ts';
 import { effectiveQuiz, loadSlides } from './snapshot.ts';
 
 /**
@@ -45,8 +46,25 @@ const MAX_POSTS_PER_SLIDE = 20;
 const MAX_GROUPS_PER_BOARD = 20;
 /** Alle Gruppen je Wand und Durchführung, egal von wem (ON DELETE SET NULL setzt so nichts zurück) */
 const MAX_BOARD_GROUPS = 300;
-/** Schutz vor massenhaft angelegten Teilnehmenden (z. B. per Skript) */
+/**
+ * Schutz vor massenhaft angelegten Teilnehmenden (z. B. per Skript). Gezählt werden nur Einträge mit
+ * Namen oder mindestens einer Verbindung (`connected_at`) – per Skript angelegte, nie verbundene
+ * Tokens blockieren so keine echten Gäste. Ab dieser Zahl aller Zeilen räumt der Beitritt alte, nie
+ * verbundene Einträge ohne Spuren (`pruneStaleEntries`, höchstens alle PRUNE_EVERY_MS je Durchführung).
+ */
 const MAX_PARTICIPANTS_PER_RUN = 5000;
+/** Harte Grenze aller Zeilen je Durchführung (auch nie verbundene) – damit die Tabelle nicht unbegrenzt wächst */
+const MAX_ENTRIES_PER_RUN = 20_000;
+const PRUNE_EVERY_MS = 30_000;
+const lastPrune = new Map<number, number>();
+/**
+ * Neue Einträge je Netz (`addressKey`) und Durchführung: 300 in einer gleitenden Minute. Der
+ * schlimmste echte Fall ist ein Saal mit 300 Personen hinter einer Firmen-IP, die in der ersten
+ * Minute beitreten – das passt ganz hinein. Wer darüber liegt, bekommt 429 mit `retryAfter` (Zeit
+ * bis wieder Platz ist, höchstens 30 s) und `joinRun` versucht es von selbst erneut. Wiederkommen
+ * mit gültigem Token zählt nicht. Nur im Speicher, höchstens 20.000 Schlüssel.
+ */
+const newEntries = new NewEntryBudget({ limit: 300, windowMs: 60_000, parts: 12, maxKeys: 20_000 });
 /** Codes durchprobieren bremsen: falsche Codes pro Adresse (IPv4 genau, IPv6 je /64, `addressKey`) und Zeitfenster */
 const MAX_FAILED_JOINS = 30;
 const FAILED_JOIN_WINDOW_MS = 10 * 60 * 1000;
@@ -107,16 +125,24 @@ export interface Participant {
   id: number;
   runId: number;
   name: string | null;
+  /** Schon einmal per WebSocket verbunden (`connected_at`) */
+  connected: boolean;
 }
 
 export async function participantByToken(db: Db, token: string | undefined): Promise<Participant | null> {
   if (!token || token.length !== 32) return null;
-  const row = await one<{ id: number; run_id: number; name: string | null }>(
+  const row = await one<{ id: number; run_id: number; name: string | null; connected: number }>(
     db,
-    'SELECT p.id, p.run_id, p.name FROM participants p JOIN runs r ON r.id = p.run_id WHERE p.token = ? AND r.ended_at IS NULL',
+    `SELECT p.id, p.run_id, p.name, p.connected_at IS NOT NULL AS connected
+       FROM participants p JOIN runs r ON r.id = p.run_id WHERE p.token = ? AND r.ended_at IS NULL`,
     [token],
   );
-  return row ? { id: row.id, runId: row.run_id, name: row.name } : null;
+  return row ? { id: row.id, runId: row.run_id, name: row.name, connected: !!Number(row.connected) } : null;
+}
+
+/** Erste Verbindung eines Eintrags merken – erst ab dann zählt er gegen MAX_PARTICIPANTS_PER_RUN */
+export async function markConnected(db: Db, p: Participant) {
+  if (!p.connected) await exec(db, 'UPDATE participants SET connected_at = UTC_TIMESTAMP(3) WHERE id = ? AND connected_at IS NULL', [p.id]);
 }
 
 export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, netKey: Buffer) {
@@ -189,8 +215,37 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
         return reply.code(404).send({ error: 'Diesen Code gibt es nicht (mehr)' });
       }
 
-      const count = await one<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM participants WHERE run_id = ?', [run.id]);
-      if (Number(count?.n ?? 0) >= MAX_PARTICIPANTS_PER_RUN) {
+      // Neue Einträge je Netz begrenzen – geprüft und gezählt ohne `await` dazwischen
+      const wait = newEntries.take(`${run.id}:${address}`, Date.now());
+      if (wait > 0) {
+        const seconds = Math.min(30, Math.ceil(wait / 1000));
+        return reply
+          .code(429)
+          .header('Retry-After', String(seconds))
+          .send({ error: 'Gerade treten sehr viele aus diesem Netz bei – bitte einen Moment warten', retryAfter: seconds });
+      }
+      const counts = async () => {
+        const row = await one<{ n: number; counted: number | string | null }>(
+          db,
+          'SELECT COUNT(*) AS n, SUM(name IS NOT NULL OR connected_at IS NOT NULL) AS counted FROM participants WHERE run_id = ?',
+          [run.id],
+        );
+        return { total: Number(row?.n ?? 0), counted: Number(row?.counted ?? 0) };
+      };
+      let n = await counts();
+      if (n.total >= MAX_PARTICIPANTS_PER_RUN && n.counted < MAX_PARTICIPANTS_PER_RUN) {
+        const now = Date.now();
+        if (now - (lastPrune.get(run.id) ?? 0) >= PRUNE_EVERY_MS || n.total >= MAX_ENTRIES_PER_RUN) {
+          lastPrune.delete(run.id);
+          lastPrune.set(run.id, now);
+          // Nur zuletzt benutzte Durchführungen merken
+          if (lastPrune.size > 1000) lastPrune.delete(lastPrune.keys().next().value!);
+          // Erst nur nie verbundene älter als 10 Minuten; an der harten Grenze schon ab 1 Minute
+          const minutes = n.total >= MAX_ENTRIES_PER_RUN ? 1 : 10;
+          if ((await pruneStaleEntries(db, run.id, [...live.connectedIds(run.id)], minutes)) > 0) n = await counts();
+        }
+      }
+      if (n.counted >= MAX_PARTICIPANTS_PER_RUN || n.total >= MAX_ENTRIES_PER_RUN) {
         return reply.code(503).send({ error: 'Diese Präsentation ist voll' });
       }
       const token = randomBytes(24).toString('base64url');

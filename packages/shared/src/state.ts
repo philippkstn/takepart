@@ -412,6 +412,8 @@ export const hostCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('turns-go'), index: z.number().int().min(0).nullable() }),
   z.object({ action: z.literal('turns-show'), visible: z.boolean() }),
   z.object({ action: z.literal('turns-clear') }),
+  /** Einträge ohne Namen, ohne Beiträge und ohne Verbindung löschen („Unbekannte entfernen“) */
+  z.object({ action: z.literal('unknown-remove') }),
 ]);
 export type HostCommand = z.infer<typeof hostCommand>;
 

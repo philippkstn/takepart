@@ -41,6 +41,7 @@ import { loadTeamTags } from './teams.ts';
 import { loadSchedule } from './schedule.ts';
 import { loadSections } from './sections.ts';
 import { loadSkipped } from './skipped.ts';
+import { unknownEntryIds } from './unknown.ts';
 
 /**
  * Alles, was für die Ansichten einer Durchführung gebraucht wird – einmal pro
@@ -104,6 +105,8 @@ export interface Snapshot {
   downloadRows: DownloadRow[];
   /** Alle Teilnehmenden der Durchführung, auch ohne Namen */
   participantTotal: number;
+  /** Einträge ohne Namen und ohne Spuren (`unknownEntryIds`) – nur fürs Steuerpult („Unbekannte entfernen“) */
+  unknownIds?: number[];
   /** Gruppen bilden: Kennzeichnung je Person (auch von früheren Gruppen-Folien übernommen) */
   teamTags: Map<number, number | null>;
   leaderboard: LeaderboardEntry[];
@@ -364,6 +367,8 @@ export async function loadSnapshot(db: Conn, runId: number): Promise<Snapshot | 
     fakeIds,
     downloadRows,
     participantTotal: Number(total?.n ?? 0),
+    // Nur abfragen, wenn es überhaupt Einträge ohne Namen gibt
+    unknownIds: Number(total?.n ?? 0) > names.size ? await unknownEntryIds(db, runId) : [],
     teamTags: current?.type === 'teams' ? await loadTeamTags(db, runId, current.id) : new Map(),
     leaderboard: ranking,
     counts,

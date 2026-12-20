@@ -64,6 +64,7 @@ import type { LiveHub } from './live.ts';
 import { computeResults, effectiveQuiz, loadSlides, sentenceText } from './snapshot.ts';
 import { loadSchedule } from './schedule.ts';
 import { loadSkipped } from './skipped.ts';
+import { removeUnknown, stateParticipantIds } from './unknown.ts';
 
 /** Befehle pro Durchführung nacheinander ausführen (ein Prozess, kein DB-Lock nötig). */
 const locks = new Map<number, Promise<unknown>>();
@@ -135,7 +136,12 @@ async function stepsWithPodium(db: Db, runId: number, slides: readonly Slide[]):
  * solange gültig – das geteilte Fotoprotokoll. Auch beim späteren Wiederverbinden (`app.ts`).
  */
 export async function endedLinks(db: Db, runId: number): Promise<EndedLinks> {
-  const run = await one<{ handout_token: string | null; protocol_token: string | null; protocol_names: number; protocol_expires: Date | null }>(
+  const run = await one<{
+    handout_token: string | null;
+    protocol_token: string | null;
+    protocol_names: number;
+    protocol_expires: Date | null;
+  }>(
     db,
     `SELECT r.handout_token, r.protocol_token, r.protocol_names, r.protocol_expires
        FROM runs r JOIN presentations p ON p.id = r.presentation_id
@@ -462,6 +468,7 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     const parsed = hostCommand.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Ungültiger Befehl' });
     const cmd = parsed.data;
+    let removed: number | undefined;
     try {
       await withRunLock(id, async () => {
         const run = await loadRunState(db, id);
@@ -469,6 +476,14 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
         if (run.ended) throw new CommandError('Diese Durchführung ist beendet');
         const slides = await loadSlides(db, run.presentationId);
 
+        if (cmd.action === 'unknown-remove') {
+          // Verbundene und Personen im Live-Zustand (Handzeichen, Pause, Hilferuf) bleiben
+          const keep = new Set([...live.connectedIds(id), ...stateParticipantIds(run.state)]);
+          const result = await removeUnknown(db, id, keep);
+          for (const pid of result.ids) live.forget(id, pid);
+          removed = result.removed;
+          return;
+        }
         if (cmd.action === 'post-status') {
           const result = await exec(db, 'UPDATE posts SET status = ? WHERE id = ? AND run_id = ?', [cmd.status, cmd.postId, id]);
           if (result.affectedRows === 0) throw new CommandError('Beitrag nicht gefunden');
@@ -631,7 +646,7 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
       throw err;
     }
     live.notify(id, true);
-    return { ok: true };
+    return { ok: true, ...(removed !== undefined && { removed }) };
   });
 
   app.post('/api/runs/:id/end', ownRun, async (request) => {

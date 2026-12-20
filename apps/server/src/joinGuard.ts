@@ -65,3 +65,54 @@ export class WindowCounter {
     return sum;
   }
 }
+
+/**
+ * Neue Teilnehmer-Einträge je Schlüssel (Durchführung + Netz) in einem gleitenden Fenster aus
+ * `parts` Teilen. `take` nimmt einen Platz (0) oder nennt die Millisekunden, bis wieder einer
+ * frei ist – Abgewiesene zählen nicht. Nur im Speicher, höchstens `maxKeys` Schlüssel: zuerst
+ * fallen abgelaufene, sonst die am längsten unbenutzten heraus.
+ */
+export class NewEntryBudget {
+  private readonly limit: number;
+  private readonly parts: number;
+  private readonly partMs: number;
+  private readonly maxKeys: number;
+  /** Einfügereihenfolge = zuletzt benutzt; je Schlüssel [Teil, Anzahl] aufsteigend */
+  private readonly keys = new Map<string, [number, number][]>();
+  private last = 0;
+
+  constructor(opts: { limit: number; windowMs: number; parts: number; maxKeys: number }) {
+    this.limit = opts.limit;
+    this.parts = opts.parts;
+    this.partMs = opts.windowMs / opts.parts;
+    this.maxKeys = opts.maxKeys;
+  }
+
+  get size(): number {
+    return this.keys.size;
+  }
+
+  take(key: string, now: number): number {
+    this.last = Math.max(this.last, now);
+    const part = Math.floor(this.last / this.partMs);
+    const live = (this.keys.get(key) ?? []).filter(([p]) => p > part - this.parts);
+    this.keys.delete(key);
+    if (this.keys.size >= this.maxKeys) this.evict(part);
+    this.keys.set(key, live);
+    const used = live.reduce((n, [, c]) => n + c, 0);
+    if (used >= this.limit) return Math.max(1, (live[0]![0] + this.parts) * this.partMs - this.last);
+    const tail = live[live.length - 1];
+    if (tail && tail[0] === part) tail[1]++;
+    else live.push([part, 1]);
+    return 0;
+  }
+
+  /** Vorn abgelaufene Schlüssel entfernen; ist der vorderste noch frisch, nur ihn */
+  private evict(part: number) {
+    for (const [key, entries] of this.keys) {
+      const expired = entries.every(([p]) => p <= part - this.parts);
+      this.keys.delete(key);
+      if (!expired || this.keys.size < this.maxKeys) break;
+    }
+  }
+}

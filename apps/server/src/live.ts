@@ -36,6 +36,12 @@ const PING_MS = 25_000;
 /** Obergrenzen gegen das massenhafte Öffnen von Verbindungen */
 const MAX_CONNECTIONS_PER_RUN = 6000;
 const MAX_CONNECTIONS_PER_PARTICIPANT = 5;
+/**
+ * Handy-Verbindungen je Netz (`addressKey`: IPv4 genau, IPv6 je /64) und Durchführung – sonst füllte
+ * ein einziges Netz mit vielen Tokens die Obergrenze der Durchführung. 1500 = 300 Personen hinter
+ * einer Firmen-IP mit je 5 Verbindungen (mehrere Tabs).
+ */
+const MAX_CONNECTIONS_PER_NETWORK = 1500;
 /** Laserpointer & Zeichnen: Obergrenzen gegen Überlastung */
 const INK_MAX_MESSAGES_PER_SECOND = 80;
 const INK_MAX_STROKES = 300;
@@ -75,6 +81,8 @@ type Client =
       ws: WebSocket;
       role: 'participant';
       participantId: number;
+      /** Netz des Geräts (`addressKey`) für die Obergrenze je Netz */
+      net: string;
       alive: boolean;
       /** Tab verdeckt (Page Visibility) – bekommt dann keine Zeichnungen, beim Zurückkehren den Stand */
       hidden?: boolean;
@@ -217,6 +225,13 @@ export class LiveHub {
   connected(runId: number, participantId: number): boolean {
     for (const c of this.rooms.get(runId)?.clients ?? []) if (c.role === 'participant' && c.participantId === participantId) return true;
     return false;
+  }
+
+  /** Alle Teilnehmer-IDs mit offener Verbindung */
+  connectedIds(runId: number): Set<number> {
+    const ids = new Set<number>();
+    for (const c of this.rooms.get(runId)?.clients ?? []) if (c.role === 'participant') ids.add(c.participantId);
+    return ids;
   }
 
   /**
@@ -374,8 +389,13 @@ export class LiveHub {
     if (room.clients.size >= MAX_CONNECTIONS_PER_RUN) return false;
     if (client.role === 'participant') {
       let own = 0;
-      for (const c of room.clients) if (c.role === 'participant' && c.participantId === client.participantId) own++;
-      if (own >= MAX_CONNECTIONS_PER_PARTICIPANT) return false;
+      let net = 0;
+      for (const c of room.clients) {
+        if (c.role !== 'participant') continue;
+        if (c.participantId === client.participantId) own++;
+        if (c.net === client.net) net++;
+      }
+      if (own >= MAX_CONNECTIONS_PER_PARTICIPANT || net >= MAX_CONNECTIONS_PER_NETWORK) return false;
     }
     room.clients.add(client);
     if (client.role === 'participant') room.left.delete(client.participantId);
@@ -680,7 +700,10 @@ export class LiveHub {
             view: participantView(snap, c.participantId, (shared ??= participantShared(snap))),
           } satisfies ServerMessage);
         } else if (c.role === 'display') {
-          msg = display ??= JSON.stringify({ type: 'view', view: displayView(snap, participants, rejoin, participantIds) } satisfies ServerMessage);
+          msg = display ??= JSON.stringify({
+            type: 'view',
+            view: displayView(snap, participants, rejoin, participantIds),
+          } satisfies ServerMessage);
         } else {
           msg = host ??= JSON.stringify({
             type: 'view',

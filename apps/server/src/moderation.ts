@@ -26,6 +26,7 @@ import { PARTICIPANT_HEADER, participantByToken } from './participants.ts';
 import { loadRunState, withRunLock } from './runs.ts';
 import type { Snapshot } from './snapshot.ts';
 import { teamName } from './teams.ts';
+import { stateParticipantIds } from './unknown.ts';
 
 /**
  * Werkzeuge für die Moderation: Handzeichen der Teilnehmenden, Zufallsauswahl
@@ -129,7 +130,9 @@ export interface PresenceConnections {
  * Steuerpult nicht (die Zufallsauswahl läuft auf dem Server).
  */
 export function presenceView(snap: Snapshot, live: PresenceConnections): PresenceView {
-  return presenceOf({ names: snap.names, total: snap.participantTotal, fakeIds: snap.fakeIds, ...live });
+  const inState = stateParticipantIds(snap.run.state);
+  const unknown = (snap.unknownIds ?? []).filter((id) => !inState.has(id));
+  return presenceOf({ names: snap.names, total: snap.participantTotal, fakeIds: snap.fakeIds, ...live, unknown });
 }
 
 /* ───────────── Teilnehmer-Route ───────────── */

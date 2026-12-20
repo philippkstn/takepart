@@ -561,8 +561,16 @@ export const migrations: Migration[] = [
     // Übernehmen per Name nur aus demselben Netz: HMAC des Netzes (IPv4 ganz, IPv6 /64), nie die Adresse;
     // von der Moderation angelegte Personen (ohne Gerät) markiert, damit sie übernehmbar bleiben
     name: '027_participant_network',
+    statements: ['ALTER TABLE participants ADD COLUMN net_hash VARBINARY(32) NULL, ADD COLUMN host_added TINYINT(1) NOT NULL DEFAULT 0'],
+  },
+  {
+    // Erste Verbindung eines Eintrags: Nur Einträge mit Namen oder Verbindung zählen gegen die
+    // Obergrenze je Durchführung – per Skript angelegte, nie verbundene blockieren niemanden.
+    // Bestehende Einträge offener Durchführungen gelten als verbunden (Einspielen mitten im Vortrag).
+    name: '028_participant_connected',
     statements: [
-      'ALTER TABLE participants ADD COLUMN net_hash VARBINARY(32) NULL, ADD COLUMN host_added TINYINT(1) NOT NULL DEFAULT 0',
+      'ALTER TABLE participants ADD COLUMN connected_at DATETIME(3) NULL',
+      'UPDATE participants SET connected_at = created_at WHERE run_id IN (SELECT id FROM runs WHERE ended_at IS NULL)',
     ],
   },
 ];

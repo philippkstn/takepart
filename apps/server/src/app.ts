@@ -24,7 +24,8 @@ import { noteRoutes } from './notes.ts';
 import { addinPageKind, contentSecurityPolicy, officeRoutes } from './office.ts';
 import { addinRoutes } from './addin.ts';
 import { networkKey } from './network.ts';
-import { participantByToken, participantRoutes } from './participants.ts';
+import { addressKey } from './joinGuard.ts';
+import { markConnected, participantByToken, participantRoutes } from './participants.ts';
 import { moderationRoutes } from './moderation.ts';
 import { taskRoutes } from './tasks.ts';
 import { breakoutRoutes } from './breakout.ts';
@@ -264,8 +265,17 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
         socket.send(JSON.stringify({ type: 'ended', ...(await endedLinks(db, ended.run_id)) } satisfies ServerMessage));
         return socket.close(1000, 'Beendet');
       }
-      const client = { ws: socket, role: 'participant' as const, participantId: p.id, alive: true, hidden: false };
+      const client = {
+        ws: socket,
+        role: 'participant' as const,
+        participantId: p.id,
+        net: addressKey(request.ip),
+        alive: true,
+        hidden: false,
+      };
       if (!live.attach(p.runId, client)) return reject(1013, 'Zu viele Verbindungen');
+      // Erst ab der ersten Verbindung zählt der Eintrag gegen die Obergrenze der Durchführung
+      markConnected(db, p).catch((err: unknown) => request.log.warn({ err }, 'Verbindung nicht vermerkt'));
       // Handys melden nur, ob ihr Tab sichtbar ist (Laserpointer/Zeichnungen nur an sichtbare)
       listen((raw) => live.participantMessage(p.runId, client, raw));
       return;

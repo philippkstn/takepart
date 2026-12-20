@@ -48,11 +48,15 @@ function activityKey(view: ParticipantView): string {
 export default function ParticipantPage({ code }: { code: string }) {
   const [token, setToken] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
+  // Frisch beigetretenes Token: bis die Verbindung dafür startet, steht `status` noch auf „rejected“
+  const [awaiting, setAwaiting] = useState<string | null>(null);
 
   const join = useCallback(async () => {
     setJoinError(null);
     try {
-      setToken(await joinRun(code));
+      const next = await joinRun(code);
+      setAwaiting(next);
+      setToken(next);
     } catch (err) {
       // Code beendet, aber dieses Gerät war dabei: mit dem gemerkten Token verbinden – der Server
       // antwortet mit „beendet“ und den Links zum Nachlesen (Fotoprotokoll, Freigabe)
@@ -73,14 +77,7 @@ export default function ParticipantPage({ code }: { code: string }) {
     [code],
   );
 
-  const {
-    view,
-    status,
-    offset,
-    ink,
-    send,
-    ended,
-  } = useLive<ParticipantView>(token ? `token=${encodeURIComponent(token)}` : null);
+  const { view, status, offset, ink, send, ended } = useLive<ParticipantView>(token ? `token=${encodeURIComponent(token)}` : null);
   // Sichtbarkeit melden: Verdeckte Tabs bekommen keine Zeichnungen, beim Zurückkehren den Stand
   const open = status === 'open';
   useEffect(() => {
@@ -90,6 +87,33 @@ export default function ParticipantPage({ code }: { code: string }) {
     document.addEventListener('visibilitychange', report);
     return () => document.removeEventListener('visibilitychange', report);
   }, [open, send]);
+  // Abgelehnt (4xxx) heißt: Token unbekannt – beendete Durchführungen schicken stattdessen „ended“.
+  // Die Moderation kann Einträge ohne Namen und ohne Beiträge entfernen („Unbekannte entfernen“),
+  // auch von Handys im Standby: dann einmal je Token neu beitreten statt „beendet“ zu zeigen.
+  const [tried, setTried] = useState<ReadonlySet<string>>(() => new Set());
+  const [rejoinPending, setRejoinPending] = useState(false);
+  useEffect(() => {
+    if (status !== 'rejected') setAwaiting(null);
+  }, [status]);
+  const canRejoin = status === 'rejected' && !!token && token !== awaiting && !rejoinPending && !tried.has(token) && tried.size < 3;
+  const rejoining = status === 'rejected' && (canRejoin || rejoinPending || (!!token && token === awaiting));
+  useEffect(() => {
+    if (!canRejoin || !token) return;
+    setTried((prev) => new Set(prev).add(token));
+    setRejoinPending(true);
+    joinRun(code).then(
+      (next) => {
+        setRejoinPending(false);
+        setAwaiting(next);
+        setToken(next);
+      },
+      (err: unknown) => {
+        setRejoinPending(false);
+        // Code gibt es nicht mehr: „beendet“; sonst (voll, zu viele) mit „Nochmal versuchen“
+        if (!(err instanceof ApiError && err.status === 404)) setJoinError(errorMessage(err));
+      },
+    );
+  }, [canRejoin, token, code]);
   const handoutUrl = ended.handoutUrl ?? view?.handoutUrl ?? null;
   const headerRef = useHeaderFit<HTMLElement>();
   usePreload(view?.preload ?? []);
@@ -115,6 +139,7 @@ export default function ParticipantPage({ code }: { code: string }) {
     );
   }
 
+  if (rejoining) return <FullScreenSpinner />;
   if (status === 'ended' || status === 'rejected' || view?.run.ended) {
     return (
       <div className="p-shell takepart-scope">

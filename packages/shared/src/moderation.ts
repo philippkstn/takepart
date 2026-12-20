@@ -172,6 +172,8 @@ export interface PresenceView {
   unnamed: Record<PresenceStatus, number>;
   /** Simulierte Testteilnehmende (Probelauf) – nicht in der Liste */
   simulated: number;
+  /** Einträge ohne Namen, ohne Spuren und ohne Verbindung – „Unbekannte entfernen“ löscht sie */
+  removable: number;
 }
 
 /**
@@ -184,6 +186,8 @@ export function presenceOf(input: {
   fakeIds: ReadonlySet<number>;
   connections: readonly { participantId: number; hiddenAt: number | null }[];
   left: ReadonlyMap<number, number>;
+  /** Unbekannte Einträge ohne Spuren (IDs); gezählt werden nur die ohne Verbindung */
+  unknown?: readonly number[];
 }): PresenceView {
   const idleSince = new Map<number, number | null>();
   for (const c of input.connections) {
@@ -204,7 +208,8 @@ export function presenceOf(input: {
   for (const id of idleSince.keys()) if (!input.names.has(id) && !input.fakeIds.has(id)) unnamed[statusOf(id).status]++;
   const unnamedTotal = Math.max(0, input.total - people.length - input.fakeIds.size);
   unnamed.offline = Math.max(0, unnamedTotal - unnamed.active - unnamed.idle);
-  return { people, unnamed, simulated: input.fakeIds.size };
+  const removable = (input.unknown ?? []).filter((id) => !idleSince.has(id)).length;
+  return { people, unnamed, simulated: input.fakeIds.size, removable };
 }
 
 /* ───────────────────────── Reihum (Redereihenfolge) ───────────────────────── */
