@@ -611,7 +611,8 @@ function SlideStage({
       );
 
     case 'feedback': {
-      // Geteilt: Sterne und Verteilung fest oben, Kommentare darunter (scrollen bei Überlänge)
+      // Mit Kommentaren: Bewertung kompakt links, Kommentare rechts über die volle Höhe (scrollen bei Überlänge);
+      // ohne Kommentare steht die Bewertung allein und groß
       const results = view.results?.type === 'feedback' ? view.results : null;
       const comments = results ? [...results.comments].reverse().slice(0, MAX_STAGE_POSTS) : [];
       return (
@@ -623,7 +624,7 @@ function SlideStage({
           {!results ? (
             <HiddenResults answers={view.answers} />
           ) : (
-            <div className="feedback-split">
+            <div className={`feedback-split ${comments.length > 0 ? 'has-comments' : ''}`}>
               <div className="stage-results feedback-split-top">
                 <FeedbackResults results={results} />
               </div>

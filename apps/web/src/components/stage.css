@@ -762,7 +762,8 @@
   min-width: 4em;
 }
 
-/* Feedback geteilt: Sterne oben fest, alle Kommentare darunter */
+/* Feedback: ohne Kommentare die Bewertung allein und groß; mit Kommentaren die Bewertung
+   kompakt in einer schmalen linken Spalte, die Kommentare rechts über die volle Höhe */
 .feedback-split {
   flex: 1;
   min-height: 0;
@@ -770,11 +771,23 @@
   flex-direction: column;
   gap: 0.8em;
 }
-/* Kompakt, damit unten genug Platz für Kommentare bleibt */
+.feedback-split.has-comments {
+  display: grid;
+  grid-template-columns: minmax(10em, 0.3fr) minmax(0, 1fr);
+  gap: 1.6em;
+}
 .feedback-split-top {
   flex: 0 0 auto;
   overflow: visible;
-  font-size: 0.8em;
+}
+.feedback-split.has-comments .feedback-split-top {
+  font-size: 0.72em;
+  align-self: start;
+}
+/* Schmale Spalte: Durchschnitt über der Verteilung statt daneben */
+.feedback-split.has-comments .feedback-results {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.4em;
 }
 .feedback-split-top .bars {
   gap: 0.4em;
@@ -783,13 +796,12 @@
   height: 0.9em;
 }
 .feedback-split-comments {
-  flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 0.5em;
-  padding-top: 0.8em;
-  border-top: 1px solid var(--border);
+  padding-left: 1.6em;
+  border-left: 1px solid var(--border);
 }
 .feedback-split-label {
   margin: 0;
@@ -800,24 +812,24 @@
 }
 .stage-scroll > .feedback-comments {
   flex: 0 0 auto;
-  align-content: start;
 }
-/* Kommentare gut lesbar: volle Schriftgröße, Tinte, Karten so hoch wie ihr Text */
+/* Kommentare als Zeitungsspalten (keine Lücken bei unterschiedlich langen Texten), linksbündig,
+   ruhiger Satz – Lesbarkeit vor Menge */
 .feedback-comments {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17em, 1fr));
-  align-items: start;
-  gap: 0.7em;
-  font-size: 1em;
+  display: block;
+  columns: 2 14em;
+  column-gap: 0.8em;
+  font-size: 0.85em;
 }
 .feedback-comments li {
-  padding: 0.7em 0.95em;
+  break-inside: avoid;
+  margin: 0 0 0.8em;
+  padding: 0.65em 0.9em;
   background: var(--surface);
   color: var(--ink);
-  font-weight: 550;
-  line-height: 1.35;
-  overflow-wrap: break-word;
-  hyphens: auto;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: break-word; /* keine Silbentrennung – ganze Wörter liest man auf Abstand schneller */
 }
 
 /* Feedback auf der Bühne: Durchschnitt links, Verteilung rechts, Kommentare darunter */
@@ -1097,9 +1109,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Feedback-Kommentare: mehr Spalten, aber die Schrift bleibt groß (Lesbarkeit) */
+/* Feedback-Kommentare: eine Spalte mehr, die Schrift bleibt groß (Lesbarkeit) */
 .stage-scroll[data-dense] .feedback-comments {
-  grid-template-columns: repeat(var(--stage-cols), minmax(0, 1fr));
+  columns: 3 11em;
 }
 .leaderboard {
   align-content: start;
