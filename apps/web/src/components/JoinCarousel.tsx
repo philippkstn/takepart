@@ -2,9 +2,9 @@ import type { JoinFace } from '@slides/shared';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-/** So lange zeigt eine Pille den Namen, bevor sie wieder zum Kreis wird */
+/** So lange zeigt eine Pille den Namen (bzw. hebt die Reihe einen Neuzugang hervor) */
 const NAME_MS = 2600;
-/** Etwa so oft öffnet sich zufällig ein Kreis (vorn) zur Namens-Pille */
+/** Etwa so oft öffnet sich zufällig ein Kreis (vorn) zur Namens-Pille – nur, solange die Scheibe dreht */
 const RANDOM_MS = 3400;
 /** Eine volle Umdrehung der Scheibe */
 const TURN_MS = 80_000;
@@ -12,6 +12,132 @@ const TURN_MS = 80_000;
 const PUSH_MS = 180;
 /** Kreis (1,3em) plus Abstand – Mindestabstand vorn auf der Scheibe */
 const SLOT_EM = 1.75;
+/** Zurück von der Scheibe zur Reihe erst, wenn die Reihe deutlich passt (kein Hin und Her an der Grenze) */
+const ROW_BACK = 0.85;
+
+/**
+ * Schlüssel je Person aus Name und Vorkommen („Anna#0“, „Anna#1“, ohne Namen „#0“ …). Die
+ * Liste enthält nur Verbundene: Verliert jemand weiter vorn die Verbindung, rücken alle
+ * dahinter um einen Platz – über den Platz verglichen sähe das aus, als wären alle neu.
+ */
+function faceKeys(faces: JoinFace[]): string[] {
+  const seen = new Map<string, number>();
+  return faces.map((f) => {
+    const n = seen.get(f.name) ?? 0;
+    seen.set(f.name, n + 1);
+    return `${f.name}#${n}`;
+  });
+}
+
+/**
+ * Personen auf der Beitritts-Folie „Willkommen“. Passen alle Namen nebeneinander in die
+ * Zeile, stehen sie dort ruhig als Reihe (`JoinRow`) – bei wenigen Personen soll nichts
+ * pulsieren, drehen oder verrutschen. Erst wenn sie nicht mehr passen, wird daraus die
+ * Drehscheibe (`Carousel`). Gemessen an einer unsichtbaren Probe-Reihe, mit Abstand
+ * (`ROW_BACK`) für den Weg zurück. Beide in einem eigenen Stapelkontext (`.join-crowd`).
+ */
+export function JoinCarousel({ faces }: { faces: JoinFace[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const probe = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useState<'row' | 'carousel'>('row');
+  const keys = faceKeys(faces);
+  const fresh = useFresh(keys);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    const row = probe.current;
+    if (!el || !row) return;
+    const measure = () => {
+      const need = row.scrollWidth;
+      const have = el.clientWidth;
+      setMode((m) => (m === 'row' ? (need <= have ? 'row' : 'carousel') : need <= have * ROW_BACK ? 'row' : 'carousel'));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className="join-crowd" ref={box} aria-hidden>
+      <div className="join-row join-row-probe" ref={probe}>
+        {faces.map((face, i) => (
+          <span key={keys[i]} className={`join-stage-face ${face.name ? 'is-named' : 'is-anonymous'}`}>
+            {face.name}
+          </span>
+        ))}
+      </div>
+      {mode === 'row' ? <JoinRow faces={faces} keys={keys} fresh={fresh.set} /> : <Carousel faces={faces} keys={keys} fresh={fresh} />}
+    </div>
+  );
+}
+
+/**
+ * Ruhige Reihe für wenige Personen: jeder Name dauerhaft als Pille, in Beitrittsreihenfolge
+ * von links. Wer dazukommt, blendet am Ende ein und ist kurz (`NAME_MS`) mit Akzentrand
+ * hervorgehoben; wer seinen Namen eingibt, wird an Ort und Stelle vom gestrichelten Kreis
+ * zur Pille. Kein Zufall, kein Schieben – die übrigen gleiten nur, wenn sich davor etwas ändert.
+ */
+function JoinRow({ faces, keys, fresh }: { faces: JoinFace[]; keys: string[]; fresh: Set<string> }) {
+  return (
+    <div className="join-row">
+      <AnimatePresence initial={false} mode="popLayout">
+        {faces.map((face, i) => {
+          const key = keys[i]!;
+          return (
+            <motion.span
+              key={key}
+              layout="position"
+              className={`join-stage-face ${face.name ? 'is-named' : 'is-anonymous'} ${fresh.has(key) ? 'is-fresh' : ''}`}
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.2 } }}
+              transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+            >
+              {face.name}
+            </motion.span>
+          );
+        })}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * Neu dabei oder gerade benannt (nicht beim ersten Laden): Schlüssel mit Namen, die es
+ * vorher nicht gab, für `NAME_MS`; `focus` = der zuletzt Dazugekommene (die Scheibe dreht
+ * ihn nach vorn).
+ */
+function useFresh(keys: string[]): { set: Set<string>; focus: string | null } {
+  const [set, setSet] = useState<Set<string>>(() => new Set());
+  const [focus, setFocus] = useState<string | null>(null);
+  const seen = useRef<Set<string> | null>(null);
+  const timers = useRef(new Set<number>());
+  const joined = keys.join('\n');
+  useEffect(() => {
+    const now = joined ? joined.split('\n') : [];
+    const before = seen.current;
+    seen.current = new Set(now);
+    if (!before) return;
+    const added = now.filter((k) => !before.has(k) && !k.startsWith('#'));
+    if (added.length === 0) return;
+    setSet((o) => new Set([...o, ...added]));
+    setFocus(added[added.length - 1]!);
+    const t = window.setTimeout(() => {
+      timers.current.delete(t);
+      setSet((o) => new Set([...o].filter((k) => !added.includes(k))));
+    }, NAME_MS);
+    timers.current.add(t);
+  }, [joined]);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const t of pending) window.clearTimeout(t);
+    };
+  }, []);
+  return { set, focus };
+}
 
 /**
  * Winkelabstand je Person: Passen alle vorn nebeneinander (höchstens ¾ der Vorderseite),
@@ -25,22 +151,24 @@ function angleStep(count: number, slots: number): { step: number; still: boolean
 }
 
 /**
- * Beitritts-Folie „Willkommen“: die Personen als horizontale Drehscheibe. Jeder Kreis sitzt
- * auf einem Kreis von oben gesehen (Winkel je Person); vorn groß und deckend, zu den
- * Rändern kleiner und transparenter, hinten unsichtbar. Passen alle vorn hin, steht die
- * Scheibe still und mittig; sonst dreht sie sich langsam. Wer dazukommt oder seinen Namen
- * eingibt, wird nach vorn gedreht und zeigt kurz den Namen als Pille; zwischendurch öffnet
- * sich zufällig ein Kreis vorn. Positionen schreibt ein `requestAnimationFrame` direkt ins
- * DOM (kein React-Rendern je Bild). Bei reduzierter Bewegung steht die Scheibe.
+ * Drehscheibe für viele Personen: Jeder Kreis sitzt auf einem Kreis von oben gesehen
+ * (Winkel je Person); vorn groß und deckend, zu den Rändern kleiner und transparenter,
+ * hinten unsichtbar. Passen alle vorn hin, steht die Scheibe still und mittig; sonst dreht
+ * sie sich langsam. Wer dazukommt oder seinen Namen eingibt, zeigt kurz den Namen als Pille
+ * (eine drehende Scheibe dreht ihn dafür nach vorn); nur solange sie dreht, öffnet sich
+ * zwischendurch zufällig ein Kreis vorn. Positionen schreibt ein `requestAnimationFrame`
+ * direkt ins DOM (kein React-Rendern je Bild). Bei reduzierter Bewegung steht die Scheibe.
  */
-export function JoinCarousel({ faces }: { faces: JoinFace[] }) {
+function Carousel({ faces, keys, fresh }: { faces: JoinFace[]; keys: string[]; fresh: { set: Set<string>; focus: string | null } }) {
   const box = useRef<HTMLDivElement>(null);
   const items = useRef(new Map<number, HTMLSpanElement>());
   const [slots, setSlots] = useState(24);
   // Mehr Personen als Plätze auf der Scheibe: die jüngsten (dort springt man auf)
   const start = Math.max(0, faces.length - slots);
   const shown = faces.slice(start);
-  const open = useOpenPills(faces, start);
+  const shownKeys = keys.slice(start);
+  const { still } = angleStep(shown.length, slots);
+  const random = useRandomPill(shown, shownKeys, !still && fresh.set.size === 0);
 
   // Plätze auf der Scheibe aus der Breite: vorn mindestens SLOT_EM Abstand
   useLayoutEffect(() => {
@@ -57,22 +185,24 @@ export function JoinCarousel({ faces }: { faces: JoinFace[] }) {
     return () => observer.disconnect();
   }, []);
 
-  // Drehung: Winkel der vordersten Stelle; neue/benannte Personen dreht `focus` nach vorn
+  // Drehung: Winkel der vordersten Stelle; drehend bringt `focus` den Neuzugang nach vorn.
+  // Steht die Scheibe, bleibt sie mittig – sonst rutschte die Reihe hin und wieder zurück.
   const motionState = useRef({ base: 0, target: null as number | null, last: 0 });
-  const latest = useRef({ count: shown.length, slots, focus: -1 });
+  const latest = useRef({ count: shown.length, slots });
   latest.current.count = shown.length;
   latest.current.slots = slots;
-  const focusKey = open.focus;
+  const focusIndex = fresh.focus ? shownKeys.indexOf(fresh.focus) : -1;
   useEffect(() => {
-    if (focusKey < start) return;
+    if (focusIndex < 0 || still) return;
     const { step } = angleStep(shown.length, slots);
-    const i = focusKey - start;
     // Winkel der Person = base + i·step → nach vorn (0) drehen, auf kürzestem Weg
     const s = motionState.current;
-    const want = -i * step;
+    const want = -focusIndex * step;
     const delta = Math.atan2(Math.sin(want - s.base), Math.cos(want - s.base));
     s.target = s.base + delta;
-  }, [focusKey, start, slots, shown.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nur bei neuem Fokus drehen
+  }, [fresh.focus]);
+
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -137,18 +267,21 @@ export function JoinCarousel({ faces }: { faces: JoinFace[] }) {
   }, []);
 
   return (
-    <div className="join-carousel" ref={box} aria-hidden>
+    <div className="join-carousel" ref={box}>
       {shown.map((face, k) => {
-        const index = start + k;
-        const isOpen = open.set.has(index) && !!face.name;
+        const key = shownKeys[k]!;
+        const isOpen = (fresh.set.has(key) || random === key) && !!face.name;
         return (
           <span
-            key={index}
+            key={key}
             className="join-carousel-slot"
             data-open={isOpen ? '1' : undefined}
             ref={(node) => {
-              if (node) items.current.set(k, node);
-              else items.current.delete(k);
+              if (!node) return;
+              items.current.set(k, node);
+              return () => {
+                if (items.current.get(k) === node) items.current.delete(k);
+              };
             }}
           >
             <motion.span
@@ -179,73 +312,38 @@ export function JoinCarousel({ faces }: { faces: JoinFace[] }) {
 }
 
 /**
- * Welche Kreise gerade als Pille offen sind: neu Dazugekommene und frisch Benannte für
- * `NAME_MS` (die Scheibe dreht sie nach vorn, `focus`), dazu etwa alle `RANDOM_MS` ein
- * zufälliger Kreis vorn mit Namen – jeder nur einmal, bis alle dran waren (je Anzeige der
- * Folie). Rein im Browser, flüchtig.
+ * Zufällig zwischendurch eine Person vorn als Pille (für `NAME_MS`, etwa alle `RANDOM_MS`) –
+ * nur solange die Scheibe dreht (`active`), bei sichtbarem Fenster und ohne andere offene
+ * Pille; jede nur einmal, bis alle dran waren (je Anzeige der Folie). Rein im Browser.
  */
-function useOpenPills(faces: JoinFace[], start: number): { set: Set<number>; focus: number } {
-  const [set, setSet] = useState<Set<number>>(() => new Set());
-  const [focus, setFocus] = useState(-1);
-  const seen = useRef<string[] | null>(null);
-  const timers = useRef(new Set<number>());
-  /** Schon gezeigte Namen (Platz in der Reihenfolge) – nur für diese Anzeige der Folie */
-  const shownNames = useRef(new Set<number>());
-
-  const show = (index: number) => {
-    shownNames.current.add(index);
-    setSet((o) => new Set(o).add(index));
-    const t = window.setTimeout(() => {
-      timers.current.delete(t);
-      setSet((o) => {
-        const next = new Set(o);
-        next.delete(index);
-        return next;
-      });
-    }, NAME_MS);
-    timers.current.add(t);
-  };
-
-  // Neu dabei oder gerade benannt: nach vorn drehen und den Namen zeigen (nicht beim ersten Laden)
+function useRandomPill(faces: JoinFace[], keys: string[], active: boolean): string | null {
+  const [open, setOpen] = useState<string | null>(null);
+  const shownNames = useRef(new Set<string>());
+  const latest = useRef({ faces, keys, active });
+  latest.current = { faces, keys, active };
   useEffect(() => {
-    const names = faces.map((f) => f.name);
-    const before = seen.current;
-    seen.current = names;
-    if (!before) return;
-    let last = -1;
-    names.forEach((name, i) => {
-      if (name && name !== before[i] && i >= start) {
-        show(i);
-        last = i;
-      }
-    });
-    if (last >= 0) setFocus(last);
-  }, [faces, start]);
-
-  // Zufällig zwischendurch eine Person vorn – nur bei sichtbarem Fenster und wenn keine Pille offen ist
-  const latest = useRef({ faces, start, set });
-  latest.current = { faces, start, set };
-  useEffect(() => {
+    let close = 0;
     const tick = () => {
-      const { faces, start, set } = latest.current;
-      if (document.hidden || set.size > 0) return;
-      const named = faces.map((f, i) => (i >= start && f.name ? i : -1)).filter((i) => i >= 0);
-      // Solange die Folie steht, jeden Namen nur einmal – erst wenn alle dran waren, von vorn
-      if (named.length > 0 && named.every((i) => shownNames.current.has(i))) shownNames.current.clear();
+      const { faces, keys, active } = latest.current;
+      if (!active || document.hidden) return;
+      const named = keys.filter((_, i) => faces[i]?.name);
+      if (named.length > 0 && named.every((k) => shownNames.current.has(k))) shownNames.current.clear();
       const front = [...document.querySelectorAll<HTMLElement>('.join-carousel-slot')]
-        .map((node, k) => ({ i: start + k, opacity: Number(node.style.opacity || 0) }))
-        .filter(({ i, opacity }) => opacity > 0.75 && faces[i]?.name && !shownNames.current.has(i))
-        .map(({ i }) => i);
+        .map((node, k) => ({ key: keys[k], opacity: Number(node.style.opacity || 0) }))
+        .filter(({ key, opacity }, k) => key && opacity > 0.75 && faces[k]?.name && !shownNames.current.has(key))
+        .map(({ key }) => key!);
       if (front.length === 0) return;
-      show(front[Math.floor(Math.random() * front.length)]!);
+      const key = front[Math.floor(Math.random() * front.length)]!;
+      shownNames.current.add(key);
+      setOpen(key);
+      window.clearTimeout(close);
+      close = window.setTimeout(() => setOpen(null), NAME_MS);
     };
     const interval = window.setInterval(tick, RANDOM_MS);
-    const pending = timers.current;
     return () => {
       window.clearInterval(interval);
-      for (const t of pending) window.clearTimeout(t);
+      window.clearTimeout(close);
     };
   }, []);
-
-  return { set, focus };
+  return open;
 }
