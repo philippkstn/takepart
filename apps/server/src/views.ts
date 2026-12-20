@@ -37,6 +37,10 @@ import {
   downloadStats,
   usesGroups,
   rejoinWanted,
+  capPostsForPhones,
+  MAX_POSTS_TO_PHONES,
+  parseBoardKey,
+  type CappedPosts,
 } from '@slides/shared';
 import { buildBoardView } from './board.ts';
 import { breakoutPosts, breakoutView, myTeamView } from './breakout.ts';
@@ -46,7 +50,17 @@ import { displayTurns, participantTurn, turnsHostView } from './turns.ts';
 import { displayPause, participantPause, pauseStats } from './pause.ts';
 import { displayPicked, hostSignals, participantModeration, pickerView, presenceView, type PresenceConnections } from './moderation.ts';
 import { anonymousSnapshot } from './anonymous.ts';
-import { computeResults, effectiveQuiz, publicPosts, publicSlide, sentenceText, stripPost, type Snapshot } from './snapshot.ts';
+import {
+  computeResults,
+  effectiveQuiz,
+  phoneCapKeep,
+  publicPosts,
+  publicSlide,
+  sentenceText,
+  stripPost,
+  type Snapshot,
+  type SnapshotPost,
+} from './snapshot.ts';
 
 /** Aufgedeckter Animationsschritt der aktuellen Folie (begrenzt auf die vorhandenen Schritte) */
 const buildStepOf = (snap: Snapshot) => {
@@ -145,41 +159,201 @@ function boardViewOf(snap: Snapshot): BoardView | null {
   return view;
 }
 
-/** Karten, die eine Person auf ihrem Gerät braucht – nicht die ganze Wand. */
-function participantBoardPosts(snap: Snapshot, board: BoardView, participantId: number): PostView[] {
+/** Beiträge je Person (alle Status) */
+function byParticipant(posts: readonly SnapshotPost[]): Map<number, SnapshotPost[]> {
+  const map = new Map<number, SnapshotPost[]>();
+  for (const p of posts) {
+    if (p.participantId === null) continue;
+    const list = map.get(p.participantId);
+    if (list) list.push(p);
+    else map.set(p.participantId, [p]);
+  }
+  return map;
+}
+
+const NONE: SnapshotPost[] = [];
+type Capped = (participantId: number) => CappedPosts<SnapshotPost>;
+
+/**
+ * Teil der Handy-Ansicht, der für alle gleich ist – einmal je Sendung gebaut (`live.ts`), dann
+ * je Person nur noch ergänzt. Sonst filterte und sortierte jedes Handy alle Beiträge selbst.
+ */
+export interface ParticipantShared {
+  /** Q&A, Brainstorming, Pinnwand: sichtbare Beiträge, begrenzt auf `MAX_POSTS_TO_PHONES` */
+  posts: Capped | null;
+  /** Beiträge der aktuellen Folie je Person */
+  own: Map<number, SnapshotPost[]>;
+  /** Kartenwand für alle (ohne Angaben je Person, nie verändern) */
+  board: BoardView | null;
+  /** Kartenwand: Karten für alle (begrenzt); null = nur eigene bzw. gruppenweise */
+  boardPosts: Capped | null;
+  /** Einträge (`targets`, `rows` …) nur zu den gemeinsam mitgeschickten Karten */
+  boardRestricted: BoardView | null;
+  /** Kartenwand: Stelle jeder Karte in der ungekürzten Liste (zu `boardPosts`) */
+  boardIndex: Map<number, { post: SnapshotPost; index: number }>;
+  boardCount: number;
+  ownGroups: Map<number, number[]>;
+  parking: { entry: Snapshot['parking'][number]; own: Map<number, SnapshotPost[]> }[];
+  recall: Map<number, string[]> | null;
+  nameUses: NameUse[];
+}
+
+export function participantShared(snap: Snapshot): ParticipantShared {
   const slide = snap.current;
-  if (slide?.type !== 'board') return [];
-  const own = (p: { participantId: number | null }) => p.participantId === participantId;
-  const visible = snap.posts.filter((p) => p.status === 'visible');
-  let posts: typeof snap.posts;
-  switch (slide.config.mode) {
-    case 'collect':
-      // Gruppenweise: eigene Karten und die der eigenen Arbeitsgruppe (nur lesend)
-      posts = breakoutPosts(snap, participantId) ?? snap.posts.filter(own);
-      break;
-    case 'cluster':
-    case 'place':
-      // Gemeinsames Bearbeiten: alle Karten, sonst nur die eigenen
-      posts = board.rights === 'all' ? visible : visible.filter(own);
-      if (slide.config.mode === 'place') {
-        const keys = new Set(board.targets);
-        posts = posts.filter((p) => keys.has(cardKey(p.id)));
-      }
-      break;
-    case 'dots':
-    case 'rate':
-    case 'choose': {
-      const keys = new Set(board.targets);
-      posts = visible.filter((p) => keys.has(cardKey(p.id)));
-      break;
+  const board = boardViewOf(snap);
+  let posts: Capped | null = null;
+  let boardPosts: Capped | null = null;
+  let boardRestricted: BoardView | null = null;
+  let boardList: SnapshotPost[] = [];
+  const boardIndex = new Map<number, { post: SnapshotPost; index: number }>();
+  if (slide && (slide.type === 'qa' || slide.type === 'brainstorm' || slide.type === 'pinboard')) {
+    posts = capPostsForPhones(publicPosts(snap), phoneCapKeep(slide));
+  }
+  if (slide?.type === 'board' && board) {
+    const visible = snap.posts.filter((p) => p.status === 'visible');
+    const inKeys = (keys: readonly string[]) => {
+      const set = new Set(keys);
+      return visible.filter((p) => set.has(cardKey(p.id)));
+    };
+    switch (slide.config.mode) {
+      case 'cluster':
+        if (board.rights === 'all') boardPosts = capPostsForPhones((boardList = visible), 'newest');
+        break;
+      case 'place':
+        if (board.rights === 'all') boardPosts = capPostsForPhones((boardList = inKeys(board.targets)), 'newest');
+        break;
+      case 'dots':
+      case 'rate':
+      case 'choose':
+        boardPosts = capPostsForPhones((boardList = inKeys(board.targets)), 'newest');
+        break;
+      case 'table':
+        boardPosts = capPostsForPhones((boardList = inKeys(board.rows.map((r) => r.key))), 'newest');
+        break;
     }
-    case 'table': {
-      const keys = new Set(board.rows.map((r) => r.key));
-      posts = visible.filter((p) => keys.has(cardKey(p.id)));
-      break;
+    // Niemandem gehört -1: das ist die gemeinsame Liste
+    const common = boardPosts?.(-1);
+    if (common && common.omitted > 0) {
+      boardList.forEach((post, index) => boardIndex.set(post.id, { post, index }));
+    }
+    if (common && common.omitted > 0) boardRestricted = restrictBoard(board, common.posts);
+  }
+  const ownGroups = new Map<number, number[]>();
+  for (const g of snap.board?.groups ?? []) {
+    if (g.participantId === null) continue;
+    const list = ownGroups.get(g.participantId);
+    if (list) list.push(g.id);
+    else ownGroups.set(g.participantId, [g.id]);
+  }
+  let recall: Map<number, string[]> | null = null;
+  if (snap.recall) {
+    recall = new Map();
+    for (const c of snap.recall) {
+      if (c.participantId === null) continue;
+      const list = recall.get(c.participantId);
+      if (list) list.push(c.text);
+      else recall.set(c.participantId, [c.text]);
     }
   }
-  return posts.map((p) => ({ ...stripPost(p), mine: own(p) }));
+  return {
+    posts,
+    own: byParticipant(snap.posts),
+    board,
+    boardPosts,
+    boardRestricted,
+    boardIndex,
+    boardCount: boardList.length,
+    ownGroups,
+    parking: snap.parking.filter((p) => !p.here).map((entry) => ({ entry, own: byParticipant(entry.posts) })),
+    recall,
+    nameUses: [...new Set(snap.slides.map(nameUse).filter((u): u is NameUse => u !== null))],
+  };
+}
+
+/**
+ * Kartenwand auf einem Handy, das nicht alle Karten bekommt: Einträge zu nicht mitgeschickten
+ * Karten weglassen (sie hätten dort keine Beschriftung). Gruppen bleiben alle.
+ */
+export function restrictBoard(board: BoardView, sent: readonly { id: number }[]): BoardView {
+  const ids = new Set(sent.map((p) => p.id));
+  const keep = (key: string) => {
+    const parsed = parseBoardKey(key);
+    return parsed?.kind !== 'card' || ids.has(parsed.id);
+  };
+  const pick = <V>(record: Record<string, V>) => Object.fromEntries(Object.entries(record).filter(([k]) => keep(k)));
+  return {
+    ...board,
+    targets: board.targets.filter(keep),
+    places: pick(board.places),
+    rows: board.rows.filter((r) => keep(r.key)),
+    totals: pick(board.totals),
+    tied: board.tied.filter(keep),
+    chosen: pick(board.chosen),
+    rated: pick(board.rated),
+    ratedFixed: pick(board.ratedFixed),
+  };
+}
+
+/** Karten in der eigenen Antwort (Punkte, Bewertungen, Einordnung) */
+function answeredCards(snap: Snapshot, participantId: number): number[] {
+  const payload = snap.responses.find((r) => r.participantId === participantId)?.payload as
+    { dots?: Record<string, unknown>; ratings?: Record<string, unknown>; picks?: Record<string, unknown> } | undefined;
+  if (!payload) return [];
+  const keys = new Set([...Object.keys(payload.dots ?? {}), ...Object.keys(payload.ratings ?? {}), ...Object.keys(payload.picks ?? {})]);
+  return [...keys].flatMap((k) => {
+    const parsed = parseBoardKey(k);
+    return parsed?.kind === 'card' ? [parsed.id] : [];
+  });
+}
+
+/** Karten, die eine Person auf ihrem Gerät braucht – nicht die ganze Wand. */
+function participantBoardPosts(
+  snap: Snapshot,
+  shared: ParticipantShared,
+  participantId: number,
+): { posts: PostView[]; omitted: number; board: BoardView } {
+  const slide = snap.current as Slide & { type: 'board' };
+  const board = shared.board!;
+  const own = (p: { participantId: number | null }) => p.participantId === participantId;
+  const mine = shared.own.get(participantId) ?? NONE;
+  let posts: readonly SnapshotPost[];
+  let omitted = 0;
+  let view = board;
+  if (shared.boardPosts) {
+    const capped = shared.boardPosts(participantId);
+    posts = capped.posts;
+    omitted = capped.omitted;
+    if (omitted > 0) {
+      // Schon bepunktete, bewertete oder eingeordnete Karten bleiben beschriftet, auch außerhalb der Grenze
+      const window = shared.boardCount - MAX_POSTS_TO_PHONES;
+      const answered = answeredCards(snap, participantId)
+        .map((id) => shared.boardIndex.get(id))
+        .filter((e) => !!e && e.index < window && e.post.participantId !== participantId) as { post: SnapshotPost; index: number }[];
+      if (answered.length > 0) {
+        const head = capped.posts.slice(0, capped.posts.length - MAX_POSTS_TO_PHONES).map((post) => shared.boardIndex.get(post.id)!);
+        const older = [...head, ...answered].sort((a, b) => a.index - b.index).map((e) => e.post);
+        posts = [...older, ...capped.posts.slice(capped.posts.length - MAX_POSTS_TO_PHONES)];
+        omitted -= answered.length;
+      }
+      view = posts === shared.boardPosts(-1).posts ? shared.boardRestricted! : restrictBoard(board, posts);
+    }
+  } else if (slide.config.mode === 'collect') {
+    // Gruppenweise: eigene Karten und die der eigenen Arbeitsgruppe (nur lesend)
+    const team = breakoutPosts(snap, participantId);
+    if (team) {
+      const capped = capPostsForPhones(team, 'newest')(participantId);
+      posts = capped.posts;
+      omitted = capped.omitted;
+    } else posts = mine;
+  } else {
+    // Wolke/Felder mit „eigene Karten“: nur die eigenen
+    posts = mine.filter((p) => p.status === 'visible');
+    if (slide.config.mode === 'place') {
+      const keys = new Set(board.targets);
+      posts = posts.filter((p) => keys.has(cardKey(p.id)));
+    }
+  }
+  return { posts: posts.map((p) => ({ ...stripPost(p), mine: own(p) })), omitted, board: view };
 }
 
 /** Höchstzahl Fragen je Person auf einer Q&A-Folie (wie `MAX_POSTS_PER_SLIDE` in `participants.ts`) */
@@ -188,23 +362,21 @@ const MAX_QUESTIONS = 20;
 const anytimeTitle = (slide: AnytimeSlide) =>
   slide.type === 'board' ? slide.config.prompt || slide.config.board : slide.config.title || 'Fragen';
 
-function parkingViews(snap: Snapshot, participantId: number): ParkingView[] {
-  // Wird die Folie gerade gezeigt, schreibt man direkt dort
-  return snap.parking
-    .filter((p) => !p.here)
-    .map(({ slide, posts }) => {
-      const mine = posts.filter((p) => p.participantId === participantId);
-      const board = slide.type === 'board';
-      return {
-        slideId: slide.id,
-        kind: slide.type,
-        title: anytimeTitle(slide),
-        tags: board ? slide.config.tags : [],
-        remaining: Math.max(0, (board ? slide.config.maxCards : MAX_QUESTIONS) - mine.length),
-        moderated: !board && slide.config.moderated,
-        mine: mine.map((p) => ({ ...stripPost(p), mine: true })),
-      };
-    });
+function parkingViews(shared: ParticipantShared, participantId: number): ParkingView[] {
+  // Wird die Folie gerade gezeigt, schreibt man direkt dort (`participantShared` lässt sie weg)
+  return shared.parking.map(({ entry: { slide }, own }) => {
+    const mine = own.get(participantId) ?? NONE;
+    const board = slide.type === 'board';
+    return {
+      slideId: slide.id,
+      kind: slide.type,
+      title: anytimeTitle(slide),
+      tags: board ? slide.config.tags : [],
+      remaining: Math.max(0, (board ? slide.config.maxCards : MAX_QUESTIONS) - mine.length),
+      moderated: !board && slide.config.moderated,
+      mine: mine.map((p) => ({ ...stripPost(p), mine: true })),
+    };
+  });
 }
 
 /**
@@ -249,39 +421,43 @@ function answerCount(snap: Snapshot): number {
 
 const isLocked = (snap: Snapshot) => !!snap.current && snap.run.state.locked.includes(snap.current.id);
 
-export function participantView(snap: Snapshot, participantId: number): ParticipantView {
+/** `shared` einmal je Sendung bauen und für alle Handys wiederverwenden */
+export function participantView(snap: Snapshot, participantId: number, shared = participantShared(snap)): ParticipantView {
   const { state } = snap.run;
   const slide = snap.current;
   const own = snap.responses.find((r) => r.participantId === participantId);
   const voted = snap.votes.get(participantId) ?? new Set<number>();
   const quiz = quizView(snap);
+  const mine = shared.own.get(participantId) ?? NONE;
 
   let posts: PostView[] = [];
-  if (slide && (slide.type === 'qa' || slide.type === 'brainstorm' || slide.type === 'pinboard')) {
-    const visible = publicPosts(snap);
-    const visibleIds = new Set(visible.map((p) => p.id));
+  let postsOmitted = 0;
+  if (shared.posts) {
+    const capped = shared.posts(participantId);
+    postsOmitted = capped.omitted;
     // Eigene, noch nicht freigegebene Fragen sieht die Person selbst (mit Hinweis).
-    const ownPending = snap.posts.filter((p) => p.participantId === participantId && !visibleIds.has(p.id) && p.status === 'pending');
-    posts = [...visible, ...ownPending].map((p) => ({
+    const ownPending = mine.filter((p) => p.status === 'pending');
+    posts = [...capped.posts, ...ownPending].map((p) => ({
       ...stripPost(p),
       mine: p.participantId === participantId,
       voted: voted.has(p.id),
     }));
   } else if (slide?.type === 'open') {
-    posts = snap.posts.filter((p) => p.participantId === participantId).map((p) => ({ ...stripPost(p), mine: true }));
+    posts = mine.map((p) => ({ ...stripPost(p), mine: true }));
   }
-  const board = boardViewOf(snap);
-  if (board) {
-    posts = participantBoardPosts(snap, board, participantId);
-    board.ownGroups = snap.board!.groups.filter((g) => g.participantId === participantId).map((g) => g.id);
+  let board: BoardView | null = null;
+  if (shared.board) {
+    const result = participantBoardPosts(snap, shared, participantId);
+    posts = result.posts;
+    postsOmitted = result.omitted;
+    // Kopie: die gemeinsame Wand gilt für alle Handys dieser Sendung
+    const { breakout, ...rest } = result.board;
+    board = { ...rest, ownGroups: shared.ownGroups.get(participantId) ?? [] };
     if (slide?.type === 'board' && slide.config.mode === 'collect') {
       board.remaining = Math.max(0, slide.config.maxCards - posts.filter((p) => p.mine).length);
     }
     // Gruppenweises Sammeln: nur die eigene Gruppe, nicht den Stand aller Gruppen
-    if (board.breakout) {
-      board.myTeam = myTeamView(snap, participantId);
-      delete board.breakout;
-    }
+    if (breakout) board.myTeam = myTeamView(snap, participantId);
   }
 
   let quizPoints: number | null = null;
@@ -293,8 +469,7 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     if (entry) rank = { rank: entry.rank, points: entry.points, of: snap.leaderboard.length };
   }
 
-  const podium =
-    slide?.type === 'podium' ? myPodium(snap.leaderboard, participantId, buildStepOf(snap), slide.config.reveal) : null;
+  const podium = slide?.type === 'podium' ? myPodium(snap.leaderboard, participantId, buildStepOf(snap), slide.config.reveal) : null;
 
   let response: unknown = own?.payload ?? null;
   // Gruppen bilden: Rolle von einer früheren Gruppen-Folie vorausgewählt
@@ -308,7 +483,7 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     serverTime: snap.now,
     downloads: releasedDownloads(snap.slides, snap.run.state.downloads, (s) => audienceOf(snap, s, participantId)),
     name,
-    nameUses: name ? [] : [...new Set(snap.slides.map(nameUse).filter((u): u is NameUse => u !== null))],
+    nameUses: name ? [] : shared.nameUses,
     slide: slide ? participantSlide(snap, slide, participantId) : null,
     slideIndex: snap.index,
     slideCount: snap.slides.length,
@@ -318,6 +493,7 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     quiz,
     sentence: sentenceView(snap, false),
     posts,
+    ...(postsOmitted > 0 && { postsOmitted }),
     rank,
     podium,
     leaderboard: state.leaderboard,
@@ -325,7 +501,7 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     buildStep: buildStepOf(snap),
     preload: participantPreload(snap),
     board,
-    parking: parkingViews(snap, participantId),
+    parking: parkingViews(shared, participantId),
     countdown: state.countdown ?? null,
     // Aufgaben-Folie ohne Gruppen: die Gruppe erscheint dort nirgends
     team: snap.current?.type === 'tasks' && !usesGroups(snap.current.config) ? null : participantTeam(snap, participantId),
@@ -335,7 +511,7 @@ export function participantView(snap: Snapshot, participantId: number): Particip
     myTurn: participantTurn(snap, participantId),
     callback: activeCallback(state.callback, snap.now),
     announcement: activeAnnouncement(state.announcement, snap.now),
-    recall: snap.recall ? snap.recall.filter((c) => c.participantId === participantId).map((c) => c.text) : null,
+    recall: shared.recall ? (shared.recall.get(participantId) ?? []) : null,
     task: participantTaskView(snap, participantId),
   };
 }

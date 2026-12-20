@@ -19,7 +19,7 @@ import { hasAccess } from './access.ts';
 import { sessionAlive } from './auth.ts';
 import type { Db } from './db.ts';
 import { effectiveQuiz, loadSnapshot, type Snapshot } from './snapshot.ts';
-import { displayView, hostView, participantView } from './views.ts';
+import { displayView, hostView, participantShared, participantView, type ParticipantShared } from './views.ts';
 
 /**
  * Live-Verteilung über WebSockets.
@@ -669,11 +669,16 @@ export class LiveHub {
 
       let display: string | null = null;
       let host: string | null = null;
+      // Für alle Handys gleich (begrenzte Beiträge, Kartenwand …) – einmal statt je Verbindung
+      let shared: ParticipantShared | null = null;
       for (const c of room.clients) {
         if (c.ws.readyState !== c.ws.OPEN) continue;
         let msg: string;
         if (c.role === 'participant') {
-          msg = JSON.stringify({ type: 'view', view: participantView(snap, c.participantId) } satisfies ServerMessage);
+          msg = JSON.stringify({
+            type: 'view',
+            view: participantView(snap, c.participantId, (shared ??= participantShared(snap))),
+          } satisfies ServerMessage);
         } else if (c.role === 'display') {
           msg = display ??= JSON.stringify({ type: 'view', view: displayView(snap, participants, rejoin, participantIds) } satisfies ServerMessage);
         } else {

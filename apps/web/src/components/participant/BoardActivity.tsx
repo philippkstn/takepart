@@ -21,6 +21,7 @@ import { cardSections, cardsByGroup, labelOf, shortName } from '../../lib/board.
 import { startDrag, useDropZone } from '../../lib/dnd.ts';
 import { useToast } from '../ui.tsx';
 import { TeamBar } from './Breakout.tsx';
+import { OmittedNote } from './OmittedNote.tsx';
 import { ChooseActivity } from './BoardChoose.tsx';
 import { TagChips } from '../board/BoardMarks.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
@@ -79,6 +80,7 @@ export function BoardActivity({ view, slide, token }: { view: ParticipantView; s
       {config.mode === 'rate' && <Rate view={view} slide={slide} token={token} />}
       {config.mode === 'choose' && <ChooseActivity view={view} slide={slide} token={token} />}
       {config.mode === 'table' && <TableView view={view} slide={slide} />}
+      <OmittedNote view={view} what="Karten" />
     </div>
   );
 }
