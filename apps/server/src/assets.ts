@@ -15,9 +15,9 @@ import { exec, one, type Conn, type Db } from './db.ts';
  * Handys der Teilnehmenden laden die Bilder ohne Anmeldung.
  */
 
-const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 /** Druckbild (doppelte Auflösung) darf größer sein */
-const MAX_HIRES_BYTES = 12 * 1024 * 1024;
+export const MAX_HIRES_BYTES = 12 * 1024 * 1024;
 const IMAGE_TYPES = ['image/webp', 'image/jpeg', 'image/png'] as const;
 
 /** Bildformat an den ersten Bytes erkennen – der Content-Type allein reicht nicht. */

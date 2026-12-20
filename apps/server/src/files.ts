@@ -31,7 +31,7 @@ import { PARTICIPANT_HEADER, participantByToken } from './participants.ts';
  */
 
 /** Obergrenze je Datei; zusätzlich durch `max_allowed_packet` der Datenbank begrenzt */
-const MAX_FILE_BYTES = 15 * 1024 * 1024;
+export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 /** Alle Dateien einer Präsentation zusammen – Export (.takepart) und Kopien bleiben handhabbar */
 export const MAX_PRESENTATION_FILE_BYTES = 60 * 1024 * 1024;
 
