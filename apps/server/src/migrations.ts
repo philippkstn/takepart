@@ -577,7 +577,8 @@ export const migrations: Migration[] = [
     // Sammel-Link fürs Fotoprotokoll: ein Link für mehrere beendete Durchführungen (auch aus
     // verschiedenen Präsentationen) mit Startseite zur Auswahl. Gehört dem Konto, das ihn anlegt;
     // die Durchführungen stehen einzeln darin (spätere kommen nie von selbst dazu). `position` ist
-    // die Nummer im Link – nie die interne ID.
+    // die Nummer im Link – nie die interne ID; `last_position` = zuletzt vergebene, damit eine
+    // entfernte Nummer nie an eine andere Durchführung geht.
     name: '029_protocol_collections',
     statements: [
       `CREATE TABLE protocol_collections (
@@ -589,6 +590,7 @@ export const migrations: Migration[] = [
         slides TINYINT(1) NOT NULL DEFAULT 0,
         files TINYINT(1) NOT NULL DEFAULT 0,
         expires_at DATETIME(3) NULL,
+        last_position INT UNSIGNED NOT NULL DEFAULT 0,
         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
         updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
         UNIQUE KEY uq_protocol_collections_token (token),

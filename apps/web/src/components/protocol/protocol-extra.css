@@ -299,3 +299,16 @@
   clear: both;
   padding: 4px 0 4px 26px;
 }
+/* Logo des gemeinsamen Brandings (sonst TakePart) über dem Titel der Startseite */
+.collection-logo {
+  margin-bottom: 8px;
+}
+.collection-logo img {
+  display: block;
+  max-height: 40px;
+  max-width: 200px;
+  object-fit: contain;
+}
+.collection-item:hover .collection-chevron {
+  color: var(--accent);
+}

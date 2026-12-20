@@ -1,4 +1,4 @@
-import { formatBytes } from '@slides/shared';
+import { formatBytes, type BrandView } from '@slides/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronRight, Download, ExternalLink, FileText, Users } from 'lucide-react';
 import { useEffect } from 'react';
@@ -6,7 +6,8 @@ import { Link, useParams } from 'react-router';
 import { LegalLinks } from '../components/LegalLinks.tsx';
 import { PdfButton, PrintButton, ProtocolView, type ProtocolData } from '../components/protocol/ProtocolView.tsx';
 import { durationLabel } from '../components/protocol/RunTimes.tsx';
-import { FullScreenSpinner } from '../components/ui.tsx';
+import { BrandMark, FullScreenSpinner } from '../components/ui.tsx';
+import { brandStyle } from '../lib/brand.ts';
 import { api } from '../lib/api.ts';
 import '../components/protocol/protocol-extra.css';
 
@@ -66,6 +67,8 @@ type SharedProtocol = ProtocolData & { downloads?: SharedDownloads[]; collection
 interface SharedCollection {
   kind: 'collection';
   title: string;
+  /** Gemeinsames Branding aller Durchführungen, sonst `null` */
+  brand: BrandView | null;
   runs: { n: number; title: string; startedAt: string; endedAt: string; participants: number }[];
 }
 
@@ -87,8 +90,11 @@ function CollectionIndex({ token, data }: { token: string; data: SharedCollectio
   }, [data.title]);
   return (
     <>
-      <main className="collection-page">
+      <main className="collection-page" style={brandStyle(data.brand)}>
         <header className="stack-s">
+          <div className="collection-logo">
+            {data.brand?.logoUrl ? <img src={data.brand.logoUrl} alt={data.brand.name} /> : <BrandMark size={32} />}
+          </div>
           <span className="small muted">Fotoprotokolle</span>
           <h1>{data.title}</h1>
           <p className="muted">

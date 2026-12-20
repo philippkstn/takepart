@@ -3,6 +3,7 @@ import { can } from '@slides/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { SHARE_ROLES } from './access.ts';
+import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
 import { requireHost } from './auth.ts';
 import { exec, one, query, transaction, type Db } from './db.ts';
 import { sendSharedFile, sharedProtocol } from './protocol.ts';
@@ -12,7 +13,7 @@ import { sendSharedFile, sharedProtocol } from './protocol.ts';
  * `protocol_collection_runs`, Migration `029`): ein Link für mehrere beendete Durchführungen,
  * auch aus verschiedenen Präsentationen. Die Startseite listet sie (Präsentation, Datum,
  * Teilnehmende), jedes Protokoll liegt unter `/p/:token/:n`. Nach außen gehen nur die Nummern
- * (`position`, bleibt beim Ändern des Links stabil), nie interne Kennungen.
+ * (`position`: bleibt beim Ändern des Links stabil, eine entfernte wird nie neu vergeben), nie interne Kennungen.
  *
  * Bei jedem Abruf neu geprüft: Link nicht abgelaufen, Durchführung beendet und kein Probelauf,
  * Präsentation nicht im Papierkorb und das Konto des Links darf sie noch durchführen (Rolle
@@ -50,7 +51,7 @@ interface CollectionRow {
   expires_at: Date | null;
 }
 
-interface SharedRunRow {
+interface SharedRunRow extends BrandRow {
   position: number;
   id: number;
   presentation_id: number;
@@ -76,10 +77,11 @@ function collectionRuns(db: Db, collection: Pick<CollectionRow, 'id' | 'user_id'
   return query<SharedRunRow>(
     db,
     `SELECT cr.position, r.id, r.presentation_id, r.state, p.title, r.started_at, r.ended_at,
-            (SELECT COUNT(*) FROM participants pa WHERE pa.run_id = r.id) AS participants
+            (SELECT COUNT(*) FROM participants pa WHERE pa.run_id = r.id) AS participants, ${BRAND_COLUMNS}
        FROM protocol_collection_runs cr
        JOIN runs r ON r.id = cr.run_id
        JOIN presentations p ON p.id = r.presentation_id
+       LEFT JOIN brands b ON b.id = p.brand_id
        LEFT JOIN presentation_shares sh ON sh.presentation_id = p.id AND sh.user_id = ?
       WHERE cr.collection_id = ? ${position === undefined ? '' : 'AND cr.position = ?'}
         AND r.ended_at IS NOT NULL AND r.rehearsal = 0 AND p.deleted_at IS NULL
@@ -94,9 +96,14 @@ export async function collectionOverview(db: Db, token: string) {
   const collection = await sharedCollection(db, token);
   if (!collection) return null;
   const runs = await collectionRuns(db, collection);
+  // Branding der Startseite: nur wenn alle Durchführungen dasselbe tragen (sonst neutral) –
+  // jedes Protokoll zeigt ohnehin sein eigenes
+  const brandIds = new Set(runs.map((r) => r.brand_id ?? null));
+  const brand = runs.length > 0 && brandIds.size === 1 && runs[0]!.brand_id ? brandView(runs[0]!) : null;
   return {
     kind: 'collection' as const,
     title: collection.title,
+    brand,
     runs: runs.map((r) => ({
       n: Number(r.position),
       title: r.title,
@@ -233,8 +240,8 @@ export function protocolCollectionRoutes(app: FastifyInstance, db: Db) {
       if (Number(count?.n ?? 0) >= MAX_COLLECTIONS) return null;
       const result = await exec(
         conn,
-        'INSERT INTO protocol_collections (user_id, token, title, names, slides, files, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [userId, token, body.title, body.names ? 1 : 0, body.slides ? 1 : 0, body.files ? 1 : 0, expires],
+        'INSERT INTO protocol_collections (user_id, token, title, names, slides, files, expires_at, last_position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [userId, token, body.title, body.names ? 1 : 0, body.slides ? 1 : 0, body.files ? 1 : 0, expires, checked.ids.length],
       );
       const id = Number(result.insertId);
       await exec(
@@ -268,7 +275,11 @@ export function protocolCollectionRoutes(app: FastifyInstance, db: Db) {
     const checked = await checkRuns(db, userId, body.runIds);
     if ('error' in checked) return reply.code(checked.status).send({ error: checked.error });
     const ok = await transaction(db, async (conn) => {
-      const row = await one<{ id: number }>(conn, 'SELECT id FROM protocol_collections WHERE id = ? AND user_id = ? FOR UPDATE', [id, userId]);
+      const row = await one<{ id: number; last_position: number }>(
+        conn,
+        'SELECT id, last_position FROM protocol_collections WHERE id = ? AND user_id = ? FOR UPDATE',
+        [id, userId],
+      );
       if (!row) return false;
       await exec(conn, 'UPDATE protocol_collections SET title = ?, names = ?, slides = ?, files = ?, expires_at = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?', [
         body.title,
@@ -293,13 +304,15 @@ export function protocolCollectionRoutes(app: FastifyInstance, db: Db) {
       }
       const known = new Set(existing.map((r) => r.run_id));
       const added = checked.ids.filter((runId) => !known.has(runId));
-      let next = existing.reduce((max, r) => Math.max(max, Number(r.position)), 0);
+      // Nie eine schon einmal vergebene Nummer – ein alter Link auf `/p/:token/:n` zeigte sonst eine andere Durchführung
+      let next = Math.max(Number(row.last_position), ...existing.map((r) => Number(r.position)));
       if (added.length) {
         await exec(
           conn,
           `INSERT INTO protocol_collection_runs (collection_id, run_id, position) VALUES ${added.map(() => '(?, ?, ?)').join(', ')}`,
           added.flatMap((runId) => [id, runId, ++next]),
         );
+        await exec(conn, 'UPDATE protocol_collections SET last_position = ? WHERE id = ?', [next, id]);
       }
       return true;
     });
