@@ -61,7 +61,7 @@ describe('mergeConfig', () => {
 /**
  * Nach dem Speichern liefert der Server den gespeicherten Stand – bereinigt (Texte ohne Leerraum am
  * Ende, Standardwerte) und ggf. mit Änderungen anderer zusammengeführt. `rebaseDraft` setzt den
- * Entwurf darauf um; der gespeicherte Stand wird die neue Basis.
+ * Entwurf darauf um und bestimmt die Basis für das nächste Speichern.
  *
  * Was schiefgehen kann:
  *  - Weitertippen nach einem Leerzeichen gilt beim nächsten Speichern als Konflikt mit „jemand anderem“
@@ -69,43 +69,59 @@ describe('mergeConfig', () => {
  *  - seit dem Senden Getipptes geht verloren
  *  - das gerade getippte Leerzeichen verschwindet aus dem Eingabefeld (auch in Antwortoptionen)
  *  - Änderungen anderer an unberührten Feldern gehen verloren oder werden beim nächsten Speichern überschrieben
+ *  - jemand anderes ändert ein Feld, das hier seit dem Senden ebenfalls geändert wurde: Das nächste
+ *    Speichern überschreibt die fremde Änderung still, statt den Konflikt zu melden
  *  - ein seit dem Senden gelöschtes Feld kommt zurück
  *  - Sprechernotizen (Text statt Objekt) werden falsch behandelt
  */
 describe('rebaseDraft', () => {
   it('meldet beim Weitertippen nach einem gekürzten Leerzeichen keinen Konflikt', () => {
+    const base = { question: 'Wer', options: ['A', 'B'] };
     const sent = { question: 'Wer ist ', options: ['A', 'B'] };
     const saved = { question: 'Wer ist', options: ['A', 'B'] };
-    const draft = rebaseDraft(sent, { question: 'Wer ist da', options: ['A', 'B'] }, saved);
-    expect(draft).toEqual({ question: 'Wer ist da', options: ['A', 'B'] });
-    expect(mergeConfig(saved, draft, saved).conflicts).toEqual([]);
+    const next = rebaseDraft(base, sent, { question: 'Wer ist da', options: ['A', 'B'] }, saved);
+    expect(next.draft).toEqual({ question: 'Wer ist da', options: ['A', 'B'] });
+    expect(mergeConfig(next.base, next.draft, saved).conflicts).toEqual([]);
+  });
+
+  it('meldet weiterhin einen Konflikt, wenn jemand anderes dasselbe Feld inzwischen geändert hat', () => {
+    const base = { question: 'Q', title: 'T' };
+    const sent = { question: 'Q', title: 'T2' };
+    const saved = { question: 'QB', title: 'T2' }; // vom Server mit der fremden Änderung zusammengeführt
+    const next = rebaseDraft(base, sent, { question: 'QA', title: 'T2' }, saved);
+    expect(next.draft).toEqual({ question: 'QA', title: 'T2' });
+    expect(mergeConfig(next.base, next.draft, saved).conflicts).toEqual(['question']);
   });
 
   it('behält das getippte Leerzeichen, wenn der Server nur gekürzt hat', () => {
     const sent = { question: 'Wer ist ', options: ['Rot ', 'Blau'] };
     const saved = { question: 'Wer ist', options: ['Rot', 'Blau'] };
-    expect(rebaseDraft(sent, sent, saved)).toEqual(sent);
+    const next = rebaseDraft({ question: 'Wer', options: ['Rot', 'Blau'] }, sent, sent, saved);
+    expect(next.draft).toEqual(sent);
+    expect(next.base).toEqual(saved);
   });
 
   it('übernimmt Änderungen anderer an Feldern, die hier seit dem Senden niemand anfasste', () => {
     const sent = { question: 'Frage', options: ['A', 'B'], multiple: false };
     const saved = { question: 'Frage', options: ['A', 'B', 'C'], multiple: true };
-    const draft = rebaseDraft(sent, { question: 'Frage?', options: ['A', 'B'], multiple: false }, saved);
-    expect(draft).toEqual({ question: 'Frage?', options: ['A', 'B', 'C'], multiple: true });
+    const next = rebaseDraft(sent, sent, { question: 'Frage?', options: ['A', 'B'], multiple: false }, saved);
+    expect(next.draft).toEqual({ question: 'Frage?', options: ['A', 'B', 'C'], multiple: true });
+    expect(mergeConfig(next.base, next.draft, saved)).toEqual({ merged: next.draft, conflicts: [] });
   });
 
   it('nimmt fremde Texte, die sich mehr als um Leerraum unterscheiden', () => {
-    expect(rebaseDraft({ title: 'Alt ' }, { title: 'Alt ' }, { title: 'Neu' })).toEqual({ title: 'Neu' });
+    const sent = { title: 'Alt ' };
+    expect(rebaseDraft(sent, sent, sent, { title: 'Neu' }).draft).toEqual({ title: 'Neu' });
   });
 
   it('behält ein seit dem Senden gelöschtes Feld gelöscht', () => {
-    const draft = rebaseDraft({ a: 1, b: 2 }, { a: 1 }, { a: 1, b: 2 });
-    expect(draft).toEqual({ a: 1 });
+    const sent = { a: 1, b: 2 };
+    expect(rebaseDraft(sent, sent, { a: 1 }, { a: 1, b: 2 }).draft).toEqual({ a: 1 });
   });
 
   it('behandelt Text als Ganzes', () => {
-    expect(rebaseDraft('Notiz ', 'Notiz zwei', 'Notiz')).toBe('Notiz zwei');
-    expect(rebaseDraft('Notiz ', 'Notiz ', 'Notiz')).toBe('Notiz ');
-    expect(rebaseDraft('Notiz', 'Notiz', 'Andere Notiz')).toBe('Andere Notiz');
+    expect(rebaseDraft('Notiz', 'Notiz ', 'Notiz zwei', 'Notiz')).toEqual({ draft: 'Notiz zwei', base: 'Notiz' });
+    expect(rebaseDraft('Notiz', 'Notiz ', 'Notiz ', 'Notiz').draft).toBe('Notiz ');
+    expect(rebaseDraft('Notiz', 'Notiz', 'Notiz', 'Andere Notiz').draft).toBe('Andere Notiz');
   });
 });

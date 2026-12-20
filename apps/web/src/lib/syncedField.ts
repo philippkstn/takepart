@@ -97,15 +97,14 @@ export function useSyncedField<T>({
     try {
       const saved = await sendRef.current(sending, base.current);
       inflight.current = false;
-      // Der gespeicherte Stand ist die neue Basis – auch wenn der Server bereinigt (Leerraum am Ende)
-      // oder Änderungen anderer zusammengeführt hat. Der Entwurf behält nur, was seit dem Senden
-      // hier geändert wurde; mit dem Gesendeten als Basis gälte Weitertippen nach einem Leerzeichen
-      // als Konflikt mit „jemand anderem“.
-      const next = rebaseDraft(sending, draft.current, saved);
-      base.current = saved;
-      const changed = !sameValue(next, draft.current);
-      draft.current = next;
-      if (mounted.current && changed) setValue(next);
+      // Entwurf und Basis auf den gespeicherten Stand umsetzen (bereinigt, ggf. mit Änderungen anderer):
+      // Mit dem Gesendeten als Basis gälte Weitertippen nach einem Leerzeichen als Konflikt mit
+      // „jemand anderem“; Konflikte mit echten fremden Änderungen bleiben erkennbar.
+      const next = rebaseDraft(base.current, sending, draft.current, saved);
+      base.current = next.base;
+      const changed = !sameValue(next.draft, draft.current);
+      draft.current = next.draft;
+      if (mounted.current && changed) setValue(next.draft);
       if (dirty.current) {
         void flush();
         return;

@@ -152,19 +152,31 @@ function keepTyped(saved: unknown, typed: unknown): unknown {
 const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * Entwurf nach dem Speichern auf den gespeicherten Stand umsetzen (der dann die Basis des
- * nächsten Speicherns ist): `sent` wurde geschickt, `draft` steht jetzt im Formular, `saved`
- * hat der Server gespeichert (bereinigt, ggf. mit Änderungen anderer zusammengeführt).
- * Je Feld: Seit dem Senden geändert → Entwurf; sonst der gespeicherte Wert (bloß gekürzter
- * Leerraum bleibt wie getippt). Ohne das gälte Weitertippen nach einem Leerzeichen als Konflikt.
+ * Entwurf und Basis nach dem Speichern: `base` war die Basis der Anfrage, `sent` wurde geschickt,
+ * `draft` steht jetzt im Formular, `saved` hat der Server gespeichert (bereinigt, ggf. mit
+ * Änderungen anderer zusammengeführt).
+ *
+ * Entwurf je Feld: seit dem Senden geändert → Entwurf; sonst der gespeicherte Wert (bloß
+ * gekürzter Leerraum bleibt wie getippt). Basis je Feld: der gespeicherte Wert – außer bei Feldern,
+ * die hier seit dem Senden geändert wurden, die die Anfrage selbst nicht änderte und die der
+ * Server trotzdem anders zurückgibt (jemand anderes hat sie geändert): Dort bleibt die alte Basis,
+ * damit das nächste Speichern den Konflikt meldet, statt die fremde Änderung still zu überschreiben.
+ * Ohne diese Umsetzung gälte Weitertippen nach einem Leerzeichen als Konflikt (Basis mit, Server
+ * ohne Leerzeichen). Text als Ganzes (Notizen führt der Server nie zusammen).
  */
-export function rebaseDraft<T>(sent: T, draft: T, saved: T): T {
+export function rebaseDraft<T>(base: T, sent: T, draft: T, saved: T): { draft: T; base: T } {
   const field = (s: unknown, d: unknown, v: unknown) => (sameValue(d, s) ? keepTyped(v, d) : d);
-  if (!isPlainObject(sent) || !isPlainObject(draft) || !isPlainObject(saved)) return field(sent, draft, saved) as T;
-  const result: Record<string, unknown> = {};
-  for (const key of new Set([...Object.keys(saved), ...Object.keys(draft), ...Object.keys(sent)])) {
-    const value = key in draft || key in sent ? field(sent[key], draft[key], saved[key]) : saved[key];
-    if (value !== undefined) result[key] = value;
+  if (!isPlainObject(base) || !isPlainObject(sent) || !isPlainObject(draft) || !isPlainObject(saved)) {
+    return { draft: field(sent, draft, saved) as T, base: saved };
   }
-  return result as T;
+  const nextDraft: Record<string, unknown> = {};
+  const nextBase: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(saved), ...Object.keys(draft), ...Object.keys(sent), ...Object.keys(base)])) {
+    const d = key in draft || key in sent ? field(sent[key], draft[key], saved[key]) : saved[key];
+    if (d !== undefined) nextDraft[key] = d;
+    const keepOld = !sameValue(draft[key], sent[key]) && sameValue(sent[key], base[key]) && !sameValue(saved[key], sent[key]);
+    const b = keepOld ? base[key] : saved[key];
+    if (b !== undefined) nextBase[key] = b;
+  }
+  return { draft: nextDraft as T, base: nextBase as T };
 }
