@@ -130,3 +130,41 @@ export function mergeConfig(
   }
   return { merged, conflicts };
 }
+
+/**
+ * Wert, den das Eingabefeld zeigt, wenn der Server `saved` gespeichert hat, hier aber `typed` steht:
+ * Hat der Server nur Leerraum am Rand entfernt (auch in Listen/Objekten), bleibt das Getippte –
+ * sonst verschwände ein gerade getipptes Leerzeichen. Sonst gilt der gespeicherte Wert.
+ */
+function keepTyped(saved: unknown, typed: unknown): unknown {
+  if (typeof saved === 'string' && typeof typed === 'string') return typed.trim() === saved ? typed : saved;
+  if (Array.isArray(saved) && Array.isArray(typed) && saved.length === typed.length) {
+    return saved.map((v, i) => keepTyped(v, typed[i]));
+  }
+  if (isPlainObject(saved) && isPlainObject(typed)) {
+    const keys = Object.keys(saved);
+    if (keys.length !== Object.keys(typed).length || !keys.every((k) => k in typed)) return saved;
+    return Object.fromEntries(keys.map((k) => [k, keepTyped(saved[k], typed[k])]));
+  }
+  return saved;
+}
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Entwurf nach dem Speichern auf den gespeicherten Stand umsetzen (der dann die Basis des
+ * nächsten Speicherns ist): `sent` wurde geschickt, `draft` steht jetzt im Formular, `saved`
+ * hat der Server gespeichert (bereinigt, ggf. mit Änderungen anderer zusammengeführt).
+ * Je Feld: Seit dem Senden geändert → Entwurf; sonst der gespeicherte Wert (bloß gekürzter
+ * Leerraum bleibt wie getippt). Ohne das gälte Weitertippen nach einem Leerzeichen als Konflikt.
+ */
+export function rebaseDraft<T>(sent: T, draft: T, saved: T): T {
+  const field = (s: unknown, d: unknown, v: unknown) => (sameValue(d, s) ? keepTyped(v, d) : d);
+  if (!isPlainObject(sent) || !isPlainObject(draft) || !isPlainObject(saved)) return field(sent, draft, saved) as T;
+  const result: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(saved), ...Object.keys(draft), ...Object.keys(sent)])) {
+    const value = key in draft || key in sent ? field(sent[key], draft[key], saved[key]) : saved[key];
+    if (value !== undefined) result[key] = value;
+  }
+  return result as T;
+}

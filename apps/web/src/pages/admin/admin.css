@@ -1136,15 +1136,18 @@ fieldset.schedule-fields {
   border-radius: var(--radius-s);
   background: var(--warn-soft);
 }
+/* Text oben, Entscheidung darunter – nebeneinander bricht der Text in schmalen Spalten wortweise um */
 .conflict-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
   border: 1px solid var(--warn);
   border-radius: var(--radius-s);
   background: var(--warn-soft);
+}
+.conflict-bar p {
+  margin: 0;
 }
 .share-form {
   display: flex;

@@ -1,4 +1,4 @@
-import { sameValue } from '@slides/shared';
+import { rebaseDraft, sameValue } from '@slides/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api.ts';
 
@@ -82,7 +82,8 @@ export function useSyncedField<T>({
   // Fremde Änderungen übernehmen, solange hier nichts ungespeichert ist
   useEffect(() => {
     if (dirty.current || inflight.current || conflicted.current) return;
-    if (sameValue(server, base.current) && sameValue(server, draft.current)) return;
+    // Entwurf und Basis dürfen sich unterscheiden, wenn der Server nur Leerraum gekürzt hat (`rebaseDraft`)
+    if (sameValue(server, base.current)) return;
     base.current = server;
     draft.current = server;
     setValue(server);
@@ -96,19 +97,20 @@ export function useSyncedField<T>({
     try {
       const saved = await sendRef.current(sending, base.current);
       inflight.current = false;
+      // Der gespeicherte Stand ist die neue Basis – auch wenn der Server bereinigt (Leerraum am Ende)
+      // oder Änderungen anderer zusammengeführt hat. Der Entwurf behält nur, was seit dem Senden
+      // hier geändert wurde; mit dem Gesendeten als Basis gälte Weitertippen nach einem Leerzeichen
+      // als Konflikt mit „jemand anderem“.
+      const next = rebaseDraft(sending, draft.current, saved);
+      base.current = saved;
+      const changed = !sameValue(next, draft.current);
+      draft.current = next;
+      if (mounted.current && changed) setValue(next);
       if (dirty.current) {
-        // Inzwischen weiter getippt: Der Entwurf beruht auf dem Gesendeten, nicht auf dem
-        // (evtl. mit fremden Änderungen zusammengeführten) Ergebnis – sonst überschriebe
-        // der nächste Stand die fremden Änderungen ohne Zusammenführung.
-        base.current = sending;
         void flush();
         return;
       }
-      base.current = saved;
-      draft.current = saved;
       if (mounted.current) {
-        // Zusammengeführten Stand zeigen (enthält Änderungen anderer an anderen Feldern)
-        if (!sameValue(saved, sending)) setValue(saved);
         setStatus('saved');
         setError(null);
       }

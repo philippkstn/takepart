@@ -1130,7 +1130,7 @@ function ConflictBar({
   const self = !!who && who === me;
   return (
     <div className="conflict-bar" role="alert">
-      <span className="grow small">
+      <p className="small">
         {self ? (
           <>Du hast {what} gerade in einem anderen Fenster geändert. Welche Fassung soll gelten?</>
         ) : (
@@ -1138,13 +1138,15 @@ function ConflictBar({
             {who ? <strong>{who}</strong> : 'Jemand anderes'} hat {what} gerade auch geändert. Welche Fassung soll gelten?
           </>
         )}
-      </span>
-      <button type="button" className="btn btn-small" onClick={() => onResolve('theirs')}>
-        {self ? 'Andere Fassung übernehmen' : who ? `Fassung von ${who} übernehmen` : 'Andere Fassung übernehmen'}
-      </button>
-      <button type="button" className="btn btn-small" onClick={() => onResolve('mine')}>
-        Meine behalten
-      </button>
+      </p>
+      <div className="actions">
+        <button type="button" className="btn btn-small" onClick={() => onResolve('theirs')}>
+          {self ? 'Andere Fassung übernehmen' : who ? `Fassung von ${who} übernehmen` : 'Andere Fassung übernehmen'}
+        </button>
+        <button type="button" className="btn btn-small" onClick={() => onResolve('mine')}>
+          Meine behalten
+        </button>
+      </div>
     </div>
   );
 }
