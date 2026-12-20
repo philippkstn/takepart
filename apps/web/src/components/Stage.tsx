@@ -72,7 +72,7 @@ export function Stage({
   return (
     <MotionConfig reducedMotion="user">
       <div className="stage" style={brandStyle(view.run.brand)}>
-        <div className={`stage-inner ${!image && view.rejoin && view.run.code && !view.showJoin ? 'has-rejoin' : ''}`}>
+        <div className="stage-inner">
           {image ? (
             <ImageStage key="image" slide={image} step={view.buildStep} animate={visible} />
           ) : (
@@ -82,11 +82,29 @@ export function Stage({
                 <span className="stage-stats">
                   <TurnsBadge turns={view.turns} />
                   <CountdownBadge countdown={view.countdown} offset={offset} className="stage-countdown" />
-                  {/* Anonymer Beamer: keine Teilnehmerzahl */}
-                  {!view.anonymous && (
-                    <span title="Verbunden">
-                      <Users /> <span className="tabular">{view.participants}</span>
-                    </span>
+                  {view.rejoin && view.run.code && !view.showJoin ? (
+                    // Einige haben die Verbindung verloren: Beitritt statt der Teilnehmerzahl – in der
+                    // Statuszeile, damit die Folie selbst ihren vollen Platz behält
+                    <motion.span
+                      key="rejoin"
+                      className="rejoin-badge"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.4, ease: EASE }}
+                    >
+                      <span className="rejoin-text">
+                        <span className="rejoin-host">{joinHost()}</span>
+                        <span className="rejoin-code tabular">{formatCode(view.run.code)}</span>
+                      </span>
+                      <QrCode text={joinUrl(view.run.code)} className="rejoin-qr" />
+                    </motion.span>
+                  ) : (
+                    // Anonymer Beamer: keine Teilnehmerzahl
+                    !view.anonymous && (
+                      <span title="Verbunden">
+                        <Users /> <span className="tabular">{view.participants}</span>
+                      </span>
+                    )
                   )}
                 </span>
               </header>
@@ -157,24 +175,6 @@ export function Stage({
             {view.showJoin && view.run.code && view.slide?.type !== 'join' && (
               <motion.div className="join-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <JoinPanel code={view.run.code} />
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {/* Einige haben die Verbindung verloren: Beitritt dezent unten rechts */}
-          <AnimatePresence>
-            {view.rejoin && view.run.code && !view.showJoin && (
-              <motion.div
-                className="rejoin-corner"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 8 }}
-                transition={{ duration: 0.4, ease: EASE }}
-              >
-                <QrCode text={joinUrl(view.run.code)} className="rejoin-qr" />
-                <span className="rejoin-text">
-                  <span className="rejoin-host">{joinHost()}</span>
-                  <span className="rejoin-code tabular">{formatCode(view.run.code)}</span>
-                </span>
               </motion.div>
             )}
           </AnimatePresence>
@@ -483,7 +483,7 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
           <div className="teams-grid">
             {teams.groups.map((g) => (
               <section key={g.name} className="teams-group">
-                <h2>
+                <h2 title={g.name}>
                   {g.name} <span className="faint tabular">{g.members.length}</span>
                 </h2>
                 <ul>

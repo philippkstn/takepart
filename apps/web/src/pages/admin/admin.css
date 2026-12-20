@@ -1589,11 +1589,11 @@ fieldset.schedule-fields {
   background: rgb(255 255 255 / 78%);
 }
 
-/* QR-Code zum Wiedereinstieg auf dem Beamer: Ausblenden direkt an der Vorschau (unten rechts, wo die Ecke liegt) */
+/* QR-Code zum Wiedereinstieg auf dem Beamer: Ausblenden direkt an der Vorschau (oben rechts, wo er steht) */
 .rejoin-hide {
   position: absolute;
   right: 8px;
-  bottom: 8px;
+  top: 8px;
   z-index: 41;
   display: inline-flex;
   align-items: center;

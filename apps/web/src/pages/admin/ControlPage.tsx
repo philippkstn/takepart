@@ -449,7 +449,7 @@ export default function ControlPage() {
                     </button>
                   )}
                   {view.rejoin && !blank && (
-                    // Liegt auf der Ecke, in der der Beamer den QR-Code zeigt – ein Klick blendet ihn für diese Durchführung aus
+                    // Liegt über der Stelle, an der der Beamer den QR-Code zeigt (oben rechts) – ein Klick blendet ihn für diese Durchführung aus
                     <button
                       className="rejoin-hide"
                       onClick={() => command({ action: 'rejoin-hint', enabled: false })}

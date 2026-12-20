@@ -117,6 +117,16 @@ export default function ParticipantPage({ code }: { code: string }) {
   const handoutUrl = ended.handoutUrl ?? view?.handoutUrl ?? null;
   const headerRef = useHeaderFit<HTMLElement>();
   usePreload(view?.preload ?? []);
+  // Tab-Titel = Präsentation, damit man den Tab unter vielen wiederfindet
+  const runTitle = view?.run.title;
+  useEffect(() => {
+    if (!runTitle) return;
+    const previous = document.title;
+    document.title = `${runTitle} – TakePart`;
+    return () => {
+      document.title = previous;
+    };
+  }, [runTitle]);
 
   if (joinError) {
     return (
