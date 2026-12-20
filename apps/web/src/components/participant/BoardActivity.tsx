@@ -47,12 +47,11 @@ export function useSend(token: string) {
   return { send, busy };
 }
 
+/** Kennzeile: Name der Wand – den Schritt („Karten sammeln“) nur ohne Überschrift, wie bei den anderen Folien */
 function Head({ config }: { config: Config }) {
   return (
     <div className="stack-s anim-rise">
-      <span className="p-kicker">
-        {BOARD_MODE_LABELS[config.mode]} · {config.board}
-      </span>
+      <span className="p-kicker">{config.prompt ? config.board : `${BOARD_MODE_LABELS[config.mode]} · ${config.board}`}</span>
       {config.prompt && <h1 className={`p-question ${headlineSize(config.prompt)}`}>{config.prompt}</h1>}
       {config.task && <p className="p-task">{config.task}</p>}
     </div>
@@ -246,7 +245,7 @@ function TeamCollect({ view, slide, token }: { view: ParticipantView; slide: Boa
       {myTeam ? (
         <TeamBar team={myTeam} slideId={slide.id} token={token} />
       ) : (
-        <Note icon={<Hourglass size={20} />}>Du bist noch keiner Gruppe zugeteilt – deine Karten sammelst du erst einmal für dich.</Note>
+        <Note icon={<Hourglass size={20} />}>Noch keine Gruppe – du sammelst erst einmal für dich.</Note>
       )}
       <div className={`board-collect ${view.posts.length > 0 ? 'has-cards' : ''}`}>
         {view.locked ? (
