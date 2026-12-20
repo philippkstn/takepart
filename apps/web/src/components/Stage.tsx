@@ -82,30 +82,41 @@ export function Stage({
                 <span className="stage-stats">
                   <TurnsBadge turns={view.turns} />
                   <CountdownBadge countdown={view.countdown} offset={offset} className="stage-countdown" />
-                  {view.rejoin && view.run.code && !view.showJoin ? (
-                    // Einige haben die Verbindung verloren: Beitritt statt der Teilnehmerzahl – in der
-                    // Statuszeile, damit die Folie selbst ihren vollen Platz behält
-                    <motion.span
-                      key="rejoin"
-                      className="rejoin-badge"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.4, ease: EASE }}
-                    >
-                      <span className="rejoin-text">
-                        <span className="rejoin-host">{joinHost()}</span>
-                        <span className="rejoin-code tabular">{formatCode(view.run.code)}</span>
-                      </span>
-                      <QrCode text={joinUrl(view.run.code)} className="rejoin-qr" />
-                    </motion.span>
-                  ) : (
-                    // Anonymer Beamer: keine Teilnehmerzahl
-                    !view.anonymous && (
-                      <span title="Verbunden">
-                        <Users /> <span className="tabular">{view.participants}</span>
-                      </span>
-                    )
-                  )}
+                  {/* Personenzahl ↔ QR-Code zum Wiedereinstieg: erst aus-, dann ruhig einblenden (kein harter Tausch) */}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {view.rejoin && view.run.code && !view.showJoin ? (
+                      // Einige haben die Verbindung verloren: Beitritt statt der Teilnehmerzahl – in der
+                      // Statuszeile, damit die Folie selbst ihren vollen Platz behält
+                      <motion.span
+                        key="rejoin"
+                        className="rejoin-badge"
+                        initial={{ opacity: 0, scale: 0.92 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.2, ease: EASE } }}
+                        transition={{ duration: 0.45, ease: EASE }}
+                      >
+                        <span className="rejoin-text">
+                          <span className="rejoin-host">{joinHost()}</span>
+                          <span className="rejoin-code tabular">{formatCode(view.run.code)}</span>
+                        </span>
+                        <QrCode text={joinUrl(view.run.code)} className="rejoin-qr" />
+                      </motion.span>
+                    ) : (
+                      // Anonymer Beamer: keine Teilnehmerzahl
+                      !view.anonymous && (
+                        <motion.span
+                          key="count"
+                          title="Verbunden"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.2, ease: EASE }}
+                        >
+                          <Users /> <span className="tabular">{view.participants}</span>
+                        </motion.span>
+                      )
+                    )}
+                  </AnimatePresence>
                 </span>
               </header>
 

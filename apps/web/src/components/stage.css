@@ -33,6 +33,8 @@
   display: inline-flex;
   gap: 1em;
   margin-left: auto;
+  /* Hält die Zeilenhöhe auch, während Personenzahl und QR-Hinweis überblenden (kurz leer) */
+  min-height: 1lh;
 }
 .stage-logo {
   height: 2.1em;
@@ -1129,15 +1131,18 @@
 }
 
 /* Beitritts-Hinweis, wenn einige die Verbindung verloren haben: oben rechts statt der
-   Teilnehmerzahl. Der QR-Code ragt per negativem Rand in den oberen Innenabstand und die
-   Lücke zur Folie – die Kopfzeile wird nicht höher, die Folie behält ihren ganzen Platz. */
+   Teilnehmerzahl. QR-Code und Text ragen in den oberen Innenabstand und die Lücke zur Folie –
+   die Kopfzeile wird nicht höher, die Folie behält ihren ganzen Platz. */
 .stage-stats > .rejoin-badge {
   gap: 0.6em;
+  /* Feste Höhe unter einer Textzeile: QR-Code und zweizeiliger Text ragen mittig darüber hinaus
+     (align-items: center), die Kopfzeile wird nie höher – die Folie springt beim Einblenden nicht */
+  height: 1lh;
+  transform-origin: right center;
 }
 .rejoin-qr {
   width: 3em;
   height: 3em;
-  margin-block: -1.05em;
   border-radius: 0.25em;
   padding: 0.15em;
   background: #fff;
