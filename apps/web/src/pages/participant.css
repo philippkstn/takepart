@@ -651,7 +651,7 @@
   display: grid;
   gap: 10px;
 }
-/* Wortwolke: weicher Hinweis, wenn ein Begriff wie ein Satz aussieht (blockiert nicht) */
+/* Wortwolke: Hinweis, wenn ein Begriff wie ein Satz aussieht – Abschicken ist dann gesperrt (der Server lehnt es ab) */
 .term-hint {
   margin: 6px 0 0;
   padding: 8px 12px;

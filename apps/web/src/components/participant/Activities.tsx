@@ -498,7 +498,7 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
               </div>
             </div>
           ))}
-          <button className="btn btn-primary btn-large" aria-busy={busy} disabled={busy || words.every((w) => !w.trim())}>
+          <button className="btn btn-primary btn-large" aria-busy={busy} disabled={busy || words.every((w) => !w.trim()) || words.some(looksLikeSentence)}>
             Abschicken <Send />
           </button>
         </form>
