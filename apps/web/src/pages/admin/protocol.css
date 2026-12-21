@@ -189,6 +189,56 @@
   break-inside: avoid;
 }
 
+/* Handy: Die Seiten sind für A4 quer gedacht (große Innenabstände, hohes Deckblatt). Schmal
+   bleibt davon nur so viel Rand, dass der Text die Breite nutzt. PDF (Messrahmen in Druckbreite)
+   und Druck sind breiter und davon nicht betroffen. */
+@media (max-width: 640px) {
+  .protocol {
+    padding: 12px 8px 48px;
+    gap: 12px;
+  }
+  .protocol-cover,
+  .protocol-page {
+    padding: 20px 14px;
+    gap: 14px;
+  }
+  .protocol-cover {
+    min-height: 0;
+  }
+  .protocol-cover h1 {
+    font-size: 1.75rem;
+  }
+  .protocol-page h2 {
+    font-size: 1.25rem;
+  }
+  .protocol-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .protocol-toc {
+    columns: 1;
+    padding-left: 1.3em;
+  }
+  .protocol-columns.is-auto,
+  .protocol-notes,
+  .protocol-column .protocol-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .protocol-column {
+    padding: 10px;
+  }
+  .protocol-note {
+    padding: 8px 10px;
+  }
+  .protocol-table th,
+  .protocol-table td {
+    padding: 6px 6px;
+  }
+  .protocol-sentence {
+    font-size: 1.15rem;
+  }
+}
+
 @media print {
   @page {
     size: A4 landscape;

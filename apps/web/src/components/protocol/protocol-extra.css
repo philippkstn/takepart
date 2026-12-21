@@ -35,6 +35,16 @@
   display: grid;
   gap: 10px;
 }
+/* Optionen: Kästchen bleibt neben dem Text, auch wenn der umbricht (sonst rutscht der Text schmal
+   ganz unter das Kästchen) */
+.protocol-share label.row {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.protocol-share label.row > input {
+  flex-shrink: 0;
+  margin-top: 0.2em;
+}
 .protocol-share-link {
   display: flex;
   gap: 8px;
