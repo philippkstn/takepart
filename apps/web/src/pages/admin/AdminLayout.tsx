@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Files, Keyboard, LogOut, Settings } from 'lucide-react';
+import { Keyboard, LogOut, Settings, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, Outlet, useNavigate } from 'react-router';
 import { PresenterKeysHelp } from '../../components/PresenterKeysHelp.tsx';
@@ -48,7 +48,7 @@ export default function AdminLayout() {
           <Keyboard />
         </button>
         <Link to="/admin/protokolle" className="icon-btn" aria-label="Fotoprotokolle teilen" title="Fotoprotokolle teilen">
-          <Files />
+          <Share2 />
         </Link>
         <Link to="/admin/einstellungen" className="icon-btn" aria-label="Einstellungen" title="Einstellungen">
           <Settings />
