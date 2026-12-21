@@ -522,9 +522,7 @@ body.is-dragging-slide * {
   justify-self: start;
 }
 .start-option > .spinner {
-  width: 20px;
-  height: 20px;
-  border-width: 2px;
+  height: 18px;
   margin-bottom: 4px;
 }
 .type-picker {

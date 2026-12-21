@@ -700,30 +700,111 @@ a.pill:hover {
   }
 }
 
-.spinner {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 3px solid var(--surface-3);
-  border-top-color: var(--accent);
-  animation: spin 800ms linear infinite;
+.spinner,
+.btn[aria-busy='true']::after {
+  /* Ladeanzeige „Lauflicht“: die drei Balken des TakePart-Logos (Maske) leuchten nacheinander
+     auf. Je Balken ein Farbfeld, dessen Deckkraft eine eigene registrierte Variable animiert –
+     so geht es auch in Pseudo-Elementen ohne eigenes SVG. Bei reduzierter Bewegung: stilles Logo. */
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 8 20 18'%3E%3Crect x='8' y='17' width='4' height='7' rx='2'/%3E%3Crect x='14' y='10' width='4' height='14' rx='2'/%3E%3Crect x='20' y='13' width='4' height='11' rx='2'/%3E%3C/svg%3E");
+  display: inline-block;
+  flex-shrink: 0;
+  aspect-ratio: 10 / 9;
+  -webkit-mask: var(--mark) center / 100% 100% no-repeat;
+  mask: var(--mark) center / 100% 100% no-repeat;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, currentColor var(--l1, 100%), transparent) 0 35%,
+    color-mix(in srgb, currentColor var(--l2, 100%), transparent) 0 65%,
+    color-mix(in srgb, currentColor var(--l3, 100%), transparent) 0
+  );
+  animation:
+    lauflicht-1 1.2s ease-in-out infinite,
+    lauflicht-2 1.2s ease-in-out 0.2s infinite,
+    lauflicht-3 1.2s ease-in-out 0.4s infinite;
 }
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+.spinner {
+  height: 20px;
+  color: var(--accent);
+}
+@property --l1 {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+@property --l2 {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+@property --l3 {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+@keyframes lauflicht-1 {
+  0%,
+  100% {
+    --l1: 35%;
+  }
+  40% {
+    --l1: 100%;
   }
 }
-/* In Knöpfen so groß wie das Symbol, an dessen Stelle er steht */
+@keyframes lauflicht-2 {
+  0%,
+  100% {
+    --l2: 35%;
+  }
+  40% {
+    --l2: 100%;
+  }
+}
+@keyframes lauflicht-3 {
+  0%,
+  100% {
+    --l3: 35%;
+  }
+  40% {
+    --l3: 100%;
+  }
+}
+/* In Knöpfen so groß wie das Symbol, an dessen Stelle er steht, in Schriftfarbe */
 .btn .spinner {
-  width: 1.15em;
-  height: 1.15em;
-  border-width: 2px;
-  flex-shrink: 0;
+  height: 1em;
+  color: inherit;
 }
 .icon-btn .spinner {
-  width: 18px;
-  height: 18px;
-  border-width: 2px;
+  height: 16px;
+  color: inherit;
+}
+/* Ganze Seite lädt: die orange Kachel mit Lauflicht */
+.brand-loader {
+  width: 48px;
+  height: 48px;
+}
+.brand-loader .bar {
+  animation: brand-loader 1.2s ease-in-out infinite;
+}
+.brand-loader .bar:nth-child(3) {
+  animation-delay: 0.2s;
+}
+.brand-loader .bar:nth-child(4) {
+  animation-delay: 0.4s;
+}
+@keyframes brand-loader {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .brand-loader .bar {
+    animation: none !important;
+  }
 }
 .center-screen {
   min-height: 100dvh;
@@ -848,15 +929,18 @@ body.is-dragging {
 }
 .btn[aria-busy='true']::after {
   content: '';
-  width: 1em;
   height: 1em;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
   opacity: 0;
   animation:
-    spin 800ms linear infinite,
+    lauflicht-1 1.2s ease-in-out infinite,
+    lauflicht-2 1.2s ease-in-out 0.2s infinite,
+    lauflicht-3 1.2s ease-in-out 0.4s infinite,
     busy-appear 1ms linear 250ms forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn[aria-busy='true']::after {
+    animation: busy-appear 1ms linear 250ms forwards !important;
+  }
 }
 @keyframes busy-appear {
   to {

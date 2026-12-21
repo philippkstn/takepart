@@ -299,7 +299,7 @@ async function jpeg(canvas: HTMLCanvasElement): Promise<Uint8Array> {
 /**
  * Baut das PDF aus `root` (bekommt `.is-pdf`); Seiten sind die Elemente zu `sections`
  * (relativ zur Wurzel). Jede Seite wird für sich in einer Hülle mit Klasse und `style` der
- * Wurzel gezeichnet (Branding-Farben). `onProgress(fertig, gesamt)` zählt die Seiten.
+ * Wurzel gezeichnet (Branding-Farben). Optional `onProgress(fertig, gesamt)` zählt die Seiten.
  */
 export async function pagesPdf(
   root: HTMLElement,
@@ -313,7 +313,7 @@ export async function pagesPdf(
     /** Kurze Seiten hintereinander auf eine PDF-Seite packen – außer denen zu `alone` (Selektor) */
     pack?: { alone: string };
   },
-  onProgress: (done: number, total: number) => void,
+  onProgress?: (done: number, total: number) => void,
 ): Promise<Blob> {
   const inline = inliner();
   const css = await pageCss(inline);
@@ -427,7 +427,7 @@ export async function pagesPdf(
     };
 
     for (const [i, section] of sections.entries()) {
-      onProgress(i, sections.length);
+      onProgress?.(i, sections.length);
       // Gemessen wird genau das, was gezeichnet wird: die Hülle mit nur dieser Seite darin
       const wrapper = doc.createElement('div');
       wrapper.className = copy.className;
@@ -503,7 +503,7 @@ export async function pagesPdf(
       }
     }
     await flush();
-    onProgress(sections.length, sections.length);
+    onProgress?.(sections.length, sections.length);
     return placedImagesToPdf(pages, title);
   } finally {
     frame.remove();

@@ -10,7 +10,7 @@ export function pdfFileName(kind: string, title: string, date: string | Date): s
 
 /**
  * PDF direkt herunterladen (ohne Druckdialog): rendert die Seiten unter `root` im Browser
- * (`lib/pagePdf.ts`, erst beim Klick geladen) – mit „3 von 12“ am Knopf. Scheitert der
+ * (`lib/pagePdf.ts`, erst beim Klick geladen) – währenddessen „PDF vorbereiten“ mit Ladeanzeige. Scheitert der
  * Browser, verweist der Hinweis auf „Drucken“.
  */
 export function PdfButton({
@@ -35,32 +35,32 @@ export function PdfButton({
   /** Hinweis, wenn der Browser es nicht schafft (Standard: auf den Knopf „Drucken“ daneben) */
   failHint?: string;
 }) {
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
   const download = async () => {
     const el = document.querySelector<HTMLElement>(root);
-    if (!el || progress) return;
-    setProgress({ done: 0, total: 0 });
+    if (!el || busy) return;
+    setBusy(true);
     try {
       // Bilder fertig dekodieren, sonst fehlen Folien im PDF
       const images = [...el.querySelectorAll<HTMLImageElement>('img')];
       await Promise.race([Promise.all(images.map((img) => img.decode().catch(() => undefined))), new Promise((r) => setTimeout(r, 5000))]);
       const { pagesPdf, saveBlob } = await import('../lib/pagePdf.ts');
-      const blob = await pagesPdf(el, { sections, title, pack }, (done, total) => setProgress({ done, total }));
+      const blob = await pagesPdf(el, { sections, title, pack });
       saveBlob(blob, fileName);
     } catch (err) {
       console.error(err);
       toast(failHint, 'error');
     } finally {
-      setProgress(null);
+      setBusy(false);
     }
   };
   return (
-    <button className={className} disabled={!!progress} onClick={() => void download()}>
-      <BusyIcon busy={!!progress}>
+    <button className={className} disabled={busy} onClick={() => void download()}>
+      <BusyIcon busy={busy}>
         <FileDown />
       </BusyIcon>{' '}
-      {progress ? (progress.total ? `Erzeuge PDF … ${progress.done} von ${progress.total}` : 'Erzeuge PDF …') : 'PDF herunterladen'}
+      {busy ? 'PDF vorbereiten' : 'PDF herunterladen'}
     </button>
   );
 }

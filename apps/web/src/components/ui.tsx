@@ -60,8 +60,9 @@ export const useToast = () => useContext(ToastContext);
 
 /* ───────────── Kleinteile ───────────── */
 
+/** Ladeanzeige „Lauflicht“ (Balken des Logos, CSS in index.css) – in Knöpfen in Schriftfarbe */
 export function Spinner() {
-  return <div className="spinner" aria-label="Lädt" />;
+  return <span className="spinner" role="status" aria-label="Lädt" />;
 }
 
 /**
@@ -72,10 +73,16 @@ export function BusyIcon({ busy, children }: { busy: boolean; children: ReactNod
   return busy ? <Spinner /> : <>{children}</>;
 }
 
+/** Ganze Seite lädt: TakePart-Kachel, deren Balken nacheinander aufleuchten */
 export function FullScreenSpinner() {
   return (
-    <div className="center-screen">
-      <Spinner />
+    <div className="center-screen" role="status" aria-label="Lädt">
+      <svg className="brand-loader" viewBox="0 0 32 32" aria-hidden>
+        <rect width="32" height="32" rx="9" fill="#E0532F" />
+        <rect className="bar" x="8" y="17" width="4" height="7" rx="2" fill="#fff" />
+        <rect className="bar" x="14" y="10" width="4" height="14" rx="2" fill="#fff" />
+        <rect className="bar" x="20" y="13" width="4" height="11" rx="2" fill="#fff" />
+      </svg>
     </div>
   );
 }
