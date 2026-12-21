@@ -28,6 +28,12 @@
 .protocol-cover {
   min-height: 560px;
 }
+/* Grid-Spalten nie breiter als der Platz: sonst zieht ein langes Wort (z. B. groß in der
+   Wortwolke) alle Seiten in die Breite und das Handy zeigt die Seite verkleinert/gezoomt */
+.protocol > *,
+.protocol-page > * {
+  min-width: 0;
+}
 .protocol-brand img {
   height: 48px;
   width: auto;
@@ -219,10 +225,15 @@
     columns: 1;
     padding-left: 1.3em;
   }
+  /* Spalten (auch fest gesetzte, z. B. je Kennzeichnung) untereinander – 3 × 106 px sind zu schmal */
+  .protocol-columns,
   .protocol-columns.is-auto,
   .protocol-notes,
   .protocol-column .protocol-notes {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .protocol-note {
+    overflow-wrap: anywhere;
   }
   .protocol-column {
     padding: 10px;
@@ -236,6 +247,13 @@
   }
   .protocol-sentence {
     font-size: 1.15rem;
+  }
+  /* Wörter der Wolke sind bis 3,5em groß – schmal kleiner, und notfalls bricht ein Wort um */
+  .protocol .wordcloud {
+    font-size: 0.62em;
+  }
+  .protocol .cloud-word {
+    overflow-wrap: anywhere;
   }
 }
 
