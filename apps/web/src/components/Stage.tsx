@@ -102,8 +102,9 @@ export function Stage({
                         <QrCode text={joinUrl(view.run.code)} className="rejoin-qr" />
                       </motion.span>
                     ) : (
-                      // Anonymer Beamer: keine Teilnehmerzahl
-                      !view.anonymous && (
+                      // Anonymer Beamer: keine Teilnehmerzahl; Gruppen bilden zeigt „n Personen“ schon groß neben dem Titel
+                      !view.anonymous &&
+                      slide?.type !== 'teams' && (
                         <motion.span
                           key="count"
                           title="Verbunden"
@@ -632,7 +633,13 @@ function SlideStage({
     case 'join':
       if (!view.run.code) return null;
       return slide.config.style === 'welcome' ? (
-        <JoinWelcomeStage slide={slide} code={view.run.code} participants={view.participants} faces={view.joinFaces} anonymous={!!view.anonymous} />
+        <JoinWelcomeStage
+          slide={slide}
+          code={view.run.code}
+          participants={view.participants}
+          faces={view.joinFaces}
+          anonymous={!!view.anonymous}
+        />
       ) : (
         <div className="stage-content with-join">
           <div className="stack-l">
