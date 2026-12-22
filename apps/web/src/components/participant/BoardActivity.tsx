@@ -119,6 +119,7 @@ export function CardComposer({
         </div>
       )}
       <textarea
+        autoComplete="off"
         className="textarea"
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -164,7 +165,15 @@ export function OwnCard({ post, tags, token, editable }: { post: PostView; tags:
               ))}
             </div>
           )}
-          <textarea className="textarea" value={text} maxLength={300} rows={3} onChange={(e) => setText(e.target.value)} autoFocus />
+          <textarea
+            autoComplete="off"
+            className="textarea"
+            value={text}
+            maxLength={300}
+            rows={3}
+            onChange={(e) => setText(e.target.value)}
+            autoFocus
+          />
           <div className="actions">
             <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditing(false)}>
               Abbrechen
@@ -474,6 +483,7 @@ function ClusterEditor({
       </div>
       <form className="row" onSubmit={createGroup}>
         <input
+          autoComplete="off"
           className="input grow"
           value={newGroup}
           maxLength={120}
@@ -492,6 +502,7 @@ function ClusterEditor({
       {editing?.kind === 'card' && editing.id === p.id ? (
         <form className="row board-edit" onSubmit={saveEdit}>
           <input
+            autoComplete="off"
             className="input grow"
             value={editing.text}
             maxLength={300}
@@ -558,6 +569,7 @@ function ClusterEditor({
               {!card && (
                 <form className="row" onSubmit={createGroup}>
                   <input
+                    autoComplete="off"
                     className="input grow"
                     value={newGroup}
                     maxLength={120}
@@ -577,6 +589,7 @@ function ClusterEditor({
                 }}
               >
                 <input
+                  autoComplete="off"
                   className="input grow"
                   value={newCard}
                   maxLength={300}
@@ -598,6 +611,7 @@ function ClusterEditor({
                 {editing?.kind === 'group' && editing.id === g.id ? (
                   <form className="row board-edit" onSubmit={saveEdit}>
                     <input
+                      autoComplete="off"
                       className="input grow"
                       value={editing.text}
                       maxLength={120}

@@ -485,6 +485,7 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
           {words.map((w, i) => (
             <div key={i}>
               <input
+                autoComplete="off"
                 className="input input-large"
                 value={w}
                 maxLength={40}
@@ -673,6 +674,7 @@ function Feedback({ view, slide, token }: Props<'feedback'>) {
               <label className="field">
                 <span>{slide.config.commentLabel}</span>
                 <textarea
+                  autoComplete="off"
                   className="textarea"
                   placeholder="(optional)"
                   value={comment}
@@ -682,6 +684,7 @@ function Feedback({ view, slide, token }: Props<'feedback'>) {
               </label>
             ) : (
               <textarea
+                autoComplete="off"
                 className="textarea"
                 placeholder="Was möchtest du noch loswerden? (optional)"
                 value={comment}
@@ -728,6 +731,7 @@ function Sentence({ view, slide, token }: Props<'sentence'>) {
       ) : (
         <form className="compose" onSubmit={submit}>
           <input
+            autoComplete="off"
             className="input input-large"
             value={word}
             onChange={(e) => setWord(e.target.value.replace(/\s/g, ''))}
@@ -825,6 +829,7 @@ export function Compose({
         </div>
       )}
       <textarea
+        autoComplete="off"
         className="textarea"
         value={text}
         onChange={(e) => setText(e.target.value)}
