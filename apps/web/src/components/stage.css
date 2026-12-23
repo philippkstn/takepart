@@ -248,7 +248,7 @@
 .stage-results[data-layout='columns'] .is-entering .bar-area {
   animation-name: grow-y;
 }
-/* Während useBarColumns nachmisst, springt nichts: ohne Übergänge umstellen und zurück */
+/* Während useStageFit nachmisst, springt nichts: ohne Übergänge umstellen und zurück */
 .is-measuring,
 .is-measuring * {
   transition: none !important;
@@ -289,7 +289,7 @@
   hyphens: auto;
 }
 
-/* --cloud-scale setzt ScrollingResults (useCloudFit), damit die Wolke nie scrollt */
+/* --cloud-scale setzt ScrollingResults (useStageFit), damit die Wolke nie scrollt */
 .stage-results .wordcloud {
   font-size: calc(1.1em * var(--cloud-scale, 1));
 }
@@ -1073,22 +1073,24 @@
   columns: var(--stage-cols) auto;
   font-size: calc(0.85em * var(--cols-scale));
 }
-/* Viele Karten (`full`: auch verdichtet mehr, als unter den normalen Kopf passt): der Kopf der Folie macht Platz – Aufgabe weg, Überschrift kleiner.
+/* Viele Antworten (`data-compact`: mehr, als unter den normalen Kopf passt): der Kopf der
+   Folie macht Platz – Aufgabe weg, Überschrift kleiner.
    Das Umschalten bewegt `animateDenseSwitch` (lib/denseSwitch.ts); hier keine Übergänge,
-   sonst mäße useDenseGrid Zwischenstände. Die Rangliste hat ihren eigenen Aufbau. */
-.stage-slide:has(.stage-scroll[data-dense='full'] > :not(.leaderboard)) {
+   sonst mäße useStageFit Zwischenstände. Nicht bei Rangliste (eigener Aufbau), Dateien und
+   Aufgaben (dort ist die Beschreibung der Inhalt). */
+.stage-slide:has([data-compact]:not(.download-stage, .tasks-stage-side) > :not(.leaderboard)) {
   gap: 0.7em;
 }
-.stage-slide:has(.stage-scroll[data-dense='full'] > :not(.leaderboard)) .stage-title {
+.stage-slide:has([data-compact]:not(.download-stage, .tasks-stage-side) > :not(.leaderboard)) .stage-title {
   font-size: 1.2em;
 }
-.stage-slide:has(.stage-scroll[data-dense='full'] > :not(.leaderboard)) .stage-title.is-long {
+.stage-slide:has([data-compact]:not(.download-stage, .tasks-stage-side) > :not(.leaderboard)) .stage-title.is-long {
   font-size: 1.1em;
 }
-.stage-slide:has(.stage-scroll[data-dense='full'] > :not(.leaderboard)) .stage-title.is-longer {
+.stage-slide:has([data-compact]:not(.download-stage, .tasks-stage-side) > :not(.leaderboard)) .stage-title.is-longer {
   font-size: 0.95em;
 }
-.stage-slide:has(.stage-scroll[data-dense='full'] > :not(.leaderboard)) .stage-task {
+.stage-slide:has([data-compact]:not(.download-stage, .tasks-stage-side) > :not(.leaderboard)) .stage-task {
   display: none;
 }
 /* Bisherige Überschrift beim Umschalten (blendet aus) */
@@ -1097,8 +1099,25 @@
   z-index: 1;
   pointer-events: none;
 }
-/* Beim Messen zählt das Layout, nicht die gerade laufende Bewegung der Karten */
-.stage-scroll.is-measuring :is(.stage-post, .board-card, .cluster-group, .feedback-comments > li) {
+/* Beim Messen zählt das Layout, nicht die gerade laufende Bewegung (sonst gälte sie als Überlauf) */
+.is-measuring
+  :is(
+    .stage-post,
+    .board-card,
+    .cluster-group,
+    .feedback-comments > li,
+    .bar-row,
+    .quiz-options > li,
+    .teams-group,
+    .teams-group li,
+    .teams-names > li,
+    .cloud-word,
+    .cloud-zoom,
+    .cloud-bump,
+    .sentence-big,
+    .sentence-box,
+    .sentence-gap
+  ) {
   transform: none !important;
 }
 /* Fragen: Spalten, Reihenfolge zeilenweise (links nach rechts) */

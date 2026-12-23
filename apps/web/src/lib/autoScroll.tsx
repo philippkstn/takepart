@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { animateDenseSwitch } from './denseSwitch.ts';
 
 /** Pause oben und unten, bevor es weitergeht */
@@ -66,185 +66,188 @@ export function useAutoScroll<T extends HTMLElement>() {
 const MIN_PILLAR_EM = 4.5;
 /** Mehr Säulen nebeneinander sind nicht mehr lesbar – dann bleibt die Liste und scrollt */
 const MAX_PILLARS = 6;
-
-/**
- * Balken nebeneinander statt scrollen: Passt eine Balkenliste (direkt im
- * Container) nicht in die Höhe, werden die Balken zu Säulen nebeneinander mit
- * kleiner Beschriftung darunter (`data-layout="columns"`, Layout in
- * `stage.css`). Bei mehr als `MAX_PILLARS` Balken oder zu wenig Breite bleibt
- * die Liste untereinander und scrollt automatisch. Gerechnet wird immer vom
- * Ausgangszustand, damit die eigene Änderung beim nächsten Messen dasselbe
- * Ergebnis liefert.
- */
-function useBarColumns(ref: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let frame = 0;
-    const decide = () => {
-      const n = el.querySelector(':scope > .bars')?.children.length ?? 0;
-      if (n < 2 || n > MAX_PILLARS || el.scrollHeight - el.clientHeight <= 4) return false;
-      const width = el.clientWidth / (parseFloat(getComputedStyle(el).fontSize) || 16);
-      return width / n >= MIN_PILLAR_EM;
-    };
-    const fit = () => {
-      // Das Messen stellt kurz auf Balken um. Ohne Übergänge, und vor dem Wiedereinschalten
-      // einmal den Endstand berechnen lassen – sonst schrumpften und wüchsen Säulen bei jeder Stimme.
-      el.classList.add('is-measuring');
-      delete el.dataset.layout;
-      if (decide()) el.dataset.layout = 'columns';
-      void el.offsetHeight;
-      el.classList.remove('is-measuring');
-    };
-    const schedule = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(fit);
-    };
-    const resize = new ResizeObserver(schedule);
-    resize.observe(el);
-    // Ergebnisse erscheinen oft erst nach dem Container (aufgedeckt, Quiz aufgelöst)
-    const mutation = new MutationObserver(schedule);
-    mutation.observe(el, { childList: true, subtree: true, characterData: true });
-    void document.fonts?.ready.then(schedule);
-    schedule();
-    return () => {
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      mutation.disconnect();
-    };
-  }, [ref]);
-}
-
 /** Kleinster Maßstab der Wortwolke – darunter wäre sie auf dem Beamer nicht mehr lesbar */
 const MIN_CLOUD_SCALE = 0.2;
-/** Wörter wachsen animiert (CloudWord, 500 ms) – danach noch einmal am Endstand messen */
-const CLOUD_SETTLE_MS = 650;
-
 /**
- * Wortwolke passt immer: Eine direkt enthaltene `.wordcloud` (bzw. `selector`,
- * z. B. die Wolke im Satz-Spiel) wird über
- * `--cloud-scale` (stage.css) so weit verkleinert, dass nichts scrollt – per
- * Intervallschachtelung zwischen `MIN_CLOUD_SCALE` und 1, gerechnet immer vom
- * vollen Maßstab, damit sie auch wieder wächst, wenn Wörter wegfallen oder die
- * Fläche größer wird. Die Wortgrößen sind em-relativ, der Maßstab wirkt sofort.
+ * Wortwolke: Müsste sie unter der normalen Überschrift stärker schrumpfen als auf den ersten
+ * Wert, macht der Kopf Platz; zurück erst ab dem zweiten – der Maßstab schwankt mit jeder
+ * Stimme, ohne Abstand klappte die Überschrift hin und her.
  */
-export function useCloudFit(ref: RefObject<HTMLElement | null>, selector = ':scope > .wordcloud') {
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let frame = 0;
-    let timer = 0;
-    const fits = () => el.scrollHeight - el.clientHeight <= 1 && el.scrollWidth - el.clientWidth <= 1;
-    const fit = () => {
-      el.style.removeProperty('--cloud-scale');
-      if (!el.querySelector(selector) || fits()) return;
-      let lo = MIN_CLOUD_SCALE;
-      let hi = 1;
-      for (let i = 0; i < 8; i++) {
-        const mid = (lo + hi) / 2;
-        el.style.setProperty('--cloud-scale', String(mid));
-        if (fits()) lo = mid;
-        else hi = mid;
-      }
-      el.style.setProperty('--cloud-scale', String(lo));
-    };
-    const schedule = () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      frame = requestAnimationFrame(fit);
-      timer = window.setTimeout(fit, CLOUD_SETTLE_MS);
-    };
-    const resize = new ResizeObserver(schedule);
-    resize.observe(el);
-    // Kinder, Text und `title` (trägt die Häufigkeit – ändert sich, wenn nur Zahlen wachsen);
-    // die Animation der Schriftgröße (style-Attribut) löst nichts aus
-    const mutation = new MutationObserver(schedule);
-    mutation.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title'] });
-    void document.fonts?.ready.then(schedule);
-    schedule();
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      resize.disconnect();
-      mutation.disconnect();
-    };
-  }, [ref, selector]);
-}
-
+const COMPACT_CLOUD = { below: 0.8, until: 0.95 };
 /** Spaltenbreite in CSS-Pixeln, aus der sich die Spaltenzahl im dichten Modus ergibt */
 const DENSE_COLUMN_PX = 440;
 /** Spaltenzahl, für die die normale Kartengröße gedacht ist – mehr Spalten verkleinern im selben Verhältnis */
 const DENSE_BASE_COLUMNS = 3;
+/** Neue Beiträge ändern noch kurz ihre Höhe (Einblenden, Schrift) – danach am Endstand nachmessen */
+const SETTLE_MS = 650;
 
-/**
- * Dichter Modus für Karten, Beiträge, Gruppen und Felder: Passt der Inhalt nicht
- * auf die Bühne, setzt `ScrollingResults` `data-dense` und `--stage-cols` (2–5
- * Spalten nach der echten Breite in CSS-Pixeln – großer Beamer, mehr Spalten).
- * `--cols-scale` verkleinert die Schrift im selben Verhältnis, damit die Karten in
- * Pixeln etwa gleich groß bleiben. Passt es dann immer noch nicht, scrollt der
- * Bereich (useAutoScroll) – dann (`data-dense="full"`) macht bei Karten auch der Kopf
- * der Folie Platz (stage.css: Aufgabe weg, Überschrift kleiner). Gerechnet wird immer vom normalen
- * Zustand aus – samt normalem Kopf, sonst spränge die Ansicht hin und her.
- */
-function useDenseGrid(ref: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let frame = 0;
-    let timer = 0;
-    const fit = () => {
-      const cols = Math.min(5, Math.max(2, Math.round(el.clientWidth / DENSE_COLUMN_PX)));
-      el.style.setProperty('--stage-cols', String(cols));
-      el.style.setProperty('--cols-scale', String(Math.min(1, DENSE_BASE_COLUMNS / cols)));
-      const was = el.dataset.dense;
-      const set = (dense: string | undefined) => {
-        if (dense === undefined) delete el.dataset.dense;
-        else el.dataset.dense = dense;
-      };
-      const overflows = () => el.scrollHeight - el.clientHeight > 4;
-      el.classList.add('is-measuring');
-      set(undefined);
-      let dense: string | undefined;
-      if (overflows()) {
-        set('');
-        dense = overflows() ? 'full' : '';
-      }
-      set(was);
-      el.classList.remove('is-measuring');
-      if (dense !== was) animateDenseSwitch(el, () => set(dense));
-    };
-    const schedule = () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      frame = requestAnimationFrame(fit);
-      // Neue Beiträge blenden animiert ein – danach am Endstand messen
-      timer = window.setTimeout(fit, CLOUD_SETTLE_MS);
-    };
-    const resize = new ResizeObserver(schedule);
-    resize.observe(el);
-    const mutation = new MutationObserver(schedule);
-    mutation.observe(el, { childList: true, subtree: true, characterData: true });
-    void document.fonts?.ready.then(schedule);
-    schedule();
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      resize.disconnect();
-      mutation.disconnect();
-    };
-  }, [ref]);
+/** Darstellung eines Ergebnisbereichs, abgelesen von den CSS-Regeln in `stage.css` und `board.css` */
+interface Fit {
+  /** Balken als Säulen nebeneinander (`data-layout="columns"`) */
+  columns: boolean;
+  /** Karten, Gruppen, Felder enger (`data-dense`) */
+  dense: boolean;
+  /** Kopf der Folie macht Platz: Aufgabe weg, Überschrift kleiner (`data-compact`) */
+  compact: boolean;
+  /** Maßstab der Wortwolke (`--cloud-scale`) */
+  scale: number;
+}
+const NORMAL: Fit = { columns: false, dense: false, compact: false, scale: 1 };
+
+function write(el: HTMLElement, fit: Fit) {
+  if (fit.columns) el.dataset.layout = 'columns';
+  else delete el.dataset.layout;
+  el.toggleAttribute('data-dense', fit.dense);
+  el.toggleAttribute('data-compact', fit.compact);
+  if (fit.scale < 1) el.style.setProperty('--cloud-scale', String(fit.scale));
+  else el.style.removeProperty('--cloud-scale');
 }
 
 /**
- * Ergebnisbereich der Bühne: setzt bei Überlänge Balken nebeneinander,
- * verkleinert Wortwolken bis sie passen, verdichtet Karten auf 2–5 Spalten und
- * scrollt erst dann automatisch. Nichts auf der Bühne wird abgeschnitten.
+ * Messen ohne Bewegung: `is-measuring` (stage.css) nimmt Übergänge und laufende
+ * Transformationen weg. Sonst zählte ein gerade gleitendes oder zoomendes Element als
+ * Überlauf – eine Wortwolke fiele mitten in der Animation auf die kleinste Schrift.
+ */
+function measuring<T>(el: HTMLElement, measure: () => T): T {
+  el.classList.add('is-measuring');
+  try {
+    return measure();
+  } finally {
+    // Endstand berechnen lassen, bevor Übergänge wieder gelten – sonst liefen sie bei jeder Messung an
+    void el.offsetHeight;
+    el.classList.remove('is-measuring');
+  }
+}
+
+/** Größter Maßstab, bei dem nichts übersteht (Intervallschachtelung; die Wortgrößen sind em-relativ) */
+function cloudScale(el: HTMLElement): number {
+  const fits = () => el.scrollHeight - el.clientHeight <= 1 && el.scrollWidth - el.clientWidth <= 1;
+  el.style.removeProperty('--cloud-scale');
+  if (fits()) return 1;
+  let lo = MIN_CLOUD_SCALE;
+  let hi = 1;
+  for (let i = 0; i < 8; i++) {
+    const mid = (lo + hi) / 2;
+    el.style.setProperty('--cloud-scale', String(mid));
+    if (fits()) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * Passende Darstellung bestimmen – immer vom Normalzustand (samt normalem Kopf) aus, damit
+ * die eigene Änderung beim nächsten Messen dasselbe Ergebnis liefert:
+ *  - Wortwolke: verkleinern; würde sie zu klein, erst den Kopf kompakt machen.
+ *  - Balken: Kopf kompakt; passt die Liste dann noch nicht, Säulen nebeneinander (höchstens
+ *    `MAX_PILLARS`, bei genug Breite) – nach Möglichkeit wieder unter dem normalen Kopf.
+ *  - Übriges (Karten, Gruppen, Felder, Antworten): dichter setzen (2–5 Spalten nach der echten
+ *    Breite), dann den Kopf kompakt.
+ * Reicht das nicht, scrollt der Bereich (useAutoScroll).
+ */
+function chooseFit(el: HTMLElement, was: Fit): Fit {
+  const overflows = () => el.scrollHeight - el.clientHeight > 4;
+  const tryFit = (change: Partial<Fit>) => {
+    fit = { ...fit, ...change };
+    write(el, fit);
+  };
+  let fit = NORMAL;
+  write(el, fit);
+
+  if (el.querySelector(':scope > .wordcloud')) {
+    const scale = cloudScale(el);
+    if (scale >= (was.compact ? COMPACT_CLOUD.until : COMPACT_CLOUD.below)) return { ...fit, scale };
+    tryFit({ compact: true });
+    return { ...fit, scale: cloudScale(el) };
+  }
+  if (!overflows()) return fit;
+
+  const bars = el.querySelector(':scope > .bars')?.children.length ?? 0;
+  if (bars > 0) {
+    tryFit({ compact: true });
+    const width = el.clientWidth / (parseFloat(getComputedStyle(el).fontSize) || 16);
+    if (overflows() && bars >= 2 && bars <= MAX_PILLARS && width / bars >= MIN_PILLAR_EM) {
+      // Säulen kommen mit wenig Höhe aus – dann darf der normale Kopf stehen bleiben
+      tryFit({ columns: true, compact: false });
+      if (overflows()) tryFit({ compact: true });
+    }
+    return fit;
+  }
+  tryFit({ dense: true });
+  if (overflows()) tryFit({ compact: true });
+  return fit;
+}
+
+/** Beobachtet Größe und Inhalt und misst im nächsten Bild sowie am Ende der Einblendungen */
+function observeFit(el: HTMLElement, fit: () => void): () => void {
+  let frame = 0;
+  let timer = 0;
+  const schedule = () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    frame = requestAnimationFrame(fit);
+    timer = window.setTimeout(fit, SETTLE_MS);
+  };
+  const resize = new ResizeObserver(schedule);
+  resize.observe(el);
+  // Ergebnisse erscheinen oft erst nach dem Container (aufgedeckt, Quiz aufgelöst)
+  const mutation = new MutationObserver(schedule);
+  mutation.observe(el, { childList: true, subtree: true, characterData: true });
+  void document.fonts?.ready.then(schedule);
+  schedule();
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    resize.disconnect();
+    mutation.disconnect();
+  };
+}
+
+function useStageFit(ref: RefObject<HTMLElement | null>) {
+  const current = useRef(NORMAL);
+  const run = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const was = current.current;
+    const cols = Math.min(5, Math.max(2, Math.round(el.clientWidth / DENSE_COLUMN_PX)));
+    el.style.setProperty('--stage-cols', String(cols));
+    el.style.setProperty('--cols-scale', String(Math.min(1, DENSE_BASE_COLUMNS / cols)));
+    const next = measuring(el, () => {
+      const fit = chooseFit(el, was);
+      write(el, was);
+      return fit;
+    });
+    current.current = next;
+    if (next.dense !== was.dense || next.compact !== was.compact) animateDenseSwitch(el, () => write(el, next));
+    else measuring(el, () => write(el, next));
+  }, [ref]);
+  // Wortwolke noch vor dem Zeichnen anpassen: `layout` (motion) misst erst danach und
+  // gleitet dann gleich zur endgültigen Größe, statt dass die Wolke hinterher springt
+  useLayoutEffect(() => {
+    if (ref.current?.querySelector(':scope > .wordcloud')) run();
+  });
+  useEffect(() => (ref.current ? observeFit(ref.current, run) : undefined), [ref, run]);
+}
+
+/** Wolke im Satz-Spiel: so weit verkleinern, dass nichts übersteht (`--cloud-scale`, stage.css) */
+export function useCloudFit(ref: RefObject<HTMLElement | null>, selector: string) {
+  const run = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    measuring(el, () => write(el, { ...NORMAL, scale: el.querySelector(selector) ? cloudScale(el) : 1 }));
+  }, [ref, selector]);
+  useLayoutEffect(run);
+  useEffect(() => (ref.current ? observeFit(ref.current, run) : undefined), [ref, run]);
+}
+
+/**
+ * Ergebnisbereich der Bühne: verkleinert Wortwolken, setzt Balken nebeneinander,
+ * verdichtet Karten auf 2–5 Spalten, macht den Kopf der Folie kompakt und scrollt
+ * erst dann automatisch. Nichts auf der Bühne wird abgeschnitten.
  */
 export function ScrollingResults({ className = 'stage-results', children }: { className?: string; children: ReactNode }) {
   const ref = useAutoScroll<HTMLDivElement>();
-  useBarColumns(ref);
-  useCloudFit(ref);
-  useDenseGrid(ref);
+  useStageFit(ref);
   return (
     <div ref={ref} className={className}>
       {children}

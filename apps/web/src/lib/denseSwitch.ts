@@ -3,10 +3,11 @@ const SWITCH_MS = 600;
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
 /** Was beim Umschalten an seinen neuen Platz gleitet (verschachtelt: nur das äußerste Element) */
-const MOVING = '.stage-post, .board-card, .cluster-group, .feedback-comments > li';
+const MOVING =
+  '.stage-post, .board-card, .cluster-group, .feedback-comments > li, .bar-row, .quiz-options > li, .teams-group, .teams-names > li';
 
 /**
- * Umschalten in den dichten Modus (und zurück) sichtbar machen: `apply` ändert das Layout
+ * Umschalten in den dichten Modus bzw. auf den kompakten Kopf (und zurück) sichtbar machen: `apply` ändert das Layout
  * sofort, die Karten gleiten von ihrer alten Stelle an die neue, und die Überschrift
  * schrumpft bzw. wächst, während die alte Fassung samt Aufgabe überblendet. Nur
  * `transform`/`opacity` – das Layout steht ab dem ersten Bild, Messungen und das
@@ -41,6 +42,8 @@ export function animateDenseSwitch(el: HTMLElement, apply: () => void) {
     const from = before[i]!;
     const to = after[i]!;
     if (!from.width || !to.width || (!seen(from) && !seen(to))) return;
+    // Balken werden zu Säulen: andere Form – Skalieren verzerrte sie, sie wachsen selbst
+    if (card.matches('.bar-row') && Math.abs(from.width - to.width) > 2) return;
     card.animate(
       [
         {
