@@ -24,6 +24,8 @@ export function PlanStatus({ view, offset }: { view: HostView; offset: number })
   return (
     <span
       className="pill plan-status"
+      tabIndex={0}
+      data-tip="tap"
       title={`Plan: diese Folie von Minute ${status.before} bis ${status.through}${current ? ` (${current} Min.)` : ''}`}
     >
       <ListOrdered aria-hidden />

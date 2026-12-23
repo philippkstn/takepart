@@ -140,7 +140,7 @@ function SignalChip({ kind, entries, now, command }: { kind: SignalKind; entries
 
   if (n === 0) {
     return (
-      <span className="signal-count" title={`${label}: keine Handzeichen`}>
+      <span className="signal-count" title={`${label}: keine Handzeichen`} tabIndex={0} data-tip="tap">
         <span>{short}</span>
         <span className="tabular">0</span>
       </span>
@@ -457,6 +457,7 @@ export function PickerControl({ view, command, busy }: { view: HostView; command
               {picker.current}
             </strong>
             <button
+              title={picker.shown ? 'Namen auf dem Beamer ausblenden' : 'Gezogenen Namen groß auf dem Beamer zeigen'}
               className={`btn btn-small ${picker.shown ? 'btn-on' : ''}`}
               onClick={() => command({ action: picker.shown ? 'pick-hide' : 'pick-show' })}
               disabled={busy}

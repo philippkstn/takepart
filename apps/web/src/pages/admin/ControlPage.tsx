@@ -274,8 +274,11 @@ export default function ControlPage() {
         >
           {(narrow ? drawer : slidesOpen) ? <PanelLeftClose /> : <PanelLeftOpen />}
         </button>
-        <div className="grow control-title" title={`${view.run.title} – ${joinHost()} · Code ${formatCode(view.run.code)}`}>
-          <strong>{view.run.title}</strong>
+        <div className="grow control-title">
+          <div className="control-title-row">
+            <strong title={`${view.run.title} – ${joinHost()} · Code ${formatCode(view.run.code)}`}>{view.run.title}</strong>
+            {!ended && <OfflineStatus images={images} beamerHere={beamerHere} displays={view.displays.connected} />}
+          </div>
           {/* Adresse steht auf dem Beamer und im Tooltip – hier nur der Code, der nie abgeschnitten wird */}
           <span className="small muted">
             Code <strong className="tabular">{formatCode(view.run.code)}</strong>
@@ -289,10 +292,10 @@ export default function ControlPage() {
         <InboxButton view={view} command={command} />
         <PresenceButton view={view} offset={offset} runId={runId} />
         <DisplayStatus displays={view.displays} />
-        {!ended && <OfflineStatus images={images} beamerHere={beamerHere} displays={view.displays.connected} />}
         <div className="row control-head-actions">
           {/* Beamer öffnen, Links und Einladung in einem Menü – die Kopfzeile bleibt einzeilig */}
           <button
+            title="Beamer öffnen, Links und Einladung kopieren"
             className="btn btn-small"
             aria-haspopup="menu"
             aria-expanded={!!linkMenu}
@@ -535,6 +538,7 @@ export default function ControlPage() {
               <>
                 <ControlGroup label="Beamer">
                   <button
+                    title="Ergebnisse auf dem Beamer aus- oder einblenden (Taste E)"
                     className={`btn btn-small ${view.resultsVisible ? '' : 'btn-on'}`}
                     aria-pressed={!view.resultsVisible}
                     onClick={() => command({ action: 'results', visible: !view.resultsVisible })}
@@ -542,6 +546,7 @@ export default function ControlPage() {
                     {view.resultsVisible ? <EyeOff /> : <Eye />} {view.resultsVisible ? 'Ergebnisse verbergen' : 'Ergebnisse zeigen'}
                   </button>
                   <button
+                    title="QR-Code und Code groß auf dem Beamer (Taste J)"
                     className={`btn btn-small ${view.showJoin ? 'btn-on' : ''}`}
                     aria-pressed={view.showJoin}
                     onClick={() => command({ action: 'join', visible: !view.showJoin })}
@@ -604,6 +609,9 @@ export default function ControlPage() {
                 {slide && isInteractive(slide.type) && (
                   <ControlGroup label="Folie">
                     <button
+                      title={
+                        view.locked ? 'Antworten wieder annehmen (Taste S)' : 'Keine weiteren Antworten auf dieser Folie annehmen (Taste S)'
+                      }
                       className={`btn btn-small ${view.locked ? 'btn-on' : ''}`}
                       aria-pressed={view.locked}
                       onClick={() => command({ action: 'lock', slideId: slide.id, locked: !view.locked })}
@@ -823,6 +831,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
           )}
           <div className="row panel-footer">
             <button
+              title="Zuletzt angehängtes Wort wieder entfernen"
               className="btn btn-small"
               disabled={busy || s.text === ''}
               onClick={() => command({ action: 'sentence-undo', slideId: slide.id })}
@@ -863,17 +872,28 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
               </button>
             )}
             {q.phase === 'open' && (
-              <button className="btn" onClick={() => command({ action: 'quiz-close', slideId: slide.id })} disabled={busy}>
+              <button
+                title="Frage sofort schließen – aufgelöst wird erst danach"
+                className="btn"
+                onClick={() => command({ action: 'quiz-close', slideId: slide.id })}
+                disabled={busy}
+              >
                 <Square /> Zeit stoppen
               </button>
             )}
             {q.phase === 'closed' && !q.revealed && (
-              <button className="btn btn-primary" onClick={() => command({ action: 'quiz-reveal', slideId: slide.id })} disabled={busy}>
+              <button
+                title="Richtige Antwort und Ergebnis zeigen"
+                className="btn btn-primary"
+                onClick={() => command({ action: 'quiz-reveal', slideId: slide.id })}
+                disabled={busy}
+              >
                 <Check /> Auflösen
               </button>
             )}
             {q.revealed && (
               <button
+                title="Rangliste auf dem Beamer (Taste R)"
                 className={`btn ${view.state.leaderboard ? 'btn-on' : ''}`}
                 aria-pressed={view.state.leaderboard}
                 onClick={() => command({ action: 'leaderboard', visible: !view.state.leaderboard })}
@@ -1210,7 +1230,12 @@ function DownloadRelease({
           <p className="small muted">
             {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe bei allen Teilnehmenden oben unter „Dateien“.
           </p>
-          <button className={`btn ${primary ? 'btn-primary' : ''}`} disabled={busy} onClick={() => toggle(true)}>
+          <button
+            title="Zeigt die Dateien bei allen Teilnehmenden"
+            className={`btn ${primary ? 'btn-primary' : ''}`}
+            disabled={busy}
+            onClick={() => toggle(true)}
+          >
             <Download /> Freigeben
           </button>
         </>
@@ -1248,11 +1273,17 @@ function TasksPanel({
       <div className="row-between">
         <h3>Unteraufgaben</h3>
         {running ? (
-          <button className="btn btn-small" disabled={busy} onClick={() => command({ action: 'countdown-skip' })}>
+          <button
+            title="Laufende Unteraufgabe beenden, die nächste beginnt sofort"
+            className="btn btn-small"
+            disabled={busy}
+            onClick={() => command({ action: 'countdown-skip' })}
+          >
             <SkipForward /> Nächste Unteraufgabe
           </button>
         ) : (
           <button
+            title="Countdown durch alle Unteraufgaben starten (Taste T)"
             className="btn btn-primary btn-small"
             disabled={busy}
             onClick={() => command({ action: 'countdown-slide', slideId: slide.id })}
@@ -1478,7 +1509,11 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
             +1 Min.
           </button>
         )}
-        <button className="btn btn-small" onClick={() => void command({ action: 'countdown', seconds: null })}>
+        <button
+          title="Countdown auf dem Beamer und bei den Teilnehmenden beenden"
+          className="btn btn-small"
+          onClick={() => void command({ action: 'countdown', seconds: null })}
+        >
           <X /> Timer aus
         </button>
       </span>

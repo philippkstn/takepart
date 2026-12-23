@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router';
 import { ConfirmProvider } from './components/ConfirmDialog.tsx';
 import { FullScreenSpinner, ToastProvider } from './components/ui.tsx';
+import { installTooltips } from './lib/tooltips.ts';
 import { HomePage } from './pages/HomePage.tsx';
 
 // Teilnehmer-Seiten bleiben klein; Admin, Editor und Beamer werden nachgeladen.
@@ -59,6 +60,7 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
 
+installTooltips();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

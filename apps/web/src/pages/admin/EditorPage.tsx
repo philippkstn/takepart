@@ -568,7 +568,7 @@ export default function EditorPage() {
           <Settings />
         </button>
         {isOwner && (
-          <button className="btn" onClick={() => setSharing(true)}>
+          <button title="Mit anderen Konten gemeinsam bearbeiten oder moderieren" className="btn" onClick={() => setSharing(true)}>
             <Users /> Teilen
           </button>
         )}
@@ -685,6 +685,7 @@ export default function EditorPage() {
                   <Plus /> Folie hinzufügen
                 </button>
                 <button
+                  title="Folien aus PDF, Google Slides oder PowerPoint übernehmen"
                   className="btn btn-block"
                   aria-haspopup="menu"
                   aria-expanded={!!importMenu}
@@ -1066,7 +1067,14 @@ function EditorsBar({ editors }: { editors: string[] }) {
   const unique = [...new Set(editors)];
   if (unique.length === 0) return null;
   return (
-    <span className="editors-bar" title={`Gerade im Editor: ${unique.join(', ')}`} aria-label={`Gerade im Editor: ${unique.join(', ')}`}>
+    <span
+      className="editors-bar"
+      role="group"
+      tabIndex={0}
+      data-tip="tap"
+      title={`Gerade im Editor: ${unique.join(', ')}`}
+      aria-label={`Gerade im Editor: ${unique.join(', ')}`}
+    >
       {unique.slice(0, 5).map((n) => (
         <span key={n} className="editor-chip">
           {initials(n)}

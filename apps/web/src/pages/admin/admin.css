@@ -670,13 +670,42 @@ body.is-dragging-slide * {
   line-height: 1.3;
   min-width: 140px;
 }
-.control-title > * {
+.control-title > span,
+.control-title-row > strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .control-title strong {
   font-size: 1.1rem;
+}
+.control-title-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.control-title-row > strong {
+  min-width: 0;
+}
+/* Offline-Modus: kleines, blasses Symbol hinter dem Titel */
+.offline-status {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 3px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-3);
+  cursor: default;
+}
+.offline-status.is-warn {
+  color: var(--warn);
+}
+.offline-status svg {
+  width: 14px;
+  height: 14px;
 }
 .control-grid {
   display: grid;
