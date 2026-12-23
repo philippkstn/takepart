@@ -37,7 +37,7 @@ import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.ts
 import { downloadFile } from '../../components/admin/DownloadButton.tsx';
 import { BusyIcon, formatCode, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage, isUndeliverable } from '../../lib/api.ts';
-import { getPack, startLocal, syncNotes, syncPacks, useOfflinePacks } from '../../lib/offlineStore.ts';
+import { FAIL_OFFLINE, getPack, startLocal, syncNotes, syncPacks, useOfflinePacks } from '../../lib/offlineStore.ts';
 import { useOfflineWhen, useRequireHost } from './AdminLayout.tsx';
 import { OfflineHome } from './OfflinePages.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
@@ -77,6 +77,7 @@ export function useStartRun() {
   return useMutation({
     /** Zahl: echte Durchführung; mit `rehearsal`: Probelauf (nicht im Archiv, blockiert keinen echten Start) */
     /** `slideId`: ab dieser Folie starten (im Editor ausgewählt) */
+    networkMode: 'always',
     mutationFn: async (arg: number | { presentationId: number; rehearsal: boolean; slideId?: number }) => {
       const { presentationId, rehearsal, slideId } =
         typeof arg === 'number' ? { presentationId: arg, rehearsal: false, slideId: undefined } : arg;
@@ -110,14 +111,14 @@ function PresentationList() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
-  const list = useQuery({ queryKey: ['presentations'], queryFn: () => api<PresentationItem[]>('/api/presentations') });
+  const list = useQuery({ queryKey: ['presentations'], queryFn: () => api<PresentationItem[]>('/api/presentations'), ...FAIL_OFFLINE });
   useOfflineWhen(list.error);
   // Die zuletzt geänderten für den Start ohne Netz im Browser halten
   const items = list.data;
   useEffect(() => {
     if (!items) return;
     syncNotes(new Set(items.flatMap((p) => [p.liveRun?.id, p.rehearsalRun?.id]).filter((id) => id !== undefined)));
-    const timer = window.setTimeout(() => void syncPacks(items.filter((p) => can(p.role, 'host') && !p.archived)), 2000);
+    const timer = window.setTimeout(() => void syncPacks(items.filter((p) => can(p.role, 'host'))), 2000);
     return () => window.clearTimeout(timer);
   }, [items]);
   const packs = useOfflinePacks();

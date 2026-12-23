@@ -5,7 +5,7 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { SiteFooter } from '../components/LegalLinks.tsx';
 import { BrandMark, FullScreenSpinner } from '../components/ui.tsx';
 import {
-  authStatus,
+  authQuery,
   loginWithPasskey,
   loginWithPassword,
   MIN_PASSWORD_LENGTH,
@@ -19,7 +19,7 @@ import './participant.css';
 export default function LoginPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const status = useQuery({ queryKey: ['auth'], queryFn: authStatus });
+  const status = useQuery(authQuery);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [setupToken, setSetupToken] = useState('');

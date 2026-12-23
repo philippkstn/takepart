@@ -10,6 +10,12 @@ import type { Account, AuthStatus } from './passkey.ts';
  * der Teilnehmenden. Abmelden und ein anderes Konto löschen alles.
  */
 
+/**
+ * Für Abfragen, auf die der Offline-Modus wartet: ohne Netz gleich scheitern – sonst hielte react-query sie
+ * unbemerkt an, bis der Browser wieder „online“ meldet, und die gespeicherten Seiten kämen nie
+ */
+export const FAIL_OFFLINE = { networkMode: 'always', refetchOnReconnect: true } as const;
+
 /* ── Konto ── */
 const ACCOUNT_KEY = 'takepart-offline-account';
 
@@ -154,6 +160,7 @@ const MAX_PACKS = 20;
 /** So viele der zuletzt geänderten speichert die Liste von selbst */
 const AUTO_PACKS = 10;
 const STALE_MS = 24 * 3_600_000;
+const RETRY_PACK_MS = 10 * 60_000;
 
 /** Daten sparen bzw. langsames Netz oder Handy: nur, was man selbst öffnet */
 export function sparingData(): boolean {
@@ -206,16 +213,21 @@ async function dropPacks(ids: number[]) {
 }
 
 /** Liste geladen: Entferntes vergessen, die zuletzt geänderten auffrischen */
-export async function syncPacks(items: { id: number; updatedAt: string; slides: number }[]) {
+export async function syncPacks(items: { id: number; updatedAt: string; slides: number; archived: boolean }[]) {
   const stored = await allPacks();
   const gone = stored.filter((e) => !items.some((i) => i.id === e.id)).map((e) => e.id);
   if (gone.length > 0) await dropPacks(gone);
   const auto = sparingData() ? 0 : AUTO_PACKS;
-  const byDate = [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  for (const [i, item] of byDate.entries()) {
+  const latest = items
+    .filter((i) => !i.archived && i.slides > 0)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, auto);
+  for (const item of items) {
     const entry = stored.find((e) => e.id === item.id);
-    if (item.slides === 0 || (!entry && i >= auto)) continue;
-    if (entry?.complete && entry.pack.updatedAt === item.updatedAt && Date.now() - entry.savedAt < STALE_MS) continue;
+    if (item.slides === 0 || (!entry && !latest.includes(item))) continue;
+    // Unvollständig (Speicher voll, Bild nicht ladbar): nicht bei jedem Öffnen der Liste neu versuchen
+    const fresh = entry && Date.now() - entry.savedAt < (entry.complete ? STALE_MS : RETRY_PACK_MS);
+    if (fresh && entry.pack.updatedAt === item.updatedAt) continue;
     void savePack(item.id);
   }
 }

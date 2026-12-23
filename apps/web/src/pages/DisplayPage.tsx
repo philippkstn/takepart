@@ -14,7 +14,7 @@ import { parseLocal } from '../lib/offlineStore.ts';
 import { usePresenterKeys } from '../lib/presenterKeys.ts';
 import { PresenterKeysHelp } from '../components/PresenterKeysHelp.tsx';
 import { HiresSlides, useHiresDecision, usePreload } from '../lib/slideImage.ts';
-import { authStatus } from '../lib/passkey.ts';
+import { authQuery } from '../lib/passkey.ts';
 import './display.css';
 
 /**
@@ -41,7 +41,7 @@ export default function DisplayPage() {
     send: sendCommand,
   } = useOfflineDisplay(token, live, reconnect, (t) => void navigate(`/d/${t}`, { replace: true }));
   const wasHidden = useVisibilityReport(status === 'open', send);
-  const auth = useQuery({ queryKey: ['auth'], queryFn: authStatus });
+  const auth = useQuery(authQuery);
   const isHost = !!auth.data?.loggedIn;
   const [fullscreen, setFullscreen] = useState(false);
   const [idle, setIdle] = useState(false);

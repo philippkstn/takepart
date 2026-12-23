@@ -6,14 +6,13 @@ import { PresenterKeysHelp } from '../../components/PresenterKeysHelp.tsx';
 import { BrandMark, FullScreenSpinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage, isUndeliverable } from '../../lib/api.ts';
 import { keepApp, purgeOffline } from '../../lib/offlineStore.ts';
-import { authStatus } from '../../lib/passkey.ts';
+import { authQuery } from '../../lib/passkey.ts';
 import { useWorking } from '../../lib/working.ts';
 import './admin.css';
 
 export function useRequireHost() {
   const auth = useQuery({
-    queryKey: ['auth'],
-    queryFn: authStatus,
+    ...authQuery,
     // Ohne Verbindung: nachsehen, ob der Server wieder da ist
     refetchInterval: (q) => (q.state.data?.offline ? 5000 : false),
   });

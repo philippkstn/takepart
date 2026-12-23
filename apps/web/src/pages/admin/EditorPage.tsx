@@ -78,7 +78,7 @@ import { needsRefit, refitBuilds } from '../../lib/refitBuilds.ts';
 import { RehearsalButton, useStartRun } from './PresentationsPage.tsx';
 import { useOfflineWhen } from './AdminLayout.tsx';
 import { OfflinePresentation } from './OfflinePages.tsx';
-import { savePack } from '../../lib/offlineStore.ts';
+import { FAIL_OFFLINE, savePack } from '../../lib/offlineStore.ts';
 import { ShareDialog } from '../../components/admin/ShareDialog.tsx';
 import { VersionsDialog } from '../../components/admin/VersionsDialog.tsx';
 import { PresentationSettingsDialog } from '../../components/admin/PresentationSettingsDialog.tsx';
@@ -93,7 +93,7 @@ import { ApiError } from '../../lib/api.ts';
 import { useEditorUndo } from '../../lib/useEditorUndo.ts';
 import { readSlideClip, useSlideClipboardKeys, writeSlideClip, type SlideClip } from '../../lib/slideClipboard.ts';
 import { track } from '../../lib/working.ts';
-import { authStatus } from '../../lib/passkey.ts';
+import { authQuery } from '../../lib/passkey.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 interface Presentation {
@@ -142,7 +142,7 @@ export default function EditorPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const key = ['presentation', id];
-  const pres = useQuery({ queryKey: key, queryFn: () => api<Presentation>(`/api/presentations/${id}`) });
+  const pres = useQuery({ queryKey: key, queryFn: () => api<Presentation>(`/api/presentations/${id}`), ...FAIL_OFFLINE });
   const offline = useOfflineWhen(pres.error);
   const role = pres.data?.role ?? 'view';
   const canEdit = can(role, 'edit');
@@ -167,7 +167,7 @@ export default function EditorPage() {
     toast('Du hast keinen Zugriff mehr auf diese Präsentation', 'error');
     navigate('/admin');
   });
-  const me = useQuery({ queryKey: ['auth'], queryFn: authStatus }).data?.account?.username ?? null;
+  const me = useQuery(authQuery).data?.account?.username ?? null;
   /** Anzeigename in der Anwesenheit – das eigene Konto in einem anderen Fenster als „du“ */
   const shown = (name: string) => (name === me ? 'du (anderes Fenster)' : name);
   const [sharing, setSharing] = useState(false);
