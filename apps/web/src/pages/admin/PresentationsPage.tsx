@@ -36,11 +36,11 @@ import {
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
+import { CollectionDialog, CollectionLinkDialog } from '../../components/admin/CollectionDialog.tsx';
 import { downloadFile } from '../../components/admin/DownloadButton.tsx';
 import { BusyIcon, formatCode, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage, isUndeliverable } from '../../lib/api.ts';
-import { copyWhenReady } from '../../lib/clipboard.ts';
-import { shareLastRun } from '../../lib/protocolCollections.ts';
+import { lastRunShare, type Collection } from '../../lib/protocolCollections.ts';
 import { FAIL_OFFLINE, getPack, startLocal, syncNotes, syncPacks, useSavedState } from '../../lib/offlineStore.ts';
 import { useOfflineWhen, useRequireHost } from './AdminLayout.tsx';
 import { OfflineHome } from './OfflinePages.tsx';
@@ -198,24 +198,13 @@ function PresentationList() {
     },
     onError: (err) => toast(errorMessage(err), 'error'),
   });
-  /** „Teilen“: Sammel-Link fürs Fotoprotokoll der letzten Durchführung – erzeugen und gleich kopieren */
+  /** „Teilen“: Dialog für den Sammel-Link zur letzten Durchführung, danach der fertige Link */
+  const [sharing, setSharing] = useState<Awaited<ReturnType<typeof lastRunShare>>>(null);
+  const [sharedLink, setSharedLink] = useState<Collection | null>(null);
   const share = useMutation({
-    mutationFn: async (id: number) => {
-      const link = shareLastRun(id);
-      // Gleich im Klick beginnen: Safari erlaubt das Kopieren später nicht mehr
-      const copied = copyWhenReady(link.then((c) => c && `${location.origin}${c.url}`));
-      return { link: await link, copied: await copied };
-    },
-    onSuccess: ({ link, copied }) => {
-      if (!link) return toast('Noch keine beendete Durchführung – erst danach gibt es ein Fotoprotokoll zum Teilen', 'error');
-      void queryClient.invalidateQueries({ queryKey: ['protocol-collections'] });
-      const until = link.expiresAt ? `, gültig bis ${new Date(link.expiresAt).toLocaleDateString('de-DE')}` : '';
-      toast(
-        `${copied ? 'Link zum Fotoprotokoll kopiert' : 'Link zum Fotoprotokoll erzeugt'} (${link.names ? 'mit' : 'ohne'} Namen${until})`,
-        'info',
-        { label: copied ? 'Anpassen' : 'Anzeigen', run: () => navigate(`/admin/protokolle${copied ? `?link=${link.id}` : ''}`) },
-      );
-    },
+    mutationFn: lastRunShare,
+    onSuccess: (prepared) =>
+      prepared ? setSharing(prepared) : toast('Noch keine beendete Durchführung – erst danach gibt es ein Fotoprotokoll', 'error'),
     onError: (err) => toast(errorMessage(err), 'error'),
   });
   /** Geteilte Präsentation abgeben */
@@ -525,6 +514,20 @@ function PresentationList() {
           ]}
         />
       )}
+      {sharing && (
+        <CollectionDialog
+          id={sharing.edited.id}
+          initial={sharing.edited.draft}
+          runs={sharing.runs}
+          onClose={() => setSharing(null)}
+          onSaved={(saved) => {
+            setSharing(null);
+            setSharedLink(saved);
+            void queryClient.invalidateQueries({ queryKey: ['protocol-collections'] });
+          }}
+        />
+      )}
+      {sharedLink && <CollectionLinkDialog collection={sharedLink} onClose={() => setSharedLink(null)} />}
       <p className="small faint row">
         <Radio size={14} /> Eine Präsentation kann beliebig oft live gestartet werden; jede Durchführung bleibt mit ihren Ergebnissen unter
         „Durchführungen“ erhalten.

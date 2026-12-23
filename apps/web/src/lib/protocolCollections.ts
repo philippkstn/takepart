@@ -32,19 +32,58 @@ export const endOfDay = (date: string) => new Date(`${date}T23:59:59.999`).toISO
 /** Vorgeschlagener Ablauf eines neuen Sammel-Links (`YYYY-MM-DD`) */
 export const defaultExpiry = () => dateInput(new Date(Date.now() + DEFAULT_EXPIRY_DAYS * 86_400_000));
 
+/** Eingaben im Dialog */
+export interface CollectionDraft {
+  title: string;
+  runIds: number[];
+  withoutNames: boolean;
+  slides: boolean;
+  files: boolean;
+  /** `YYYY-MM-DD` (Ortszeit) oder `null` = läuft nicht ab */
+  expiry: string | null;
+}
+
+/** Im Dialog geöffnet: neuer (`id: null`) oder vorhandener Sammel-Link */
+export interface EditedCollection {
+  id: number | null;
+  draft: CollectionDraft;
+}
+
+export function newDraft(runIds: number[], title: string): CollectionDraft {
+  return {
+    title,
+    runIds,
+    withoutNames: false,
+    slides: false,
+    files: false,
+    expiry: defaultExpiry(),
+  };
+}
+
+export function editDraft(c: Collection, runs: PickableRun[]): EditedCollection {
+  const known = new Set(runs.map((r) => r.id));
+  return {
+    id: c.id,
+    draft: {
+      title: c.title,
+      runIds: c.runIds.filter((id) => known.has(id)),
+      withoutNames: !c.names,
+      slides: c.slides,
+      files: c.files,
+      expiry: c.expiresAt ? dateInput(new Date(c.expiresAt)) : null,
+    },
+  };
+}
+
 /**
- * Sammel-Link für die letzte beendete Durchführung einer Präsentation („Teilen“ in der Liste). Gibt es schon
- * einen gültigen nur für sie, gilt der weiter – mit seinen Einstellungen. Neu: ohne Namen, mit Folien und
- * Dateien (wie beim Beenden einer Durchführung). `null` = noch keine beendet.
+ * „Teilen“ in der Präsentationsliste: Dialog für die letzte beendete Durchführung vorbereiten. Gibt es schon
+ * einen gültigen Sammel-Link nur für sie, öffnet er sich zum Bearbeiten. `null` = noch keine beendet.
  */
-export async function shareLastRun(presentationId: number): Promise<Collection | null> {
+export async function lastRunShare(presentationId: number): Promise<{ edited: EditedCollection; runs: PickableRun[] } | null> {
   const [runs, collections] = await Promise.all([api<PickableRun[]>('/api/protocol-runs'), api<Collection[]>('/api/protocol-collections')]);
   const run = runs.find((r) => r.presentationId === presentationId);
   if (!run) return null;
   const valid = (c: Collection) => !c.expiresAt || new Date(c.expiresAt).getTime() > Date.now();
   const existing = collections.find((c) => c.runIds.length === 1 && c.runIds[0] === run.id && valid(c));
-  if (existing) return existing;
-  return api<Collection>('/api/protocol-collections', {
-    body: { title: run.title, runIds: [run.id], names: false, slides: true, files: true, expiresAt: endOfDay(defaultExpiry()) },
-  });
+  return { runs, edited: existing ? editDraft(existing, runs) : { id: null, draft: newDraft([run.id], run.title) } };
 }

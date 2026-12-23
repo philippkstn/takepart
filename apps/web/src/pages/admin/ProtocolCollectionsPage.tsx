@@ -1,32 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, ExternalLink, Link2, Link2Off, Pencil, Search, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Copy, ExternalLink, Link2, Link2Off, Pencil } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
+import { CollectionDialog } from '../../components/admin/CollectionDialog.tsx';
 import { BusyIcon, FullScreenSpinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
-import { dateInput, defaultExpiry, endOfDay, type Collection, type PickableRun } from '../../lib/protocolCollections.ts';
-import { useEscape } from '../../lib/useEscape.ts';
-import '../../components/protocol/protocol-extra.css';
-
-interface Draft {
-  title: string;
-  runIds: number[];
-  withoutNames: boolean;
-  slides: boolean;
-  files: boolean;
-  /** `YYYY-MM-DD` (Ortszeit) oder `null` = läuft nicht ab */
-  expiry: string | null;
-}
-
-/** Datum mit Uhrzeit – mehrere Durchführungen am selben Tag bleiben unterscheidbar */
-const runDate = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
-};
-
-/** Umlaute und Groß/klein egal */
-const fold = (s: string) => s.toLocaleLowerCase('de').normalize('NFD').replace(/\p{M}/gu, '');
+import { editDraft, newDraft, type Collection, type EditedCollection, type PickableRun } from '../../lib/protocolCollections.ts';
 
 /**
  * Sammel-Links fürs Fotoprotokoll: ein Link für mehrere Durchführungen (auch aus verschiedenen
@@ -40,35 +20,9 @@ export default function ProtocolCollectionsPage() {
   const [params, setParams] = useSearchParams();
   const collections = useQuery({ queryKey: ['protocol-collections'], queryFn: () => api<Collection[]>('/api/protocol-collections') });
   const runs = useQuery({ queryKey: ['protocol-runs'], queryFn: () => api<PickableRun[]>('/api/protocol-runs') });
-  const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null);
+  const [editing, setEditing] = useState<EditedCollection | null>(null);
 
   const byId = useMemo(() => new Map((runs.data ?? []).map((r) => [r.id, r])), [runs.data]);
-  const edit = useCallback(
-    (c: Collection) =>
-      setEditing({
-        id: c.id,
-        draft: {
-          title: c.title,
-          runIds: c.runIds.filter((id) => byId.has(id)),
-          withoutNames: !c.names,
-          slides: c.slides,
-          files: c.files,
-          expiry: c.expiresAt ? dateInput(new Date(c.expiresAt)) : null,
-        },
-      }),
-    [byId],
-  );
-
-  // Aus der Präsentationsliste („Teilen“ → „Anpassen“): `?link=<Sammel-Link>` öffnet ihn zum Bearbeiten
-  const open = Number(params.get('link'));
-  useEffect(() => {
-    // Auf frische Daten warten – der Link ist womöglich gerade erst entstanden
-    if (!open || !runs.data || !collections.data || collections.isFetching) return;
-    const found = collections.data.find((c) => c.id === open);
-    if (found) edit(found);
-    setParams({}, { replace: true });
-  }, [open, runs.data, collections.data, collections.isFetching, edit, setParams]);
-
   // Aus dem Archiv: `?neu=<Durchführung>` öffnet den Dialog mit dieser Durchführung
   const preselect = Number(params.get('neu'));
   useEffect(() => {
@@ -136,7 +90,12 @@ export default function ProtocolCollectionsPage() {
                         : ''}
                     </span>
                   </div>
-                  <button className="icon-btn" aria-label={`„${c.title}“ bearbeiten`} title="Bearbeiten" onClick={() => edit(c)}>
+                  <button
+                    className="icon-btn"
+                    aria-label={`„${c.title}“ bearbeiten`}
+                    title="Bearbeiten"
+                    onClick={() => setEditing(editDraft(c, runs.data ?? []))}
+                  >
                     <Pencil />
                   </button>
                 </div>
@@ -193,218 +152,5 @@ export default function ProtocolCollectionsPage() {
         />
       )}
     </main>
-  );
-}
-
-function newDraft(runIds: number[], title: string): Draft {
-  return {
-    title,
-    runIds,
-    withoutNames: false,
-    slides: false,
-    files: false,
-    expiry: defaultExpiry(),
-  };
-}
-
-/** Durchführungen auswählen (nach Präsentation gruppiert, durchsuchbar) und Optionen setzen */
-function CollectionDialog({
-  id,
-  initial,
-  runs,
-  onClose,
-  onSaved,
-}: {
-  id: number | null;
-  initial: Draft;
-  runs: PickableRun[];
-  onClose: () => void;
-  onSaved: (saved: Collection, created: boolean) => void | Promise<void>;
-}) {
-  const toast = useToast();
-  const [draft, setDraft] = useState(initial);
-  const [search, setSearch] = useState('');
-  useEscape(onClose);
-  const selected = new Set(draft.runIds);
-  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-
-  /** Präsentationen mit ihren Durchführungen (neueste zuerst); Suche über den Titel */
-  const groups = useMemo(() => {
-    const q = fold(search.trim());
-    const map = new Map<number, { title: string; runs: PickableRun[] }>();
-    for (const r of runs) {
-      if (q && !fold(r.title).includes(q)) continue;
-      const g = map.get(r.presentationId) ?? { title: r.title, runs: [] };
-      g.runs.push(r);
-      map.set(r.presentationId, g);
-    }
-    return [...map.entries()];
-  }, [runs, search]);
-
-  const toggle = (ids: number[], on: boolean) =>
-    setDraft((d) => {
-      const next = new Set(d.runIds);
-      for (const runId of ids) {
-        if (on) next.add(runId);
-        else next.delete(runId);
-      }
-      // Reihenfolge der Auswahl wie in der Liste (neueste zuerst)
-      return { ...d, runIds: runs.filter((r) => next.has(r.id)).map((r) => r.id) };
-    });
-
-  const save = useMutation({
-    mutationFn: () =>
-      api<Collection>(id === null ? '/api/protocol-collections' : `/api/protocol-collections/${id}`, {
-        method: id === null ? 'POST' : 'PUT',
-        body: {
-          title: draft.title,
-          runIds: draft.runIds,
-          names: !draft.withoutNames,
-          slides: draft.slides,
-          files: draft.files,
-          expiresAt: draft.expiry ? endOfDay(draft.expiry) : null,
-        },
-      }),
-    onSuccess: (saved) => onSaved(saved, id === null),
-    onError: (err) => toast(errorMessage(err), 'error'),
-  });
-
-  const valid = draft.title.trim().length > 0 && draft.runIds.length > 0 && (!draft.expiry || draft.expiry >= dateInput(new Date()));
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (valid && !save.isPending) save.mutate();
-  };
-
-  return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="collection-title" onClick={onClose}>
-      <form className="dialog dialog-wide card card-pad stack collection-dialog" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <div className="row-between">
-          <h2 id="collection-title">{id === null ? 'Neuer Sammel-Link' : 'Sammel-Link bearbeiten'}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Schließen">
-            <X />
-          </button>
-        </div>
-
-        <label className="field">
-          <span>Titel auf der Startseite</span>
-          <input
-            className="input"
-            value={draft.title}
-            maxLength={200}
-            placeholder="z. B. Führungskräfte-Workshops Herbst"
-            onChange={(e) => set({ title: e.target.value })}
-            autoFocus
-          />
-        </label>
-
-        <div className="stack-s">
-          <div className="row-between">
-            <span className="label">Durchführungen</span>
-            <span className="small muted">{draft.runIds.length} ausgewählt</span>
-          </div>
-          {runs.length === 0 ? (
-            <p className="small muted">Noch keine beendeten Durchführungen.</p>
-          ) : (
-            <>
-              <label className="collection-search">
-                <Search aria-hidden size={16} />
-                <input
-                  className="input"
-                  type="search"
-                  value={search}
-                  placeholder="Präsentation suchen"
-                  aria-label="Präsentation suchen"
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </label>
-              <div className="collection-picker">
-                {groups.length === 0 && <p className="small muted">Keine Präsentation gefunden.</p>}
-                {groups.map(([presentationId, g]) => {
-                  const ids = g.runs.map((r) => r.id);
-                  const count = ids.filter((runId) => selected.has(runId)).length;
-                  return (
-                    <fieldset key={presentationId} className="collection-group">
-                      <legend>
-                        <label className="row">
-                          <input
-                            type="checkbox"
-                            checked={count === ids.length}
-                            ref={(el) => {
-                              if (el) el.indeterminate = count > 0 && count < ids.length;
-                            }}
-                            onChange={(e) => toggle(ids, e.target.checked)}
-                          />
-                          <strong>{g.title}</strong>
-                        </label>
-                      </legend>
-                      {g.runs.map((r) => (
-                        <label key={r.id} className="row small collection-run">
-                          <input type="checkbox" checked={selected.has(r.id)} onChange={(e) => toggle([r.id], e.target.checked)} />
-                          <span className="grow">{runDate(r.startedAt)}</span>
-                          <span className="faint tabular">{r.participants} Teilnehmende</span>
-                        </label>
-                      ))}
-                    </fieldset>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="stack-s">
-          <p className="protocol-share-warning small">
-            Der Link enthält alle Kartentexte, Freitexte, Fragen und Gruppen der gewählten Durchführungen
-            {draft.withoutNames ? '' : ' sowie die Namen in Gruppeneinteilung und Q&A'}
-            {draft.slides ? ', dazu alle Folien' : ''}
-            {draft.files ? ' und die freigegebenen Dateien' : ''}. Wer den Link hat, kann alles lesen – nur an Beteiligte weitergeben.
-          </p>
-          <label className="row small">
-            <input type="checkbox" checked={draft.withoutNames} onChange={(e) => set({ withoutNames: e.target.checked })} />
-            Namen weglassen
-          </label>
-          <label className="row small">
-            <input type="checkbox" checked={draft.slides} onChange={(e) => set({ slides: e.target.checked })} />
-            Folien einschließen
-          </label>
-          <label className="row small">
-            <input type="checkbox" checked={draft.files} onChange={(e) => set({ files: e.target.checked })} />
-            Dateien zum Herunterladen
-          </label>
-          <div className="protocol-share-expiry small">
-            <label className="row">
-              <input
-                type="checkbox"
-                checked={draft.expiry !== null}
-                onChange={(e) => set({ expiry: e.target.checked ? defaultExpiry() : null })}
-              />
-              Link läuft automatisch ab am
-            </label>
-            {draft.expiry !== null && (
-              <input
-                className="input"
-                type="date"
-                value={draft.expiry}
-                min={dateInput(new Date())}
-                aria-label="Ablaufdatum"
-                onChange={(e) => e.target.value && set({ expiry: e.target.value })}
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Abbrechen
-          </button>
-          <button className="btn btn-primary" disabled={!valid || save.isPending}>
-            <BusyIcon busy={save.isPending}>
-              <Link2 />
-            </BusyIcon>{' '}
-            {save.isPending ? 'Speichere …' : id === null ? 'Link erzeugen' : 'Speichern'}
-          </button>
-        </div>
-      </form>
-    </div>
   );
 }
