@@ -3,21 +3,23 @@ import type { SlideConfigs } from './slides.ts';
 
 /**
  * „Weiter“ (Knopf, Presenter, Pfeiltasten) auf einer Quizfrage führt durch die Frage, bevor
- * es weiterblättert: erst starten, dann auflösen (auch während der Timer noch läuft), dann
- * die nächste Folie. `null` = normal blättern. „Zurück“ blättert immer normal.
+ * es weiterblättert: erst starten, dann die Zeit stoppen (nur solange sie noch läuft), dann
+ * auflösen, dann die nächste Folie. `null` = normal blättern. „Zurück“ blättert immer normal.
+ * `now` in Serverzeit: Läuft die Zeit von selbst ab, steht im Zustand weiter `open`.
  */
-export function quizStep(quiz: QuizState | undefined, delta: number): 'quiz-start' | 'quiz-reveal' | null {
+export function quizStep(quiz: QuizState | undefined, delta: number, now: number): 'quiz-start' | 'quiz-close' | 'quiz-reveal' | null {
   if (delta <= 0) return null;
   if (!quiz || quiz.phase === 'ready') return 'quiz-start';
-  if (!quiz.revealed) return 'quiz-reveal';
-  return null;
+  if (quiz.revealed) return null;
+  const running = quiz.phase === 'open' && (quiz.closesAt === null || now < quiz.closesAt);
+  return running ? 'quiz-close' : 'quiz-reveal';
 }
 
 /** Was „Weiter“ auf der aktuellen Folie zuerst tut, bevor es blättert */
-export type SlideStep = 'quiz-start' | 'quiz-reveal' | 'results' | 'teams' | 'downloads';
+export type SlideStep = 'quiz-start' | 'quiz-close' | 'quiz-reveal' | 'results' | 'teams' | 'downloads';
 
 /**
- * „Weiter“ führt durch die Folie: Quizfrage starten und auflösen (`quizStep`), bei „Erst
+ * „Weiter“ führt durch die Folie: Quizfrage starten, stoppen und auflösen (`quizStep`), bei „Erst
  * aufdecken“ die verborgenen Ergebnisse zeigen, auf der Gruppen-Folie einteilen, auf der
  * Datei-Folie freigeben (ohne „beim Zeigen freigeben“, nur mit Dateien oder Links).
  * `null` = normal blättern; „Zurück“ blättert immer. Configs kommen ungeparst aus der
@@ -27,12 +29,13 @@ export function slideStep(
   slide: { id: number; type: string; config: unknown },
   state: { quiz: Record<string, QuizState>; resultsVisible: boolean; teams?: Record<string, number[][]>; downloads?: number[] },
   delta: number,
+  now: number,
 ): SlideStep | null {
   if (delta <= 0) return null;
   const config = (slide.config ?? {}) as Record<string, unknown>;
   switch (slide.type) {
     case 'quiz':
-      return quizStep(state.quiz[slide.id], delta);
+      return quizStep(state.quiz[slide.id], delta, now);
     case 'teams':
       return (state.teams?.[slide.id]?.length ?? 0) === 0 ? 'teams' : null;
     case 'download': {

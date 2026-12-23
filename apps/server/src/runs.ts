@@ -516,11 +516,11 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
             await saveRunState(db, id, round);
             return;
           }
-          // „Weiter“ führt durch die Folie (`slideStep`): Quizfrage starten/auflösen, verborgene
+          // „Weiter“ führt durch die Folie (`slideStep`): Quizfrage starten/stoppen/auflösen, verborgene
           // Ergebnisse aufdecken, Gruppen einteilen, Dateien freigeben – dann erst blättern.
           // Nicht bei Schwarzbild/Pause (die beendet ein Schritt wie gewohnt).
           const current = slides.find((sl) => sl.id === run.state.slideId);
-          const action = current && !run.state.blank && !run.state.pause ? slideStep(current, run.state, cmd.delta) : null;
+          const action = current && !run.state.blank && !run.state.pause ? slideStep(current, run.state, cmd.delta, Date.now()) : null;
           if (current && action) {
             const ids = slides.map((sl) => sl.id);
             if (action === 'teams' && current.type === 'teams') {
@@ -537,7 +537,7 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
             } else if (action === 'downloads') {
               await saveRunState(db, id, applyCommand(run.state, { action: 'downloads', slideId: current.id, released: true }, ids));
               return;
-            } else if ((action === 'quiz-start' || action === 'quiz-reveal') && current.type === 'quiz') {
+            } else if ((action === 'quiz-start' || action === 'quiz-close' || action === 'quiz-reveal') && current.type === 'quiz') {
               const next = applyCommand(run.state, { action, slideId: current.id }, ids);
               // Wie „Frage starten“: die Zeit läuft ab jetzt (Endzeit aus dem Zeitlimit der Frage)
               if (action === 'quiz-start') {

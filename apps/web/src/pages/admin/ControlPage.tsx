@@ -99,6 +99,7 @@ import { askMinutes, useConfirm, usePrompt } from '../../components/ConfirmDialo
 /** Beschriftung von „Weiter“, solange es noch durch die Folie führt */
 const STEP_LABELS: Record<SlideStep, string> = {
   'quiz-start': 'Frage starten',
+  'quiz-close': 'Zeit stoppen',
   'quiz-reveal': 'Auflösen',
   results: 'Aufdecken',
   teams: 'Gruppen bilden',
@@ -194,9 +195,10 @@ export default function ControlPage() {
       ? view.turnsHost
       : null;
   const roundNext = round ? (round.order[round.current! + 1]?.name ?? null) : null;
-  // „Weiter“ führt durch die Folie (wie `slideStep` auf dem Server): Frage starten/auflösen,
-  // aufdecken, Gruppen bilden, Dateien freigeben – dann erst blättern
-  const pending = !round && slide && !view.blank && !view.pause ? slideStep(slide, view.state, 1) : null;
+  // „Weiter“ führt durch die Folie (wie `slideStep` auf dem Server): Frage starten/stoppen/auflösen,
+  // aufdecken, Gruppen bilden, Dateien freigeben – dann erst blättern.
+  // Serverzeit der Ansicht genügt: Beim Ablauf der Quizzeit schickt der Server eine neue (`scheduleQuizClose`).
+  const pending = !round && slide && !view.blank && !view.pause ? slideStep(slide, view.state, 1, view.serverTime) : null;
   // Gruppen nur, wenn es jemanden zum Einteilen gibt (sonst blättert der Server normal)
   const nextStep = pending === 'teams' && (view.teams?.unassigned.length ?? 0) === 0 ? null : pending;
   const quizLabel = nextStep ? STEP_LABELS[nextStep] : null;
@@ -852,7 +854,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
               </button>
             )}
             {q.phase === 'open' && (
-              <button className="btn" onClick={() => command({ action: 'quiz-close', slideId: slide.id })} disabled={busy}>
+              <button className="btn btn-primary" onClick={() => command({ action: 'quiz-close', slideId: slide.id })} disabled={busy}>
                 <Square /> Zeit stoppen
               </button>
             )}
