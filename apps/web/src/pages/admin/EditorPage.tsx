@@ -76,6 +76,9 @@ import { BusyIcon, formatCode, FullScreenSpinner, useToast } from '../../compone
 import { api, errorMessage } from '../../lib/api.ts';
 import { needsRefit, refitBuilds } from '../../lib/refitBuilds.ts';
 import { RehearsalButton, useStartRun } from './PresentationsPage.tsx';
+import { useOfflineWhen } from './AdminLayout.tsx';
+import { OfflinePresentation } from './OfflinePages.tsx';
+import { savePack } from '../../lib/offlineStore.ts';
 import { ShareDialog } from '../../components/admin/ShareDialog.tsx';
 import { VersionsDialog } from '../../components/admin/VersionsDialog.tsx';
 import { PresentationSettingsDialog } from '../../components/admin/PresentationSettingsDialog.tsx';
@@ -140,12 +143,20 @@ export default function EditorPage() {
   const toast = useToast();
   const key = ['presentation', id];
   const pres = useQuery({ queryKey: key, queryFn: () => api<Presentation>(`/api/presentations/${id}`) });
+  const offline = useOfflineWhen(pres.error);
   const role = pres.data?.role ?? 'view';
   const canEdit = can(role, 'edit');
   const canHost = can(role, 'host');
   /** Kopieren in die Zwischenablage (auch „Moderieren“ darf duplizieren, nur nicht hier einfügen) */
   const canCopy = can(role, 'duplicate');
   const isOwner = role === 'owner';
+  // Für den Start ohne Netz im Browser halten – kurz nach der letzten Änderung
+  const hasSlides = (pres.data?.slides.length ?? 0) > 0;
+  useEffect(() => {
+    if (!hasSlides || !canHost) return;
+    const timer = window.setTimeout(() => void savePack(id), 5000);
+    return () => window.clearTimeout(timer);
+  }, [pres.data, hasSlides, canHost, id]);
   const runs = useQuery({
     queryKey: ['runs', id],
     queryFn: () => api<RunItem[]>(`/api/presentations/${id}/runs`),
@@ -467,6 +478,7 @@ export default function EditorPage() {
   });
 
   if (pres.isLoading) return <FullScreenSpinner />;
+  if (!pres.data && offline) return <OfflinePresentation id={id} />;
   if (!pres.data) return <main className="page">Präsentation nicht gefunden.</main>;
 
   /** Sofort löschen, „Rückgängig“ im Hinweis; nur bei Ergebnissen echter Durchführungen fragt der Server zurück */

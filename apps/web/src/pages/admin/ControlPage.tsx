@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   canOpenInBrowser,
   fileUrl,
@@ -89,7 +90,8 @@ import { LiveRunNote } from '../../components/protocol/RunNoteEditor.tsx';
 import { CountdownBadge } from '../../components/Countdown.tsx';
 import { PauseControl } from './PauseControl.tsx';
 import { OfflineStatus } from './OfflineStatus.tsx';
-import { useOfflineControl } from '../../lib/offlineControl.ts';
+import { useOfflineControl, type Blocked } from '../../lib/offlineControl.ts';
+import { dropNote, parseLocal } from '../../lib/offlineStore.ts';
 import { copyInvitation, DisplayStatus, EndRehearsalDialog, RehearsalBadge, RehearsalControls } from './RehearsalPanel.tsx';
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
 import { PlanStatus, SlideCountdownButton } from './SchedulePanel.tsx';
@@ -107,11 +109,56 @@ const STEP_LABELS: Record<SlideStep, string> = {
   downloads: 'Dateien freigeben',
 };
 
+/** Rechte Leiste im Offline-Modus: was geht, und warum es trotz Netz noch nicht weitergeht */
+function OfflineNotice({ unborn, blocked, onTakeOver }: { unborn: boolean; blocked: Blocked | null; onTakeOver: () => Promise<void> }) {
+  if (blocked?.kind === 'busy')
+    return (
+      <div className="stack-s" role="status">
+        <p className="muted">Von dieser Präsentation läuft schon eine Durchführung. Dein Vortrag geht hier ohne Mitmachen weiter.</p>
+        <div>
+          <button
+            className="btn"
+            onClick={() => void onTakeOver()}
+            title="Die laufende Durchführung springt auf die Folie, die du gerade zeigst"
+          >
+            Dort weitermachen
+          </button>
+        </div>
+      </div>
+    );
+  if (blocked?.kind === 'login')
+    return (
+      <p className="muted" role="status">
+        Deine Anmeldung ist abgelaufen. Blättern geht weiter – für alles andere{' '}
+        <a href="/login" target="_blank" rel="noopener">
+          in einem neuen Tab anmelden
+        </a>
+        .
+      </p>
+    );
+  if (blocked)
+    return (
+      <p className="muted" role="status">
+        Der Server hat den Vortrag nicht übernommen: {blocked.message}. Blättern geht hier weiter.
+      </p>
+    );
+  return (
+    <p className="muted">
+      {unborn
+        ? 'Ohne Netz gestartet. Blättern und Schwarz-/Weißbild gehen, mitmachen können alle, sobald die Verbindung da ist.'
+        : 'Keine Verbindung zum Server. Blättern und Schwarz-/Weißbild gehen weiter, alles andere wieder, sobald das Netz zurück ist.'}
+    </p>
+  );
+}
+
 export default function ControlPage() {
   const confirm = useConfirm();
-  const runId = Number(useParams().runId);
-  const { loading, loggedIn } = useRequireHost();
-  const { view: live, status, offset, ink, sendInk, reconnect } = useLive<HostView>(loggedIn ? `run=${runId}` : null);
+  // Ohne Netz gestartet, steht statt der Nummer eine Kennung in der Adresse (`localParam`), bis es die Durchführung gibt
+  const { runId: param = '' } = useParams();
+  const runId = Number(param);
+  const local = parseLocal(param);
+  const { loading, loggedIn, offline: serverGone } = useRequireHost();
+  const { view: live, status, offset, ink, sendInk, reconnect } = useLive<HostView>(loggedIn && !local ? `run=${runId}` : null);
   const [tool, setTool] = useState<InkTool>('none');
   const toast = useToast();
   const navigate = useNavigate();
@@ -131,14 +178,24 @@ export default function ControlPage() {
   const [panelWidth, setPanelWidth] = usePref('panel-width', 380, (v): v is number => isNumber(v) && v >= PANEL_MIN && v <= PANEL_MAX);
 
   // Netzausfall: weiterblättern ohne Server, danach die Position übernehmen lassen (lib/offlineControl.ts)
-  const { view, offline, send, images, beamerHere } = useOfflineControl(
-    runId,
+  const { view, offline, send, images, beamerHere, blocked, takeOver, missing } = useOfflineControl({
+    param,
     live,
     offset,
-    status === 'ended' || !!live?.run.ended,
+    ended: status === 'ended' || !!live?.run.ended,
     reconnect,
-    (m) => toast(m, 'error'),
-  );
+    onError: (m) => toast(m, 'error'),
+    onRun: (id) => void navigate(`/admin/live/${id}`, { replace: true }),
+  });
+
+  // Anmeldung im Ausfall abgelaufen: bemerken, sobald in einem anderen Tab wieder angemeldet ist
+  const queryClient = useQueryClient();
+  const expired = offline && !loading && !loggedIn;
+  useEffect(() => {
+    if (!expired) return;
+    const timer = window.setInterval(() => void queryClient.invalidateQueries({ queryKey: ['auth'] }), 5000);
+    return () => window.clearInterval(timer);
+  }, [expired, queryClient]);
 
   const command = async (cmd: HostCommand) => {
     setBusy(true);
@@ -170,8 +227,21 @@ export default function ControlPage() {
   }, [currentSlideId, drawer, slidesOpen, hasView]);
 
   if (loading) return <FullScreenSpinner />;
-  if (!loggedIn) return <Navigate to="/login" replace />;
-  if (status === 'rejected') return <Navigate to="/admin" replace />;
+  // Läuft der Vortrag offline, nie wegspringen (z. B. Anmeldung inzwischen abgelaufen)
+  if (!loggedIn && !offline) return <Navigate to="/login" replace />;
+  if (status === 'rejected' && !offline) return <Navigate to="/admin" replace />;
+  if (!view && missing && (local || serverGone))
+    return (
+      <div className="center-screen">
+        <div className="card card-pad stack" style={{ maxWidth: 420, textAlign: 'center' }}>
+          <h1>Keine Verbindung</h1>
+          <p className="muted">Dieser Vortrag ist in diesem Browser nicht gespeichert.</p>
+          <Link className="btn" to="/admin">
+            Zu den Präsentationen
+          </Link>
+        </div>
+      </div>
+    );
   if (!view) return <FullScreenSpinner />;
   // Punkt am Reiter, wenn dort gerade etwas läuft
   const busyTabs: Record<ControlTab, boolean> = {
@@ -180,7 +250,9 @@ export default function ControlPage() {
     moderation: !!view.picker.shown || !!view.callback || !!activeAnnouncement(view.state.announcement, view.serverTime),
   };
 
-  const displayUrl = `${location.origin}/d/${view.displayToken}`;
+  /** Noch nicht auf dem Server: kein Code, keine Teilnehmenden */
+  const unborn = !view.run.code && !!local;
+  const displayUrl = `${location.origin}/d/${unborn ? param : view.displayToken}`;
   const slide = view.slide;
   const build = view.display.buildStep;
   // Quiz-Finale: so viele Schritte wie Stufen auf dem Treppchen (wie `stepsWithPodium` auf dem Server)
@@ -218,6 +290,7 @@ export default function ControlPage() {
     try {
       if (remove) {
         await api(`/api/runs/${runId}`, { method: 'DELETE' });
+        window.setTimeout(() => dropNote(param));
         navigate(`/admin/p/${view.presentationId}${view.slide ? `?folie=${view.slide.id}` : ''}`);
       } else {
         await api(`/api/runs/${runId}/end`, { body: {} });
@@ -229,7 +302,19 @@ export default function ControlPage() {
     }
   };
 
-  const end = () => (view.rehearsal ? setEndingRehearsal(true) : setEndOpen(true));
+  /** Ohne Netz gestartet: Es gibt noch nichts zu archivieren */
+  const endLocal = async () => {
+    const ok = await confirm({
+      title: 'Vortrag beenden?',
+      text: 'Er wurde ohne Verbindung gestartet und wird nicht archiviert.',
+      confirmLabel: 'Beenden',
+    });
+    if (!ok) return;
+    navigate(`/admin/p/${view.presentationId}`);
+    // Nach dem Verlassen – sonst schriebe das Steuerpult den Merkzettel gleich wieder
+    window.setTimeout(() => dropNote(param));
+  };
+  const end = () => (unborn ? void endLocal() : view.rehearsal ? setEndingRehearsal(true) : setEndOpen(true));
   /** Beenden – auf Wunsch mit Fotoprotokoll ohne Namen für die Teilnehmenden (der Server teilt es vor dem Ende, so erreicht der Link sie noch) */
   const finish = async (protocol: boolean) => {
     setEnding(true);
@@ -277,12 +362,20 @@ export default function ControlPage() {
         </button>
         <div className="grow control-title">
           <div className="control-title-row">
-            <strong title={`${view.run.title} – ${joinHost()} · Code ${formatCode(view.run.code)}`}>{view.run.title}</strong>
+            <strong title={unborn ? view.run.title : `${view.run.title} – ${joinHost()} · Code ${formatCode(view.run.code)}`}>
+              {view.run.title}
+            </strong>
             {!ended && <OfflineStatus images={images} beamerHere={beamerHere} displays={view.displays.connected} />}
           </div>
           {/* Adresse steht auf dem Beamer und im Tooltip – hier nur der Code, der nie abgeschnitten wird */}
           <span className="small muted">
-            Code <strong className="tabular">{formatCode(view.run.code)}</strong>
+            {unborn ? (
+              'Ohne Netz gestartet'
+            ) : (
+              <>
+                Code <strong className="tabular">{formatCode(view.run.code)}</strong>
+              </>
+            )}
           </span>
         </div>
         {view.rehearsal && <RehearsalBadge />}
@@ -382,7 +475,7 @@ export default function ControlPage() {
                   if (ok) await api(`/api/runs/${runId}/display-token`, { body: {} }).catch((err) => toast(errorMessage(err), 'error'));
                 },
               },
-            ]}
+            ].slice(0, unborn ? 1 : undefined)}
           />
         )}
       </header>
@@ -671,7 +764,7 @@ export default function ControlPage() {
                 {!hasTeams(view) && (
                   <p className="small faint">Der Sammelruf „Alle zurück ins Plenum“ erscheint, sobald Gruppen gebildet sind.</p>
                 )}
-                {view.rehearsal && !ended && (
+                {view.rehearsal && !offline && !ended && (
                   <ControlGroup label="Probelauf">
                     <RehearsalControls runId={runId} view={view} />
                   </ControlGroup>
@@ -686,9 +779,7 @@ export default function ControlPage() {
           {slide && !offline && <LiveRunNote runId={runId} slideId={slide.id} />}
           {/* Bietet die Folie einen Hauptschritt an (btn-primary), tritt „Weiter“ zurück – siehe .control-next */}
           {offline ? (
-            <p className="muted">
-              Keine Verbindung zum Server. Blättern und Schwarz-/Weißbild gehen weiter, alles andere wieder, sobald das Netz zurück ist.
-            </p>
+            <OfflineNotice unborn={unborn} blocked={blocked} onTakeOver={takeOver} />
           ) : slide ? (
             <div className="control-slide-actions">
               <Panel view={view} command={command} busy={busy} />

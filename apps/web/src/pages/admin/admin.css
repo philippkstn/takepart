@@ -2703,3 +2703,32 @@ a.download-open-name:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ── Ohne Verbindung: gespeicherte Präsentation ansehen (OfflinePages.tsx) ── */
+.offline-pres-grid {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.offline-pres-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: calc(100dvh - 220px);
+  overflow-y: auto;
+}
+.offline-pres-notes {
+  white-space: pre-wrap;
+}
+@media (max-width: 760px) {
+  .offline-pres-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .offline-pres-grid > section {
+    order: -1;
+  }
+  .offline-pres-list {
+    max-height: none;
+  }
+}

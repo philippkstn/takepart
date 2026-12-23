@@ -2,7 +2,7 @@ import type { DisplayMessage, DisplayView } from '@slides/shared';
 import { useQuery } from '@tanstack/react-query';
 import { EyeOff, Maximize, Minimize, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { CountdownPopup } from '../components/CountdownPopup.tsx';
 import { InkOverlay } from '../components/Ink.tsx';
 import { Stage } from '../components/Stage.tsx';
@@ -10,6 +10,7 @@ import { ConnectionBadge, FullScreenSpinner } from '../components/ui.tsx';
 import { useCountdownSounds } from '../lib/countdownSound.ts';
 import { useLive } from '../lib/live.ts';
 import { useOfflineDisplay } from '../lib/offlineDisplay.ts';
+import { parseLocal } from '../lib/offlineStore.ts';
 import { usePresenterKeys } from '../lib/presenterKeys.ts';
 import { PresenterKeysHelp } from '../components/PresenterKeysHelp.tsx';
 import { HiresSlides, useHiresDecision, usePreload } from '../lib/slideImage.ts';
@@ -24,16 +25,27 @@ import './display.css';
  */
 export default function DisplayPage() {
   const { token = '' } = useParams();
-  const { view: live, status, offset, ink, send, reconnect } = useLive<DisplayView>(`display=${encodeURIComponent(token)}`);
+  const navigate = useNavigate();
+  const {
+    view: live,
+    status,
+    offset,
+    ink,
+    send,
+    reconnect,
+  } = useLive<DisplayView>(parseLocal(token) ? null : `display=${encodeURIComponent(token)}`);
   // Netzausfall: Das Steuerpult im selben Browser liefert die Ansicht, bis der Server wieder da ist
-  const { view, bridged, send: sendCommand } = useOfflineDisplay(live, reconnect);
+  const {
+    view,
+    bridged,
+    send: sendCommand,
+  } = useOfflineDisplay(token, live, reconnect, (t) => void navigate(`/d/${t}`, { replace: true }));
   const wasHidden = useVisibilityReport(status === 'open', send);
   const auth = useQuery({ queryKey: ['auth'], queryFn: authStatus });
   const isHost = !!auth.data?.loggedIn;
   const [fullscreen, setFullscreen] = useState(false);
   const [idle, setIdle] = useState(false);
   const hires = useHiresDecision();
-  const runId = view?.run.id;
   const sound = useCountdownSounds(view?.countdown ?? null, view?.pause ?? null, offset);
 
   useEffect(() => {
@@ -65,7 +77,7 @@ export default function DisplayPage() {
   }, []);
 
   // Angemeldet: Tasten und Presenter steuern die Präsentation direkt von hier
-  const keys = usePresenterKeys(isHost && runId ? sendCommand : null, view, (e) => {
+  const keys = usePresenterKeys(isHost && view ? sendCommand : null, view, (e) => {
     // F bzw. die „Präsentation starten“-Taste vieler Presenter (F5): Vollbild
     if (e.key === 'f' || e.key === 'F' || e.key === 'F5') {
       e.preventDefault();
@@ -94,6 +106,15 @@ export default function DisplayPage() {
       </div>
     );
   }
+  if (!view && parseLocal(token))
+    return (
+      <div className="center-screen">
+        <div className="card card-pad stack" style={{ maxWidth: 420, textAlign: 'center' }}>
+          <h1>Warte auf das Steuerpult</h1>
+          <p className="muted">Ohne Netz bekommt der Beamer die Folien vom Steuerpult. Lass es in diesem Browser geöffnet.</p>
+        </div>
+      </div>
+    );
   if (!view) return <FullScreenSpinner />;
 
   return (

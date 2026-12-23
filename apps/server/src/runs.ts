@@ -71,8 +71,8 @@ import { loadSkipped } from './skipped.ts';
 import { removeUnknown, stateParticipantIds } from './unknown.ts';
 
 /** Befehle pro Durchführung nacheinander ausführen (ein Prozess, kein DB-Lock nötig). */
-const locks = new Map<number, Promise<unknown>>();
-export function withRunLock<T>(runId: number, fn: () => Promise<T>): Promise<T> {
+const locks = new Map<number | string, Promise<unknown>>();
+export function withRunLock<T>(runId: number | string, fn: () => Promise<T>): Promise<T> {
   const prev = locks.get(runId) ?? Promise.resolve();
   const next = prev.then(fn, fn);
   const settled = next.catch(() => undefined);
@@ -376,50 +376,69 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     if (!pres) return reply.code(404).send({ error: 'Präsentation nicht gefunden' });
     // Probelauf und echte Durchführung laufen unabhängig nebeneinander – je eine pro Art.
     // `slideId`: im Editor ausgewählte Folie – dort beginnt die Durchführung (sonst bei der ersten sichtbaren)
-    const { rehearsal, slideId } = z
-      .object({ rehearsal: z.boolean().default(false), slideId: z.number().int().positive().optional() })
+    // `key`, `ago`: ohne Netz begonnen (Steuerpult im Browser) – Kennung gegen doppeltes Anlegen, Sekunden seit dem Start
+    const { rehearsal, slideId, key, ago } = z
+      .object({
+        rehearsal: z.boolean().default(false),
+        slideId: z.number().int().positive().optional(),
+        key: z.string().max(64).optional(),
+        ago: z.number().int().min(0).max(86_400).default(0),
+      })
       .parse(request.body ?? {});
-    const live_ = await one<{ id: number }>(db, 'SELECT id FROM runs WHERE presentation_id = ? AND ended_at IS NULL AND rehearsal = ?', [
-      id,
-      rehearsal ? 1 : 0,
-    ]);
-    if (live_) return { id: live_.id };
-    // Stand bei Beginn einer echten Durchführung als Version festhalten
-    if (!rehearsal) await snapshotVersion(db, id, 'run', touchOf(request));
-    const slides = await loadSlides(db, id);
-    // Beginnt mit der gewählten Folie, sonst mit der ersten sichtbaren
-    const chosen = slideId !== undefined && slides.some((s) => s.id === slideId) ? slideId : null;
-    const state = initialRunState(
-      chosen ??
-        edgeSlide(
-          slides.map((s) => s.id),
-          'first',
-          await loadSkipped(db, id),
-        ),
-    );
-    applyStartHidden(state, slides, null);
-    // Beginnt die Durchführung mit einer Datei-Folie, die sich selbst freigibt
-    releaseOnShow(
-      state,
-      slides.find((s) => s.id === state.slideId),
-    );
-    for (let attempt = 0; attempt < 20; attempt++) {
-      try {
-        const result = await exec(db, 'INSERT INTO runs (presentation_id, code, display_token, state, rehearsal) VALUES (?, ?, ?, ?, ?)', [
-          id,
-          newCode(),
-          randomBytes(24).toString('base64url'),
-          JSON.stringify(state),
-          rehearsal ? 1 : 0,
-        ]);
-        // Probelauf: gleich mit 30–50 simulierten Teilnehmenden, die von selbst antworten
-        if (rehearsal) await startSimulation(db, result.insertId);
-        return { id: result.insertId };
-      } catch (err) {
-        if (!isDuplicateKey(err)) throw err;
+    // Nacheinander: Nach einem Funkloch kommen mehrere Versuche desselben Starts auf einmal an – nur der erste legt an
+    return withRunLock(`start:${id}`, async () => {
+      const live_ = await one<{ id: number; state: string }>(
+        db,
+        'SELECT id, state FROM runs WHERE presentation_id = ? AND ended_at IS NULL AND rehearsal = ?',
+        [id, rehearsal ? 1 : 0],
+      );
+      if (live_) {
+        const { slideId: at, startKey } = json<RunState>(live_.state);
+        return { id: live_.id, slideId: at, own: !!key && startKey === key };
       }
-    }
-    throw new Error('Kein freier Code gefunden');
+      // Stand bei Beginn einer echten Durchführung als Version festhalten
+      if (!rehearsal) await snapshotVersion(db, id, 'run', touchOf(request));
+      const slides = await loadSlides(db, id);
+      // Beginnt mit der gewählten Folie, sonst mit der ersten sichtbaren
+      const chosen = slideId !== undefined && slides.some((s) => s.id === slideId) ? slideId : null;
+      const state = initialRunState(
+        chosen ??
+          edgeSlide(
+            slides.map((s) => s.id),
+            'first',
+            await loadSkipped(db, id),
+          ),
+      );
+      if (key) state.startKey = key;
+      applyStartHidden(state, slides, null);
+      // Beginnt die Durchführung mit einer Datei-Folie, die sich selbst freigibt
+      releaseOnShow(
+        state,
+        slides.find((s) => s.id === state.slideId),
+      );
+      for (let attempt = 0; attempt < 20; attempt++) {
+        try {
+          const result = await exec(
+            db,
+            'INSERT INTO runs (presentation_id, code, display_token, state, rehearsal, started_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [
+              id,
+              newCode(),
+              randomBytes(24).toString('base64url'),
+              JSON.stringify(state),
+              rehearsal ? 1 : 0,
+              new Date(Date.now() - ago * 1000),
+            ],
+          );
+          // Probelauf: gleich mit 30–50 simulierten Teilnehmenden, die von selbst antworten
+          if (rehearsal) await startSimulation(db, result.insertId);
+          return { id: result.insertId, slideId: state.slideId, own: true };
+        } catch (err) {
+          if (!isDuplicateKey(err)) throw err;
+        }
+      }
+      throw new Error('Kein freier Code gefunden');
+    });
   });
 
   app.get('/api/presentations/:id/runs', ownPresentation, async (request) => {

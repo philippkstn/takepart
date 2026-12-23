@@ -5,6 +5,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
 import { api } from './api.ts';
+import { withRememberedAccount } from './offlineStore.ts';
 
 export interface Account {
   id: number;
@@ -19,9 +20,11 @@ export interface AuthStatus {
   /** Noch kein Konto: Ersteinrichtung mit Setup-Token */
   setupNeeded: boolean;
   setupPossible: boolean;
+  /** Server nicht erreichbar, Antwort aus der Erinnerung dieses Browsers (`lib/offlineStore.ts`) */
+  offline?: boolean;
 }
 
-export const authStatus = () => api<AuthStatus>('/api/auth/status');
+export const authStatus = () => withRememberedAccount((timeout) => api<AuthStatus>('/api/auth/status', { timeout }));
 
 /** Muss zur Prüfung in apps/server/src/password.ts passen */
 export const MIN_PASSWORD_LENGTH = 10;

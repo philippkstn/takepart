@@ -120,6 +120,8 @@ export interface RunState {
   nav?: { tab: string; n: number };
   /** Letzte Übernahme nach einem Netzausfall: ältere Befehle dieses Tabs kommen zu spät (`isLate` in offline.ts) */
   resumed?: { tab: string; n: number };
+  /** Kennung des Starts (Browser): Ging die Antwort verloren, erkennt der nächste Versuch seine Durchführung wieder */
+  startKey?: string;
 }
 
 /**

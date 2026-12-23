@@ -13,6 +13,7 @@ import {
 import {
   Archive,
   ArchiveRestore,
+  CloudCheck,
   Copy,
   Download,
   Eye,
@@ -30,12 +31,15 @@ import {
   UserMinus,
   Users,
 } from 'lucide-react';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
 import { downloadFile } from '../../components/admin/DownloadButton.tsx';
 import { BusyIcon, formatCode, Spinner, useToast } from '../../components/ui.tsx';
-import { api, errorMessage } from '../../lib/api.ts';
+import { api, errorMessage, isUndeliverable } from '../../lib/api.ts';
+import { getPack, startLocal, syncNotes, syncPacks, useOfflinePacks } from '../../lib/offlineStore.ts';
+import { useOfflineWhen, useRequireHost } from './AdminLayout.tsx';
+import { OfflineHome } from './OfflinePages.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 interface PresentationItem {
@@ -73,22 +77,50 @@ export function useStartRun() {
   return useMutation({
     /** Zahl: echte Durchführung; mit `rehearsal`: Probelauf (nicht im Archiv, blockiert keinen echten Start) */
     /** `slideId`: ab dieser Folie starten (im Editor ausgewählt) */
-    mutationFn: (arg: number | { presentationId: number; rehearsal: boolean; slideId?: number }) => {
+    mutationFn: async (arg: number | { presentationId: number; rehearsal: boolean; slideId?: number }) => {
       const { presentationId, rehearsal, slideId } =
         typeof arg === 'number' ? { presentationId: arg, rehearsal: false, slideId: undefined } : arg;
-      return api<{ id: number }>(`/api/presentations/${presentationId}/runs`, { body: { rehearsal, slideId } });
+      const key = crypto.randomUUID();
+      const saved = (await getPack(presentationId)) !== null;
+      try {
+        const run = await api<{ id: number }>(`/api/presentations/${presentationId}/runs`, {
+          body: { rehearsal, slideId, key },
+          timeout: saved ? 5000 : undefined,
+        });
+        return `/admin/live/${run.id}`;
+      } catch (err) {
+        // Kein Netz: im Browser starten, mit derselben Kennung (kam der Start doch an, wird er übernommen)
+        const path = isUndeliverable(err) ? await startLocal({ presentationId, rehearsal, slideId, key }) : null;
+        if (!path) throw err;
+        return path;
+      }
     },
-    onSuccess: ({ id }) => navigate(`/admin/live/${id}`),
+    onSuccess: (path) => navigate(path),
     onError: (err) => toast(errorMessage(err), 'error'),
   });
 }
 
 export default function PresentationsPage() {
+  const { offline } = useRequireHost();
+  return offline ? <OfflineHome /> : <PresentationList />;
+}
+
+function PresentationList() {
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
   const list = useQuery({ queryKey: ['presentations'], queryFn: () => api<PresentationItem[]>('/api/presentations') });
+  useOfflineWhen(list.error);
+  // Die zuletzt geänderten für den Start ohne Netz im Browser halten
+  const items = list.data;
+  useEffect(() => {
+    if (!items) return;
+    syncNotes(new Set(items.flatMap((p) => [p.liveRun?.id, p.rehearsalRun?.id]).filter((id) => id !== undefined)));
+    const timer = window.setTimeout(() => void syncPacks(items.filter((p) => can(p.role, 'host') && !p.archived)), 2000);
+    return () => window.clearTimeout(timer);
+  }, [items]);
+  const packs = useOfflinePacks();
   const trash = useQuery({ queryKey: ['presentations', 'trash'], queryFn: () => api<TrashItem[]>('/api/presentations/trash') });
   const [view, setView] = useState<ListView>('current');
   const [search, setSearch] = useState('');
@@ -356,6 +388,11 @@ export default function PresentationsPage() {
                     {p.runs} {p.runs === 1 ? 'Durchführung' : 'Durchführungen'}
                   </span>
                   <span>geändert {new Date(p.updatedAt).toLocaleDateString('de-DE')}</span>
+                  {packs?.some((e) => e.id === p.id && e.complete && e.pack.updatedAt === p.updatedAt) && (
+                    <span className="pres-meta-icon" title="Lässt sich in diesem Browser auch ohne Netz öffnen und starten">
+                      <CloudCheck size={14} aria-hidden /> offline bereit
+                    </span>
+                  )}
                   {p.sharedWith > 0 && (
                     <span className="pres-meta-icon">
                       <Users size={14} aria-hidden /> geteilt mit {p.sharedWith}

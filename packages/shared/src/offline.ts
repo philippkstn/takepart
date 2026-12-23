@@ -60,12 +60,18 @@ const samePosition = (a: Position, b: Position) => a.slideId === b.slideId && a.
 export class OfflinePath {
   at: Position;
   readonly seen: Position[];
-  constructor(start: Position) {
+  /** `seen`: bisheriger Weg, wenn die Seite im Ausfall neu geladen wurde */
+  constructor(start: Position, seen: readonly Position[] = []) {
     this.at = start;
-    this.seen = [start];
+    this.seen = [...seen];
+    this.remember(start);
   }
   visit(at: Position) {
     this.at = at;
+    this.remember(at);
+  }
+  /** Position, an der der Server stehen darf, ohne dass jemand anderes gesteuert hat */
+  remember(at: Position) {
     if (!this.seen.some((p) => samePosition(p, at))) this.seen.push(at);
   }
   get moved(): boolean {
@@ -107,6 +113,69 @@ export interface OfflineSlide {
   skipped: boolean;
   /** Beamer-Ansicht ohne Antworten, vom Server gebaut (ohne Quizlösung, anonym falls eingestellt) */
   display: DisplayView;
+}
+
+/**
+ * `GET /api/presentations/:id/offline`: Vorrat einer Präsentation ohne Durchführung – damit lässt sie sich
+ * ganz ohne Netz öffnen und starten (`apps/web/src/lib/offlineStore.ts`).
+ */
+export interface OfflinePack {
+  presentationId: number;
+  title: string;
+  /** Stand der Präsentation, wie in der Liste */
+  updatedAt: string;
+  /** Steuerpult wie frisch gestartet, ohne Durchführung (`run.id` 0, kein Code) */
+  view: HostView;
+  deck: OfflineDeck;
+}
+
+/** Merkzettel im Browser: wo eine Durchführung steht – für den Start ohne Netz und fürs Neuladen im Ausfall */
+export interface OfflineNote {
+  presentationId: number;
+  rehearsal: boolean;
+  startedAt: number;
+  /** Kennung des Starts: Der Server legt damit auch bei verlorener Antwort nur eine Durchführung an */
+  key: string;
+  /** Durchführung auf dem Server; `null` = ohne Netz gestartet, es gibt sie dort noch nicht */
+  run: { id: number; code: string | null; displayToken: string } | null;
+  at: Position;
+  blank: HostView['blank'];
+  seen: Position[];
+}
+
+export function newNote(pack: OfflinePack, start: { key: string; rehearsal: boolean; slideId?: number | null; now: number }): OfflineNote {
+  const chosen = pack.deck.slides.some((s) => s.slide.id === start.slideId) ? start.slideId! : (pack.view.slide?.id ?? null);
+  const at = { slideId: chosen, build: 0 };
+  return {
+    presentationId: pack.presentationId,
+    rehearsal: start.rehearsal,
+    startedAt: start.now,
+    key: start.key,
+    run: null,
+    at,
+    blank: null,
+    seen: [at],
+  };
+}
+
+/** Steuerpult ohne Server öffnen: Vorrat der Präsentation plus Merkzettel */
+export function coldStart(pack: OfflinePack, note: OfflineNote, now: number): { view: HostView; at: Position; seen: Position[] } {
+  const known = pack.deck.slides.some((s) => s.slide.id === note.at.slideId);
+  const run = { ...pack.view.run, id: note.run?.id ?? 0, code: note.run?.code ?? null };
+  return {
+    view: {
+      ...pack.view,
+      run,
+      serverTime: now,
+      startedAt: note.startedAt,
+      rehearsal: note.rehearsal,
+      displayToken: note.run?.displayToken ?? '',
+      display: { ...pack.view.display, run, serverTime: now },
+    },
+    // Folie inzwischen gelöscht: lieber die erste sichtbare als eine leere Bühne
+    at: known ? note.at : { slideId: pack.view.slide?.id ?? null, build: 0 },
+    seen: note.seen,
+  };
 }
 
 export const navDeckOf = (deck: OfflineDeck): NavDeck => ({

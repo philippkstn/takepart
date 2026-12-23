@@ -643,7 +643,16 @@ function SlideStage({
       );
 
     case 'join':
-      if (!view.run.code) return null;
+      // Ohne Netz gestartet: Den Code vergibt erst der Server
+      if (!view.run.code)
+        return (
+          <div className="stage-content">
+            <div className="stack-l">
+              <h1 className="stage-title stage-title-xl">{slide.config.title || 'Mach mit!'}</h1>
+              {slide.config.body && <p className="stage-body">{slide.config.body}</p>}
+            </div>
+          </div>
+        );
       return slide.config.style === 'welcome' ? (
         <JoinWelcomeStage
           slide={slide}
