@@ -1,7 +1,8 @@
 import type { Countdown } from '@slides/shared';
 import { Timer, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { playEnd, playPhase, useCountdownMoments, type CountdownMoment } from '../../lib/countdownSound.ts';
+import { useCountdownMoments, type CountdownMoment } from '../../lib/countdownSound.ts';
+import { playCue } from '../../lib/cues.ts';
 import { vibrate, VIBRATE } from '../../lib/vibrate.ts';
 import { momentText } from '../countdownText.ts';
 
@@ -18,10 +19,7 @@ export function CountdownAlert({ countdown, offset }: { countdown: Countdown | n
     // Ablauf und Phasenwechsel spürbar machen – auch wenn das Handy auf dem Tisch liegt
     vibrate(m.kind === 'end' ? VIBRATE.end : VIBRATE.phase);
     // Gruppenarbeit ohne Beamer: zusätzlich ein Ton (falls freigegeben, siehe PhaseBanner)
-    if (countdown?.phases?.length) {
-      if (m.kind === 'phase') playPhase();
-      else playEnd();
-    }
+    if (countdown?.phases?.length) playCue(m.kind);
   });
 
   // Ausblenden nach ein paar Sekunden – oder sofort, wenn der Timer beendet wird

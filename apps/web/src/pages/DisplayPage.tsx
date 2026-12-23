@@ -7,7 +7,7 @@ import { CountdownPopup } from '../components/CountdownPopup.tsx';
 import { InkOverlay } from '../components/Ink.tsx';
 import { Stage } from '../components/Stage.tsx';
 import { ConnectionBadge, FullScreenSpinner } from '../components/ui.tsx';
-import { playEnd, playWarning, useCountdownMoments, useCountdownSounds } from '../lib/countdownSound.ts';
+import { useCountdownSounds } from '../lib/countdownSound.ts';
 import { useLive } from '../lib/live.ts';
 import { useOfflineDisplay } from '../lib/offlineDisplay.ts';
 import { usePresenterKeys } from '../lib/presenterKeys.ts';
@@ -34,9 +34,7 @@ export default function DisplayPage() {
   const [idle, setIdle] = useState(false);
   const hires = useHiresDecision();
   const runId = view?.run.id;
-  const sound = useCountdownSounds(view?.countdown ?? null, offset);
-  // Pause: dieselben Töne eine Minute vor Ende und bei Ablauf
-  useCountdownMoments(view?.pause ?? null, offset, (moment) => (moment.kind === 'warning' ? playWarning() : playEnd()));
+  const sound = useCountdownSounds(view?.countdown ?? null, view?.pause ?? null, offset);
 
   useEffect(() => {
     const onChange = () => setFullscreen(!!document.fullscreenElement);
