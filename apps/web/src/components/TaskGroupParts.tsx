@@ -79,8 +79,7 @@ export function TaskGroupCard({
     const others = extra?.members ?? team.members.map((name) => ({ name, roles: [] as string[] }));
     return (
       <div className="card card-pad stack-s team-card anim-rise">
-        <span className="p-kicker">Deine Gruppe</span>
-        <strong className="team-card-name">{team.name}</strong>
+        <strong className="team-card-name">Du bist in {team.name}</strong>
         {extra && extra.roles.length > 0 && (
           <p className="task-my-role">
             Deine Rolle: <strong>{extra.roles.join(', ')}</strong>

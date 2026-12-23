@@ -8,7 +8,7 @@ import { formatMinutes, formatRemaining } from '../Countdown.tsx';
 /**
  * Phasen-Countdown auf dem Gerät der Teilnehmenden – auf jeder Folie, gut
  * sichtbar unter der Kopfzeile, damit Gruppen in Breakouts den Ablauf ohne
- * Beamer im Blick haben: aktuelle Phase, Restzeit, „Phase 2 von 3“ und was danach kommt.
+ * Beamer im Blick haben: aktuelle Phase, Restzeit, „Phase 2 von 3“ (nur bei mehreren) und was danach kommt.
  * Alles wird bei jedem Takt aus Serverzeit berechnet – nach einem verdeckten Tab
  * stimmt der Stand sofort wieder.
  */
@@ -25,9 +25,12 @@ export function PhaseBanner({ countdown, offset }: { countdown: Countdown | null
     <section className={`phase-banner ${phase.done ? 'is-done' : ''}`} role="timer" aria-label="Phasen-Countdown">
       <div className="phase-banner-main">
         <div className="phase-banner-text">
-          <span className="phase-banner-count small">
-            {phase.done ? 'Alle Phasen vorbei' : `Phase ${phase.index + 1} von ${phase.count}`}
-          </span>
+          {/* Nur eine Phase: „Phase 1 von 1“ sagt nichts */}
+          {phase.count > 1 && (
+            <span className="phase-banner-count small">
+              {phase.done ? 'Alle Phasen vorbei' : `Phase ${phase.index + 1} von ${phase.count}`}
+            </span>
+          )}
           <strong className="phase-banner-label">{phase.done ? 'Die Zeit ist um' : phase.label}</strong>
         </div>
         {!phase.done && <span className="phase-banner-time tabular">{left === null ? 'offen' : formatRemaining(left)}</span>}

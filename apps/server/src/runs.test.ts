@@ -111,6 +111,22 @@ describe('Workshop-Befehle', () => {
     expect(s.countdown).toBeNull();
   });
 
+  /*
+   * Abgelaufener Countdown beim Folienwechsel. Schief geht es, wenn er stehen bleibt, wenn ein noch laufender
+   * oder offener verschwindet oder wenn schon eine Animation bzw. ein Schwarzbild ihn wegnimmt.
+   */
+  it('räumt einen abgelaufenen Countdown beim Folienwechsel weg, einen laufenden nicht', () => {
+    const running = applyCommand(initialRunState(10), { action: 'countdown', seconds: 60 }, slides, 0);
+    const next = { action: 'step', delta: 1 } as const;
+    expect(applyCommand(running, next, slides, 60_000).countdown).toBeNull();
+    expect(applyCommand(running, next, slides, 59_999).countdown).toEqual(running.countdown);
+    const builds = new Map([[10, 1]]);
+    expect(applyCommand(running, next, slides, 61_000, builds).countdown).toEqual(running.countdown);
+    expect(applyCommand(running, { action: 'blank', mode: 'black' }, slides, 61_000).countdown).toEqual(running.countdown);
+    const open = { ...running, countdown: { endsAt: 60_000, seconds: 60, phases: [{ label: 'Offen', seconds: 60, open: true }] } };
+    expect(applyCommand(open, next, slides, 61_000).countdown).toEqual(open.countdown);
+  });
+
   it('setzt die Rechte der Teilnehmenden je Folie', () => {
     const s = applyCommand(initialRunState(10), { action: 'board-rights', slideId: 20, rights: 'all' }, slides);
     expect(boardRights(s, { id: 20, config: { rights: 'host' } })).toBe('all');

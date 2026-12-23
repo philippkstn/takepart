@@ -9,6 +9,7 @@ import {
   isAnytimeSlide,
   qaSlideIds,
   sameName,
+  uniqueName,
   isPostType,
   isResponseType,
   participantName,
@@ -259,11 +260,13 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
   /**
    * Name setzen. Wer aus Versehen ein neues Token bekommen hat (anderer Browser, Daten
    * gelöscht) und denselben Namen eingibt, wird gefragt, ob er schon dabei war (409 mit
-   * `nameTaken`). Mit `as: 'existing'` übernimmt das Gerät den alten Eintrag samt Stimmen,
-   * Karten, Gruppe und Quizpunkten – nur solange dort kein Gerät verbunden ist und nur aus demselben
-   * Netz, das der Eintrag zuletzt genutzt hat (`net_hash`; sonst könnte jeder per Name fremde
-   * Einträge kapern). Von der Moderation angelegte Personen (`host_added`, ohne Gerät) sind frei,
-   * bis jemand sie übernimmt – dann gilt dessen Netz. Der frische Eintrag wird dabei gelöscht.
+   * `nameTaken`) – aber nur, wenn sich der alte Eintrag übernehmen lässt: Dort ist kein Gerät
+   * verbunden, und die Anfrage kommt aus demselben Netz, das der Eintrag zuletzt genutzt hat
+   * (`net_hash`; sonst könnte jeder per Name fremde Einträge kapern). Von der Moderation angelegte
+   * Personen (`host_added`, ohne Gerät) sind frei, bis jemand sie übernimmt – dann gilt dessen Netz.
+   * Mit `as: 'existing'` übernimmt das Gerät den alten Eintrag samt Stimmen, Karten, Gruppe und
+   * Quizpunkten; der frische Eintrag wird gelöscht. Sonst (und mit `as: 'new'`) ist es eine neue
+   * Person: Gibt es den Namen schon, bekommt sie automatisch „Anna 2“, „Anna 3“ … (`uniqueName`).
    * Gefragt wird nur beim ersten Namen eines Eintrags, nie beim Umbenennen.
    */
   app.post('/api/p/name', perParticipant(20), async (request, reply) => {
@@ -277,32 +280,21 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
       let token: string | undefined;
       let saved = name;
       const net = netOf(request, p.runId);
-      if (!p.name && as !== 'new') {
-        const others = (
-          await query<{ id: number; name: string; token: string; net_hash: Buffer | null; host_added: number }>(
-            db,
-            'SELECT id, name, token, net_hash, host_added FROM participants WHERE run_id = ? AND id <> ? AND fake = 0 AND name IS NOT NULL ORDER BY id',
-            [p.runId, p.id],
-          )
-        ).filter((o) => sameName(o.name, name));
+      if (!p.name) {
+        const named = await query<{ id: number; name: string; token: string; net_hash: Buffer | null; host_added: number; fake: number }>(
+          db,
+          'SELECT id, name, token, net_hash, host_added, fake FROM participants WHERE run_id = ? AND id <> ? AND name IS NOT NULL ORDER BY id',
+          [p.runId, p.id],
+        );
+        const others = named.filter((o) => !o.fake && sameName(o.name, name));
         const offline = others.filter((o) => !live.connected(p.runId, o.id));
         const sameNet = (o: (typeof others)[number]) => (o.net_hash ? Buffer.from(o.net_hash).equals(net) : o.host_added === 1);
+        // Nur ein getrennter Eintrag aus demselben Netz lässt sich übernehmen – dann wird gefragt
         const free = offline.find(sameNet);
-        // Getrennt, aber aus einem anderen Netz: nur „Neu mitmachen“, mit eigenem Hinweis
-        const busy = free ? null : offline.length > 0 ? ('network' as const) : ('device' as const);
-        const taken = others.length ? { name: others[0]!.name, busy: !free, ...(busy === 'network' && { reason: busy }) } : null;
-        if (others.length > 0 && as !== 'existing') {
-          return reply.code(409).send({ error: `„${others[0]!.name}“ ist schon dabei`, nameTaken: taken });
-        }
         if (as === 'existing') {
           if (!free) {
             return reply.code(409).send({
-              error: !others.length
-                ? 'Diesen Namen gibt es hier noch nicht'
-                : busy === 'network'
-                  ? 'Übernehmen geht nur aus demselben Netz – bitte neu mitmachen.'
-                  : `„${others[0]!.name}“ ist gerade auf einem anderen Gerät dabei`,
-              nameTaken: taken,
+              error: others.length ? 'Das geht leider nicht – bitte neu mitmachen' : 'Diesen Namen gibt es hier noch nicht',
             });
           }
           await exec(db, 'DELETE FROM participants WHERE id = ?', [p.id]);
@@ -310,9 +302,14 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
           id = free.id;
           token = free.token;
           saved = free.name;
+        } else if (free && as !== 'new') {
+          return reply.code(409).send({ error: `„${free.name}“ ist schon dabei`, nameTaken: { name: free.name } });
+        } else {
+          // Neue Person: Gibt es den Namen schon, automatisch „Anna 2“, „Anna 3“ … (auch gegen Testteilnehmende)
+          saved = uniqueName(name, named.map((o) => o.name));
         }
       }
-      if (id === p.id) await exec(db, 'UPDATE participants SET name = ?, net_hash = ? WHERE id = ?', [name, net, p.id]);
+      if (id === p.id) await exec(db, 'UPDATE participants SET name = ?, net_hash = ? WHERE id = ?', [saved, net, p.id]);
       else await exec(db, 'UPDATE participants SET net_hash = ? WHERE id = ?', [net, id]);
       const run = await loadRunState(db, p.runId);
       if (run && !run.ended) {

@@ -30,12 +30,13 @@ export function CountdownBadge({ countdown, offset, className = '' }: { countdow
       className={`countdown-badge ${done ? 'is-done' : ''} ${className}`}
       role="timer"
       aria-live="off"
-      title={phase ? `Phase ${phase.index + 1} von ${phase.count}: ${phase.label}` : undefined}
+      title={phase ? (phase.count > 1 ? `Phase ${phase.index + 1} von ${phase.count}: ${phase.label}` : phase.label) : undefined}
     >
       <Timer aria-hidden />
       {phase && !done && (
         <span className="countdown-phase">
-          {phase.label} <span className="countdown-phase-count tabular">{`${phase.index + 1}/${phase.count}`}</span>
+          {phase.label}
+          {phase.count > 1 && <span className="countdown-phase-count tabular"> {`${phase.index + 1}/${phase.count}`}</span>}
         </span>
       )}
       <span className="tabular">{done ? 'Zeit ist um' : left === null ? 'offen' : formatRemaining(left)}</span>

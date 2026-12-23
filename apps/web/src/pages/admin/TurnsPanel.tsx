@@ -93,11 +93,16 @@ export function TurnsPanel({ view, command, busy }: { view: HostView; command: C
               className="btn btn-small"
               onClick={() => command({ action: 'turns-step', delta: -1 })}
               disabled={busy || current === null || current === 0}
-              aria-label="Vorige Person"
+              title="Vorige Person noch einmal aufrufen"
             >
               <ChevronLeft /> Zurück
             </button>
-            <button className="btn btn-small" onClick={() => command({ action: 'turns-step', delta: 1 })} disabled={busy}>
+            <button
+              title="Nächste Person aufrufen – „Weiter“ im Steuerpult tut dasselbe"
+              className="btn btn-small"
+              onClick={() => command({ action: 'turns-step', delta: 1 })}
+              disabled={busy}
+            >
               {current === null ? 'Runde starten' : current === turns.order.length - 1 ? 'Runde beenden' : 'Weiter'} <ChevronRight />
             </button>
             {/* Bei der letzten Person heißt „Weiter“ schon „Runde beenden“ – nicht doppelt anbieten */}

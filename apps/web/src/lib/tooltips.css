@@ -1,0 +1,43 @@
+/* Tooltip für alles mit `title` und für Symbol-Knöpfe (lib/tooltips.ts) – liegt über Dialogen und Menüs */
+.app-tooltip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1100;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  animation: tooltip-in 0.12s ease;
+}
+.app-tooltip[hidden] {
+  display: none;
+}
+.app-tooltip strong {
+  display: block;
+  font-weight: 600;
+}
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-tooltip {
+    animation: none;
+  }
+}
+@media print {
+  .app-tooltip {
+    display: none;
+  }
+}

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   canOpenInBrowser,
   fileUrl,
@@ -88,6 +89,9 @@ import { PANEL_MAX, PANEL_MIN, PanelResizer, PresenterSidebar } from './Presente
 import { LiveRunNote } from '../../components/protocol/RunNoteEditor.tsx';
 import { CountdownBadge } from '../../components/Countdown.tsx';
 import { PauseControl } from './PauseControl.tsx';
+import { OfflineStatus } from './OfflineStatus.tsx';
+import { useOfflineControl, type Blocked } from '../../lib/offlineControl.ts';
+import { dropNote, parseLocal } from '../../lib/offlineStore.ts';
 import { copyInvitation, DisplayStatus, EndRehearsalDialog, RehearsalBadge, RehearsalControls } from './RehearsalPanel.tsx';
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
 import { PlanStatus, SlideCountdownButton } from './SchedulePanel.tsx';
@@ -106,11 +110,56 @@ const STEP_LABELS: Record<SlideStep, string> = {
   downloads: 'Dateien freigeben',
 };
 
+/** Rechte Leiste im Offline-Modus: was geht, und warum es trotz Netz noch nicht weitergeht */
+function OfflineNotice({ unborn, blocked, onTakeOver }: { unborn: boolean; blocked: Blocked | null; onTakeOver: () => Promise<void> }) {
+  if (blocked?.kind === 'busy')
+    return (
+      <div className="stack-s" role="status">
+        <p className="muted">Von dieser Präsentation läuft schon eine Durchführung. Dein Vortrag geht hier ohne Mitmachen weiter.</p>
+        <div>
+          <button
+            className="btn"
+            onClick={() => void onTakeOver()}
+            title="Die laufende Durchführung springt auf die Folie, die du gerade zeigst"
+          >
+            Dort weitermachen
+          </button>
+        </div>
+      </div>
+    );
+  if (blocked?.kind === 'login')
+    return (
+      <p className="muted" role="status">
+        Deine Anmeldung ist abgelaufen. Blättern geht weiter – für alles andere{' '}
+        <a href="/login" target="_blank" rel="noopener">
+          in einem neuen Tab anmelden
+        </a>
+        .
+      </p>
+    );
+  if (blocked)
+    return (
+      <p className="muted" role="status">
+        Der Server hat den Vortrag nicht übernommen: {blocked.message}. Blättern geht hier weiter.
+      </p>
+    );
+  return (
+    <p className="muted">
+      {unborn
+        ? 'Ohne Netz gestartet. Blättern und Schwarz-/Weißbild gehen, mitmachen können alle, sobald die Verbindung da ist.'
+        : 'Keine Verbindung zum Server. Blättern und Schwarz-/Weißbild gehen weiter, alles andere wieder, sobald das Netz zurück ist.'}
+    </p>
+  );
+}
+
 export default function ControlPage() {
   const confirm = useConfirm();
-  const runId = Number(useParams().runId);
-  const { loading, loggedIn } = useRequireHost();
-  const { view, status, offset, ink, sendInk } = useLive<HostView>(loggedIn ? `run=${runId}` : null);
+  // Ohne Netz gestartet, steht statt der Nummer eine Kennung in der Adresse (`localParam`), bis es die Durchführung gibt
+  const { runId: param = '' } = useParams();
+  const runId = Number(param);
+  const local = parseLocal(param);
+  const { loading, loggedIn, offline: serverGone } = useRequireHost();
+  const { view: live, status, offset, ink, sendInk, reconnect } = useLive<HostView>(loggedIn && !local ? `run=${runId}` : null);
   const [tool, setTool] = useState<InkTool>('none');
   const toast = useToast();
   const navigate = useNavigate();
@@ -129,30 +178,37 @@ export default function ControlPage() {
   const [tab, setTab] = usePref<ControlTab>('control-tab', 'beamer', (v): v is ControlTab => CONTROL_TABS.some((t) => t.id === v));
   const [panelWidth, setPanelWidth] = usePref('panel-width', 380, (v): v is number => isNumber(v) && v >= PANEL_MIN && v <= PANEL_MAX);
 
+  // Netzausfall: weiterblättern ohne Server, danach die Position übernehmen lassen (lib/offlineControl.ts)
+  const { view, offline, send, images, beamerHere, blocked, takeOver, missing } = useOfflineControl({
+    param,
+    live,
+    offset,
+    ended: status === 'ended' || !!live?.run.ended,
+    reconnect,
+    onError: (m) => toast(m, 'error'),
+    onRun: (id) => void navigate(`/admin/live/${id}`, { replace: true }),
+  });
+
+  // Anmeldung im Ausfall abgelaufen: bemerken, sobald in einem anderen Tab wieder angemeldet ist
+  const queryClient = useQueryClient();
+  const expired = offline && !loading && !loggedIn;
+  useEffect(() => {
+    if (!expired) return;
+    const timer = window.setInterval(() => void queryClient.invalidateQueries({ queryKey: ['auth'] }), 5000);
+    return () => window.clearInterval(timer);
+  }, [expired, queryClient]);
+
   const command = async (cmd: HostCommand) => {
     setBusy(true);
-    try {
-      await api(`/api/runs/${runId}/command`, { body: cmd });
-    } catch (err) {
-      toast(errorMessage(err), 'error');
-    } finally {
-      setBusy(false);
-    }
+    await send(cmd);
+    setBusy(false);
   };
   /**
    * Blättern (Knöpfe, Wischen, Tasten) sperrt nichts: Schritte sind relativ und der
    * Server führt sie der Reihe nach aus (`withRunLock`) – schnelles Klicken landet
    * genau so viele Folien weiter, statt auf jede Antwort zu warten.
+   * `send` meldet `false`, wenn der Server ablehnt (Meldung als Toast).
    */
-  /** Befehl ohne Sperre; `false`, wenn der Server ablehnt (Meldung als Toast) */
-  const send = (cmd: HostCommand): Promise<boolean> =>
-    api(`/api/runs/${runId}/command`, { body: cmd }).then(
-      () => true,
-      (err: unknown) => {
-        toast(errorMessage(err), 'error');
-        return false;
-      },
-    );
   const step = (delta: 1 | -1) => void send({ action: 'step', delta });
 
   // Tastatur und Presenter wie in PowerPoint, dazu Umschalter für Einblendungen (siehe presenterKeys.ts, Übersicht mit ?/H)
@@ -172,8 +228,21 @@ export default function ControlPage() {
   }, [currentSlideId, drawer, slidesOpen, hasView]);
 
   if (loading) return <FullScreenSpinner />;
-  if (!loggedIn) return <Navigate to="/login" replace />;
-  if (status === 'rejected') return <Navigate to="/admin" replace />;
+  // Läuft der Vortrag offline, nie wegspringen (z. B. Anmeldung inzwischen abgelaufen)
+  if (!loggedIn && !offline) return <Navigate to="/login" replace />;
+  if (status === 'rejected' && !offline) return <Navigate to="/admin" replace />;
+  if (!view && missing && (local || serverGone))
+    return (
+      <div className="center-screen">
+        <div className="card card-pad stack" style={{ maxWidth: 420, textAlign: 'center' }}>
+          <h1>Keine Verbindung</h1>
+          <p className="muted">Dieser Vortrag ist in diesem Browser nicht gespeichert.</p>
+          <Link className="btn" to="/admin">
+            Zu den Präsentationen
+          </Link>
+        </div>
+      </div>
+    );
   if (!view) return <FullScreenSpinner />;
   // Punkt am Reiter, wenn dort gerade etwas läuft
   const busyTabs: Record<ControlTab, boolean> = {
@@ -182,23 +251,33 @@ export default function ControlPage() {
     moderation: !!view.picker.shown || !!view.callback || !!activeAnnouncement(view.state.announcement, view.serverTime),
   };
 
-  const displayUrl = `${location.origin}/d/${view.displayToken}`;
+  /** Noch nicht auf dem Server: kein Code, keine Teilnehmenden */
+  const unborn = !view.run.code && !!local;
+  const displayUrl = `${location.origin}/d/${unborn ? param : view.displayToken}`;
   const slide = view.slide;
   const build = view.display.buildStep;
   // Quiz-Finale: so viele Schritte wie Stufen auf dem Treppchen (wie `stepsWithPodium` auf dem Server)
   const builds =
-    slide?.type === 'podium' && buildSteps(slide) > 0 ? (view.display.podium?.places.length ?? 0) : slide ? buildSteps(slide) : 0;
+    // Offline deckt das Quiz-Finale nichts auf (die Namen kennt nur der Server)
+    offline && slide?.type === 'podium'
+      ? 0
+      : slide?.type === 'podium' && buildSteps(slide) > 0
+        ? (view.display.podium?.places.length ?? 0)
+        : slide
+          ? buildSteps(slide)
+          : 0;
   // Laufende Runde reihum: Weiter/Zurück wählen Personen (wie `stepRound` auf dem Server)
   const roundOnStage = view.turnsHost.shown || view.state.leaderboard || slide?.type !== 'image';
   const round =
-    view.turnsHost.current !== null && view.turnsHost.order.length > 0 && !view.blank && !view.pause && roundOnStage
+    !offline && view.turnsHost.current !== null && view.turnsHost.order.length > 0 && !view.blank && !view.pause && roundOnStage
       ? view.turnsHost
       : null;
   const roundNext = round ? (round.order[round.current! + 1]?.name ?? null) : null;
   // „Weiter“ führt durch die Folie (wie `slideStep` auf dem Server): Frage starten/stoppen/auflösen,
-  // aufdecken, Gruppen bilden, Dateien freigeben – dann erst blättern.
+  // aufdecken, Gruppen bilden, Dateien freigeben – dann erst blättern
+  // (offline nicht: dort blättert „Weiter“ immer).
   // Serverzeit der Ansicht genügt: Beim Ablauf der Quizzeit schickt der Server eine neue (`scheduleQuizClose`).
-  const pending = !round && slide && !view.blank && !view.pause ? slideStep(slide, view.state, 1, view.serverTime) : null;
+  const pending = !offline && !round && slide && !view.blank && !view.pause ? slideStep(slide, view.state, 1, view.serverTime) : null;
   // Gruppen nur, wenn es jemanden zum Einteilen gibt (sonst blättert der Server normal)
   const nextStep = pending === 'teams' && (view.teams?.unassigned.length ?? 0) === 0 ? null : pending;
   const quizLabel = nextStep ? STEP_LABELS[nextStep] : null;
@@ -213,6 +292,7 @@ export default function ControlPage() {
     try {
       if (remove) {
         await api(`/api/runs/${runId}`, { method: 'DELETE' });
+        window.setTimeout(() => dropNote(param));
         navigate(`/admin/p/${view.presentationId}${view.slide ? `?folie=${view.slide.id}` : ''}`);
       } else {
         await api(`/api/runs/${runId}/end`, { body: {} });
@@ -224,7 +304,19 @@ export default function ControlPage() {
     }
   };
 
-  const end = () => (view.rehearsal ? setEndingRehearsal(true) : setEndOpen(true));
+  /** Ohne Netz gestartet: Es gibt noch nichts zu archivieren */
+  const endLocal = async () => {
+    const ok = await confirm({
+      title: 'Vortrag beenden?',
+      text: 'Er wurde ohne Verbindung gestartet und wird nicht archiviert.',
+      confirmLabel: 'Beenden',
+    });
+    if (!ok) return;
+    navigate(`/admin/p/${view.presentationId}`);
+    // Nach dem Verlassen – sonst schriebe das Steuerpult den Merkzettel gleich wieder
+    window.setTimeout(() => dropNote(param));
+  };
+  const end = () => (unborn ? void endLocal() : view.rehearsal ? setEndingRehearsal(true) : setEndOpen(true));
   /** Beenden – auf Wunsch mit Fotoprotokoll ohne Namen für die Teilnehmenden (der Server teilt es vor dem Ende, so erreicht der Link sie noch) */
   const finish = async (protocol: boolean) => {
     setEnding(true);
@@ -248,7 +340,7 @@ export default function ControlPage() {
 
   return (
     <div className="control">
-      <ConnectionBadge status={status} />
+      <ConnectionBadge status={status} offline={offline} />
       {keys.help && <PresenterKeysHelp onClose={keys.closeHelp} />}
       {endingRehearsal && <EndRehearsalDialog onClose={() => setEndingRehearsal(false)} onEnd={endRehearsal} />}
       {endOpen && <EndRunDialog ending={ending} onClose={() => !ending && setEndOpen(false)} onEnd={finish} />}
@@ -270,11 +362,22 @@ export default function ControlPage() {
         >
           {(narrow ? drawer : slidesOpen) ? <PanelLeftClose /> : <PanelLeftOpen />}
         </button>
-        <div className="grow control-title" title={`${view.run.title} – ${joinHost()} · Code ${formatCode(view.run.code)}`}>
-          <strong>{view.run.title}</strong>
+        <div className="grow control-title">
+          <div className="control-title-row">
+            <strong title={unborn ? view.run.title : `${view.run.title} – ${joinHost()} · Code ${formatCode(view.run.code)}`}>
+              {view.run.title}
+            </strong>
+            {!ended && <OfflineStatus images={images} beamerHere={beamerHere} displays={view.displays.connected} />}
+          </div>
           {/* Adresse steht auf dem Beamer und im Tooltip – hier nur der Code, der nie abgeschnitten wird */}
           <span className="small muted">
-            Code <strong className="tabular">{formatCode(view.run.code)}</strong>
+            {unborn ? (
+              'Ohne Netz gestartet'
+            ) : (
+              <>
+                Code <strong className="tabular">{formatCode(view.run.code)}</strong>
+              </>
+            )}
           </span>
         </div>
         {view.rehearsal && <RehearsalBadge />}
@@ -288,6 +391,7 @@ export default function ControlPage() {
         <div className="row control-head-actions">
           {/* Beamer öffnen, Links und Einladung in einem Menü – die Kopfzeile bleibt einzeilig */}
           <button
+            title="Beamer öffnen, Links und Einladung kopieren"
             className="btn btn-small"
             aria-haspopup="menu"
             aria-expanded={!!linkMenu}
@@ -373,7 +477,7 @@ export default function ControlPage() {
                   if (ok) await api(`/api/runs/${runId}/display-token`, { body: {} }).catch((err) => toast(errorMessage(err), 'error'));
                 },
               },
-            ]}
+            ].slice(0, unborn ? 1 : undefined)}
           />
         )}
       </header>
@@ -451,7 +555,7 @@ export default function ControlPage() {
                     </button>
                   )}
                   {view.rejoin && !blank && (
-                    // Liegt auf der Ecke, in der der Beamer den QR-Code zeigt – ein Klick blendet ihn für diese Durchführung aus
+                    // Liegt über der Stelle, an der der Beamer den QR-Code zeigt (oben rechts) – ein Klick blendet ihn für diese Durchführung aus
                     <button
                       className="rejoin-hide"
                       onClick={() => command({ action: 'rejoin-hint', enabled: false })}
@@ -530,6 +634,7 @@ export default function ControlPage() {
               <>
                 <ControlGroup label="Beamer">
                   <button
+                    title="Ergebnisse auf dem Beamer aus- oder einblenden (Taste E)"
                     className={`btn btn-small ${view.resultsVisible ? '' : 'btn-on'}`}
                     aria-pressed={!view.resultsVisible}
                     onClick={() => command({ action: 'results', visible: !view.resultsVisible })}
@@ -537,6 +642,7 @@ export default function ControlPage() {
                     {view.resultsVisible ? <EyeOff /> : <Eye />} {view.resultsVisible ? 'Ergebnisse verbergen' : 'Ergebnisse zeigen'}
                   </button>
                   <button
+                    title="QR-Code und Code groß auf dem Beamer (Taste J)"
                     className={`btn btn-small ${view.showJoin ? 'btn-on' : ''}`}
                     aria-pressed={view.showJoin}
                     onClick={() => command({ action: 'join', visible: !view.showJoin })}
@@ -599,6 +705,9 @@ export default function ControlPage() {
                 {slide && isInteractive(slide.type) && (
                   <ControlGroup label="Folie">
                     <button
+                      title={
+                        view.locked ? 'Antworten wieder annehmen (Taste S)' : 'Keine weiteren Antworten auf dieser Folie annehmen (Taste S)'
+                      }
                       className={`btn btn-small ${view.locked ? 'btn-on' : ''}`}
                       aria-pressed={view.locked}
                       onClick={() => command({ action: 'lock', slideId: slide.id, locked: !view.locked })}
@@ -657,7 +766,7 @@ export default function ControlPage() {
                 {!hasTeams(view) && (
                   <p className="small faint">Der Sammelruf „Alle zurück ins Plenum“ erscheint, sobald Gruppen gebildet sind.</p>
                 )}
-                {view.rehearsal && !ended && (
+                {view.rehearsal && !offline && !ended && (
                   <ControlGroup label="Probelauf">
                     <RehearsalControls runId={runId} view={view} />
                   </ControlGroup>
@@ -669,9 +778,11 @@ export default function ControlPage() {
 
         {!narrow && <PanelResizer width={panelWidth} onWidth={setPanelWidth} />}
         <PresenterSidebar view={view} build={build} builds={builds}>
-          {slide && <LiveRunNote runId={runId} slideId={slide.id} />}
+          {slide && !offline && <LiveRunNote runId={runId} slideId={slide.id} />}
           {/* Bietet die Folie einen Hauptschritt an (btn-primary), tritt „Weiter“ zurück – siehe .control-next */}
-          {slide ? (
+          {offline ? (
+            <OfflineNotice unborn={unborn} blocked={blocked} onTakeOver={takeOver} />
+          ) : slide ? (
             <div className="control-slide-actions">
               <Panel view={view} command={command} busy={busy} />
             </div>
@@ -814,6 +925,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
           )}
           <div className="row panel-footer">
             <button
+              title="Zuletzt angehängtes Wort wieder entfernen"
               className="btn btn-small"
               disabled={busy || s.text === ''}
               onClick={() => command({ action: 'sentence-undo', slideId: slide.id })}
@@ -854,17 +966,28 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
               </button>
             )}
             {q.phase === 'open' && (
-              <button className="btn btn-primary" onClick={() => command({ action: 'quiz-close', slideId: slide.id })} disabled={busy}>
+              <button
+                title="Frage sofort schließen – aufgelöst wird erst danach"
+                className="btn btn-primary"
+                onClick={() => command({ action: 'quiz-close', slideId: slide.id })}
+                disabled={busy}
+              >
                 <Square /> Zeit stoppen
               </button>
             )}
             {q.phase === 'closed' && !q.revealed && (
-              <button className="btn btn-primary" onClick={() => command({ action: 'quiz-reveal', slideId: slide.id })} disabled={busy}>
+              <button
+                title="Richtige Antwort und Ergebnis zeigen"
+                className="btn btn-primary"
+                onClick={() => command({ action: 'quiz-reveal', slideId: slide.id })}
+                disabled={busy}
+              >
                 <Check /> Auflösen
               </button>
             )}
             {q.revealed && (
               <button
+                title="Rangliste auf dem Beamer (Taste R)"
                 className={`btn ${view.state.leaderboard ? 'btn-on' : ''}`}
                 aria-pressed={view.state.leaderboard}
                 onClick={() => command({ action: 'leaderboard', visible: !view.state.leaderboard })}
@@ -1201,7 +1324,12 @@ function DownloadRelease({
           <p className="small muted">
             {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe bei allen Teilnehmenden oben unter „Dateien“.
           </p>
-          <button className={`btn ${primary ? 'btn-primary' : ''}`} disabled={busy} onClick={() => toggle(true)}>
+          <button
+            title="Zeigt die Dateien bei allen Teilnehmenden"
+            className={`btn ${primary ? 'btn-primary' : ''}`}
+            disabled={busy}
+            onClick={() => toggle(true)}
+          >
             <Download /> Freigeben
           </button>
         </>
@@ -1239,11 +1367,17 @@ function TasksPanel({
       <div className="row-between">
         <h3>Unteraufgaben</h3>
         {running ? (
-          <button className="btn btn-small" disabled={busy} onClick={() => command({ action: 'countdown-skip' })}>
+          <button
+            title="Laufende Unteraufgabe beenden, die nächste beginnt sofort"
+            className="btn btn-small"
+            disabled={busy}
+            onClick={() => command({ action: 'countdown-skip' })}
+          >
             <SkipForward /> Nächste Unteraufgabe
           </button>
         ) : (
           <button
+            title="Countdown durch alle Unteraufgaben starten (Taste T)"
             className="btn btn-primary btn-small"
             disabled={busy}
             onClick={() => command({ action: 'countdown-slide', slideId: slide.id })}
@@ -1469,7 +1603,11 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
             +1 Min.
           </button>
         )}
-        <button className="btn btn-small" onClick={() => void command({ action: 'countdown', seconds: null })}>
+        <button
+          title="Countdown auf dem Beamer und bei den Teilnehmenden beenden"
+          className="btn btn-small"
+          onClick={() => void command({ action: 'countdown', seconds: null })}
+        >
           <X /> Timer aus
         </button>
       </span>

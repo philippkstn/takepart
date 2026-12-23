@@ -10,7 +10,7 @@ export function staticPreview(
 ): DisplayView {
   return {
     kind: 'display',
-    run: { id: 0, title: opts.title, code: opts.code ?? '123456', ended: false, brand: opts.brand },
+    run: { id: 0, title: opts.title, code: opts.code === undefined ? '123456' : opts.code, ended: false, brand: opts.brand },
     serverTime: Date.now(),
     participants: 0,
     slide,

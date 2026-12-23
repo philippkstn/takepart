@@ -11,13 +11,14 @@ import {
   formatBytes,
   usesGroups,
   isCheckable,
+  isInteractive,
 } from '@slides/shared';
-import { Check, ChevronUp, Download, EyeOff, FileText, Link2, MessageCircleQuestion, Trophy, Users } from 'lucide-react';
+import { Check, ChevronUp, Download, EyeOff, FileText, Link2, MessageCircleQuestion, Trophy, Users, WifiOff } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { brandStyle } from '../lib/brand.ts';
 import { useCountdown } from '../lib/live.ts';
-import { AnimatedNumber, EASE } from '../lib/liveMotion.tsx';
+import { AnimatedNumber, DEAL_SPREAD, EASE, dealIn } from '../lib/liveMotion.tsx';
 import { useDecodedSlide, useSlideSrc } from '../lib/slideImage.ts';
 import { BoardStage } from './board/BoardStage.tsx';
 import { StageCallback } from './board/Breakout.tsx';
@@ -72,7 +73,7 @@ export function Stage({
   return (
     <MotionConfig reducedMotion="user">
       <div className="stage" style={brandStyle(view.run.brand)}>
-        <div className={`stage-inner ${!image && view.rejoin && view.run.code && !view.showJoin ? 'has-rejoin' : ''}`}>
+        <div className="stage-inner">
           {image ? (
             <ImageStage key="image" slide={image} step={view.buildStep} animate={visible} />
           ) : (
@@ -82,12 +83,53 @@ export function Stage({
                 <span className="stage-stats">
                   <TurnsBadge turns={view.turns} />
                   <CountdownBadge countdown={view.countdown} offset={offset} className="stage-countdown" />
-                  {/* Anonymer Beamer: keine Teilnehmerzahl */}
-                  {!view.anonymous && (
-                    <span title="Verbunden">
-                      <Users /> <span className="tabular">{view.participants}</span>
-                    </span>
-                  )}
+                  {/* Personenzahl ↔ QR-Code zum Wiedereinstieg: erst aus-, dann ruhig einblenden (kein harter Tausch) */}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {view.offline && slide && isInteractive(slide.type) ? (
+                      // Offline-Modus: Frage bleibt stehen, abstimmen kann gerade niemand
+                      <motion.span
+                        key="offline"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.45, ease: EASE }}
+                      >
+                        <WifiOff /> Mitmachen gerade nicht möglich
+                      </motion.span>
+                    ) : view.rejoin && view.run.code && !view.showJoin ? (
+                      // Einige haben die Verbindung verloren: Beitritt statt der Teilnehmerzahl – in der
+                      // Statuszeile, damit die Folie selbst ihren vollen Platz behält
+                      <motion.span
+                        key="rejoin"
+                        className="rejoin-badge"
+                        initial={{ opacity: 0, scale: 0.92 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.2, ease: EASE } }}
+                        transition={{ duration: 0.45, ease: EASE }}
+                      >
+                        <span className="rejoin-text">
+                          <span className="rejoin-host">{joinHost()}</span>
+                          <span className="rejoin-code tabular">{formatCode(view.run.code)}</span>
+                        </span>
+                        <QrCode text={joinUrl(view.run.code)} className="rejoin-qr" />
+                      </motion.span>
+                    ) : (
+                      // Anonymer Beamer: keine Teilnehmerzahl; Gruppen bilden zeigt „n Personen“ schon groß neben dem Titel
+                      !view.anonymous &&
+                      slide?.type !== 'teams' && (
+                        <motion.span
+                          key="count"
+                          title="Verbunden"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.2, ease: EASE }}
+                        >
+                          <Users /> <span className="tabular">{view.participants}</span>
+                        </motion.span>
+                      )
+                    )}
+                  </AnimatePresence>
                 </span>
               </header>
 
@@ -157,24 +199,6 @@ export function Stage({
             {view.showJoin && view.run.code && view.slide?.type !== 'join' && (
               <motion.div className="join-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <JoinPanel code={view.run.code} />
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {/* Einige haben die Verbindung verloren: Beitritt dezent unten rechts */}
-          <AnimatePresence>
-            {view.rejoin && view.run.code && !view.showJoin && (
-              <motion.div
-                className="rejoin-corner"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 8 }}
-                transition={{ duration: 0.4, ease: EASE }}
-              >
-                <QrCode text={joinUrl(view.run.code)} className="rejoin-qr" />
-                <span className="rejoin-text">
-                  <span className="rejoin-host">{joinHost()}</span>
-                  <span className="rejoin-code tabular">{formatCode(view.run.code)}</span>
-                </span>
               </motion.div>
             )}
           </AnimatePresence>
@@ -470,8 +494,36 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
   const teams = view.teams ?? { groups: [], unassigned: [], unnamed: 0 };
   const named = teams.unassigned.length + teams.groups.reduce((n, g) => n + g.members.length, 0);
   const tagOf = (tag: number | null) => (tag === null ? null : (slide.config.tags[tag] ?? null));
+  // Kennung je Person aus Name + Vorkommen – der Beamer bekommt keine Teilnehmer-IDs.
+  const seen = new Map<string, number>();
+  const personKey = (name: string) => {
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    return `${name}#${n}`;
+  };
+  const groupOf = new Map<string, number>();
+  teams.groups.forEach((g, gi) => g.members.forEach((m) => groupOf.set(personKey(m.name), gi)));
+  teams.unassigned.forEach((m) => groupOf.set(personKey(m.name), -1));
+  // Wechseln viele zugleich die Gruppe (Einteilen, Neu-Einteilen, Auflösen), beginnt eine neue
+  // „Welle“: neue Kennungen, alle Namen erscheinen ruhig an ihrem Platz statt quer zu fliegen.
+  // Einzelne Wechsel (Verschieben, Nachzügler) behalten die Kennung und gleiten.
+  const deal = useRef<{ groups: Map<string, number>; wave: number }>({ groups: new Map(), wave: 0 });
+  let changed = 0;
+  for (const [k, gi] of groupOf) if (deal.current.groups.has(k) && deal.current.groups.get(k) !== gi) changed++;
+  const wave = changed > 2 ? deal.current.wave + 1 : deal.current.wave;
+  useLayoutEffect(() => {
+    deal.current = { groups: groupOf, wave };
+  });
+  seen.clear();
+  // Welle zeilenweise über alle Gruppen: erst die ersten Namen jeder Gruppe, dann die zweiten …
+  const cols = Math.max(1, teams.groups.length);
+  const step = Math.min(0.06, DEAL_SPREAD / Math.max(1, Math.ceil(named / cols)));
+  const nameMotion = (name: string, row: number) => {
+    const id = `team-${slide.id}-${wave}-${personKey(name)}`;
+    return { layout: 'position' as const, layoutId: id, ...dealIn(0.2 + row * step) };
+  };
   return (
-    <>
+    <LayoutGroup id={`teams-${slide.id}`}>
       <div className="row-between stage-head-row">
         <Headline kicker="Gruppen bilden" text={slide.config.title} task={slideTask(slide)} field="title" />
         <span className="stage-pill">
@@ -482,19 +534,28 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
         {teams.groups.length > 0 ? (
           <div className="teams-grid">
             {teams.groups.map((g) => (
-              <section key={g.name} className="teams-group">
-                <h2>
+              <motion.section
+                key={g.name}
+                className="teams-group"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.3, ease: EASE }}
+              >
+                <h2 title={g.name}>
                   {g.name} <span className="faint tabular">{g.members.length}</span>
                 </h2>
                 <ul>
-                  {g.members.map((m, i) => (
-                    <li key={i}>
-                      {m.name}
-                      {tagOf(m.tag) && <span className="teams-tag">{tagOf(m.tag)}</span>}
-                    </li>
-                  ))}
+                  {g.members.map((m, row) => {
+                    const move = nameMotion(m.name, row);
+                    return (
+                      <motion.li key={move.layoutId} {...move}>
+                        {m.name}
+                        {tagOf(m.tag) && <span className="teams-tag">{tagOf(m.tag)}</span>}
+                      </motion.li>
+                    );
+                  })}
                 </ul>
-              </section>
+              </motion.section>
             ))}
           </div>
         ) : named === 0 ? (
@@ -503,13 +564,18 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
           </div>
         ) : (
           <ul className="teams-names">
-            {teams.unassigned.map((m, i) => (
-              <li key={i}>{m.name}</li>
-            ))}
+            {teams.unassigned.map((m, i) => {
+              const move = nameMotion(m.name, Math.floor(i / 6));
+              return (
+                <motion.li key={move.layoutId} {...move}>
+                  {m.name}
+                </motion.li>
+              );
+            })}
           </ul>
         )}
       </ScrollingResults>
-    </>
+    </LayoutGroup>
   );
 }
 
@@ -577,9 +643,24 @@ function SlideStage({
       );
 
     case 'join':
-      if (!view.run.code) return null;
+      // Ohne Netz gestartet: Den Code vergibt erst der Server
+      if (!view.run.code)
+        return (
+          <div className="stage-content">
+            <div className="stack-l">
+              <h1 className="stage-title stage-title-xl">{slide.config.title || 'Mach mit!'}</h1>
+              {slide.config.body && <p className="stage-body">{slide.config.body}</p>}
+            </div>
+          </div>
+        );
       return slide.config.style === 'welcome' ? (
-        <JoinWelcomeStage slide={slide} code={view.run.code} participants={view.participants} faces={view.joinFaces} anonymous={!!view.anonymous} />
+        <JoinWelcomeStage
+          slide={slide}
+          code={view.run.code}
+          participants={view.participants}
+          faces={view.joinFaces}
+          anonymous={!!view.anonymous}
+        />
       ) : (
         <div className="stage-content with-join">
           <div className="stack-l">
@@ -611,7 +692,8 @@ function SlideStage({
       );
 
     case 'feedback': {
-      // Geteilt: Sterne und Verteilung fest oben, Kommentare darunter (scrollen bei Überlänge)
+      // Mit Kommentaren: Bewertung kompakt links, Kommentare rechts über die volle Höhe (scrollen bei Überlänge);
+      // ohne Kommentare steht die Bewertung allein und groß
       const results = view.results?.type === 'feedback' ? view.results : null;
       const comments = results ? [...results.comments].reverse().slice(0, MAX_STAGE_POSTS) : [];
       return (
@@ -623,7 +705,7 @@ function SlideStage({
           {!results ? (
             <HiddenResults answers={view.answers} />
           ) : (
-            <div className="feedback-split">
+            <div className={`feedback-split ${comments.length > 0 ? 'has-comments' : ''}`}>
               <div className="stage-results feedback-split-top">
                 <FeedbackResults results={results} />
               </div>

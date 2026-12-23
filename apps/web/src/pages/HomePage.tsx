@@ -103,14 +103,15 @@ export function HomePage() {
         </div>
         {/* Code-Karte und Vorschau stehen in derselben Zeile – oben und unten bündig */}
         <form className="card card-pad stack home-form anim-rise" onSubmit={submit}>
-          <label className="label" htmlFor="code">
+          <label className="label" htmlFor="join-code">
             Code vom Beamer
           </label>
           <input
-            id="code"
+            id="join-code"
             className="input code-input"
             inputMode="numeric"
-            autoComplete="one-time-code"
+            // Kein Bestätigungscode: sonst bietet iOS Einmalcodes (SMS, Passwörter-App) zum Ausfüllen an
+            autoComplete="off"
             placeholder="123 456"
             value={digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits}
             onChange={(e) => {

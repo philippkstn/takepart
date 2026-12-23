@@ -148,6 +148,9 @@ export function sharedLink(path: string): { kind: 'code'; code: string } | { kin
   if (code) return { kind: 'code', code: code[1]! };
   const token = /^\/([hp])\/([\w-]{8,100})$/.exec(clean);
   if (token) return { kind: token[1] === 'h' ? 'handout' : 'protocol', token: token[2]! };
+  // Protokoll Nummer n eines Sammel-Links
+  const inCollection = /^\/p\/([\w-]{8,100})\/\d{1,4}$/.exec(clean);
+  if (inCollection) return { kind: 'protocol', token: inCollection[1]! };
   return null;
 }
 

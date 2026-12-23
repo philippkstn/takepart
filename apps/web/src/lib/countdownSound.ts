@@ -1,74 +1,12 @@
 import { COUNTDOWN_WARNING_MS as WARNING_MS, countdownStatus, type Countdown, type PhaseInfo } from '@slides/shared';
 import { useEffect, useRef, useState } from 'react';
-
-/**
- * Töne zum Countdown auf dem Beamer: ein kurzer Hinweis eine Minute vor
- * Ende, ein Gongschlag beim Phasenwechsel, ein Gong bei Ablauf. Bei Phasen auch
- * auf den Geräten der Teilnehmenden, sobald sie Ton freigegeben haben. Per Web Audio erzeugt (keine Dateien, kein CDN).
- * Browser geben Ton erst nach einer Interaktion frei; bis dahin ist `locked` wahr.
- */
-
-let ctx: AudioContext | null = null;
-function audio(): AudioContext | null {
-  if (!ctx) {
-    try {
-      ctx = new AudioContext();
-    } catch {
-      return null;
-    }
-  }
-  return ctx;
-}
-
-/** Ein Ton mit weichem Einsatz und abklingendem Ausklang */
-function tone(ac: AudioContext, freq: number, start: number, duration: number, volume: number) {
-  const osc = ac.createOscillator();
-  const gain = ac.createGain();
-  osc.type = 'sine';
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-  osc.connect(gain).connect(ac.destination);
-  osc.start(start);
-  osc.stop(start + duration + 0.05);
-}
-
-/** Eine Minute vor Ende: zwei kurze, helle Töne */
-export function playWarning() {
-  const ac = audio();
-  if (!ac || ac.state !== 'running') return;
-  const t = ac.currentTime + 0.05;
-  tone(ac, 880, t, 0.45, 0.25);
-  tone(ac, 1175, t + 0.28, 0.6, 0.22);
-}
-
-/** Zeit abgelaufen: Gong aus drei Teiltönen, zweimal */
-export function playEnd() {
-  const ac = audio();
-  if (!ac || ac.state !== 'running') return;
-  const t = ac.currentTime + 0.05;
-  for (const offset of [0, 0.9]) {
-    tone(ac, 523.25, t + offset, 2.2, 0.3);
-    tone(ac, 659.25, t + offset, 1.8, 0.18);
-    tone(ac, 1046.5, t + offset, 1.2, 0.1);
-  }
-}
+import { audio, playCue } from './cues.ts';
 
 export type CountdownMoment =
   | { kind: 'warning'; phase: PhaseInfo | null }
   | { kind: 'end'; phase: PhaseInfo | null }
   /** Neue Phase hat begonnen */
   | { kind: 'phase'; phase: PhaseInfo };
-
-/** Ein Gongschlag beim Wechsel in die nächste Phase */
-export function playPhase() {
-  const ac = audio();
-  if (!ac || ac.state !== 'running') return;
-  const t = ac.currentTime + 0.05;
-  tone(ac, 659.25, t, 1.6, 0.28);
-  tone(ac, 987.77, t, 1.2, 0.14);
-}
 
 /** Ton freigeben (Browser erlauben Ton erst nach einer Interaktion) */
 export function unlockAudio(): Promise<boolean> {
@@ -139,8 +77,35 @@ export function useCountdownMoments(countdown: Countdown | null, offset: number,
   }, [key]);
 }
 
-/** Töne zum Countdown auf dem Beamer. Solange der Browser Ton sperrt, ist `locked` wahr. */
-export function useCountdownSounds(countdown: Countdown | null, offset: number): { locked: boolean; unlock: () => void } {
+/** Älter darf ein Start nicht sein, um noch zu klingen (Neuladen, Rückkehr nach Netzausfall) */
+const FRESH_START_MS = 3000;
+
+/**
+ * Startton: nur, wenn wirklich ein neuer Countdown beginnt. Erkannt am Beginn (`endsAt - seconds`):
+ * Verlängern lässt ihn stehen, „Nächste Phase“ rückt ihn nach vorn (bzw. rundet um unter eine Sekunde).
+ */
+function useStartSound(countdown: Countdown | null, offset: number) {
+  const begin = countdown ? countdown.endsAt - countdown.seconds * 1000 : null;
+  const last = useRef(-Infinity);
+  useEffect(() => {
+    if (begin === null) return;
+    const isNew = begin > last.current + 1000;
+    last.current = begin;
+    if (isNew && Date.now() + offset - begin < FRESH_START_MS) playCue('start');
+    // Nur ein neuer Beginn zählt, nicht die nachgeführte Uhr
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [begin]);
+}
+
+/**
+ * Töne auf dem Beamer: Übung (Start, Phasenwechsel, letzte Minute, Ende) und Pause (letzte Minute, Ende –
+ * bewusst ohne Startton). Browser geben Ton erst nach einer Interaktion frei; bis dahin ist `locked` wahr.
+ */
+export function useCountdownSounds(
+  countdown: Countdown | null,
+  pause: Countdown | null,
+  offset: number,
+): { locked: boolean; unlock: () => void } {
   const [locked, setLocked] = useState(() => audio()?.state !== 'running');
 
   const unlock = () => {
@@ -164,8 +129,8 @@ export function useCountdownSounds(countdown: Countdown | null, offset: number):
     };
   }, []);
 
-  useCountdownMoments(countdown, offset, (moment) =>
-    moment.kind === 'warning' ? playWarning() : moment.kind === 'phase' ? playPhase() : playEnd(),
-  );
+  useStartSound(countdown, offset);
+  useCountdownMoments(countdown, offset, (moment) => playCue(moment.kind));
+  useCountdownMoments(pause, offset, (moment) => playCue(moment.kind === 'warning' ? 'pause-warning' : 'pause-end'));
   return { locked, unlock };
 }

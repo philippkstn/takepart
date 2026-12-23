@@ -5,6 +5,27 @@ import { useEffect, useState } from 'react';
 export const EASE = [0.2, 0.8, 0.2, 1] as const;
 
 /**
+ * Umordnen auf dem Beamer (Namen in Gruppen, Karten in Felder): ruhig gleiten, weich abbremsen,
+ * kein Überschwingen. Nur die Lage (`layout="position"`), die Größe springt – Text verzerrt nie.
+ * `delay` staffelt viele gleichzeitige Bewegungen leicht, damit sich die Ordnung sichtbar aufbaut.
+ */
+export const moveTransition = (delay = 0) => ({ layout: { type: 'tween' as const, duration: 0.45, ease: EASE, delay } });
+
+/**
+ * Einteilen in Gruppen: Statt dass viele Namen gleichzeitig kreuz und quer fliegen, erscheinen sie
+ * in ihrer Gruppe – zeilenweise über alle Gruppen als ruhige Welle (`delay`), jeder sanft
+ * einblendend mit kleinem Anstieg. Einzelne Verschiebungen gleiten weiter (`moveTransition`).
+ */
+export const DEAL_EASE = [0.25, 0.1, 0.25, 1] as const;
+export const dealIn = (delay = 0) => ({
+  initial: { opacity: 0, y: '0.35em' },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.5, ease: DEAL_EASE, delay, layout: { type: 'tween' as const, duration: 0.6, ease: EASE } },
+});
+/** Gesamte Dauer der Welle (s) – bei vielen Personen rücken die Einsätze dichter zusammen */
+export const DEAL_SPREAD = 1.2;
+
+/**
  * Zahl, die bei neuen Antworten vom alten zum neuen Wert zählt, statt zu springen.
  * Ohne Bewegung (prefers-reduced-motion) steht sofort der neue Wert da.
  */

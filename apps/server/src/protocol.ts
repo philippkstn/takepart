@@ -14,7 +14,7 @@ import {
   type TaskAudience,
   type TaskSummary,
 } from '@slides/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { requireAccess } from './access.ts';
 import { exec, json, one, type Db } from './db.ts';
@@ -218,23 +218,54 @@ function sharedRun(db: Db, token: string) {
   );
 }
 
-async function sharedFiles(db: Db, run: { presentation_id: number; state: string }) {
+/** Was ein geteilter Link vom Protokoll zeigt (Einzel-Link: Spalten an `runs`, Sammel-Link: an `protocol_collections`) */
+export interface ProtocolShareOptions {
+  names: boolean;
+  slides: boolean;
+  files: boolean;
+}
+
+export async function sharedFiles(db: Db, run: { presentation_id: number; state: string }) {
   return protocolFileList(await loadSlides(db, run.presentation_id), json<RunState>(run.state).downloads);
+}
+
+/** Protokoll einer Durchführung für einen geteilten Link – ohne interne Kennungen, Dateien nur als Nummer */
+export async function sharedProtocol(db: Db, run: { id: number; presentation_id: number; state: string }, options: ProtocolShareOptions) {
+  const data = await runResults(db, run.id);
+  if (!data) return null;
+  // Dateien ohne Kennung: nur Nummer, Name, Größe (Adresse baut die Seite aus Token und Nummer)
+  const downloads = options.files
+    ? (await sharedFiles(db, run)).map((d) => ({ ...d, files: d.files.map(({ n, name, size, open }) => ({ n, name, size, open })) }))
+    : [];
+  return { ...publicProtocol(data, options.names, options.slides), downloads };
+}
+
+/** Eine Datei aus dem Protokoll eines geteilten Links ausliefern (Nummer aus `sharedFiles`) */
+export async function sendSharedFile(
+  db: Db,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  run: { presentation_id: number; state: string },
+  n: number,
+) {
+  const file = (await sharedFiles(db, run)).flatMap((d) => d.files).find((f) => f.n === n);
+  if (!file) return reply.code(404).send({ error: 'Nicht gefunden' });
+  const open = (request.query as { open?: string } | undefined)?.open === '1' && file.open;
+  return sendStoredFile(db, reply, file.id, file.name, open);
 }
 
 export async function protocolData(db: Db, token: string) {
   const run = await sharedRun(db, token);
   if (!run) return null;
-  const data = await runResults(db, run.id);
-  if (!data) return null;
-  // Dateien ohne Kennung: nur Nummer, Name, Größe (Adresse baut die Seite aus Token und Nummer)
-  const downloads = run.protocol_files
-    ? (await sharedFiles(db, run)).map((d) => ({ ...d, files: d.files.map(({ n, name, size, open }) => ({ n, name, size, open })) }))
-    : [];
-  return { ...publicProtocol(data, !!run.protocol_names, !!run.protocol_slides), downloads };
+  return sharedProtocol(db, run, { names: !!run.protocol_names, slides: !!run.protocol_slides, files: !!run.protocol_files });
 }
 
-export function protocolRoutes(app: FastifyInstance, db: Db) {
+export function protocolRoutes(
+  app: FastifyInstance,
+  db: Db,
+  /** Sammel-Link zum Token (`protocolCollections.ts`), falls es kein Einzel-Link ist */
+  collection: (token: string) => Promise<unknown>,
+) {
   /**
    * Fotoprotokoll teilen (eigener, zufälliger Link) oder zurückziehen.
    * `expiresAt`: Ablaufzeitpunkt (ISO), `null` = läuft nie ab, weggelassen = unverändert.
@@ -288,23 +319,21 @@ export function protocolRoutes(app: FastifyInstance, db: Db) {
   app.get('/api/protocol/:token', async (request, reply) => {
     const { token } = z.object({ token: z.string().max(64) }).parse(request.params);
     const data = await protocolData(db, token);
-    if (!data) return reply.code(404).send({ error: 'Dieses Protokoll ist nicht (mehr) geteilt oder der Link ist abgelaufen' });
+    const result = data ? { kind: 'run' as const, ...data } : await collection(token);
+    if (!result) return reply.code(404).send({ error: 'Dieses Protokoll ist nicht (mehr) geteilt oder der Link ist abgelaufen' });
     reply.header('Cache-Control', 'no-store');
-    return data;
+    return result;
   });
 
   /** Datei aus dem geteilten Protokoll – nur mit „Dateien einschließen“, solange der Link gilt */
-  const sharedFile = async (request: import('fastify').FastifyRequest, reply: import('fastify').FastifyReply) => {
+  const sharedFile = async (request: FastifyRequest, reply: FastifyReply) => {
     const parsed = z
       .object({ token: z.string().max(64), n: z.coerce.number().int().positive(), name: z.string().max(600).optional() })
       .safeParse(request.params);
     if (!parsed.success) return reply.code(404).send({ error: 'Nicht gefunden' });
     const run = await sharedRun(db, parsed.data.token);
     if (!run?.protocol_files) return reply.code(404).send({ error: 'Nicht gefunden' });
-    const file = (await sharedFiles(db, run)).flatMap((d) => d.files).find((f) => f.n === parsed.data.n);
-    if (!file) return reply.code(404).send({ error: 'Nicht gefunden' });
-    const open = (request.query as { open?: string } | undefined)?.open === '1' && file.open;
-    return sendStoredFile(db, reply, file.id, file.name, open);
+    return sendSharedFile(db, request, reply, run, parsed.data.n);
   };
   app.get('/api/protocol/:token/files/:n', sharedFile);
   app.get('/api/protocol/:token/files/:n/:name', sharedFile);

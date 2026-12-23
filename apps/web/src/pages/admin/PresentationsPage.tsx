@@ -13,6 +13,8 @@ import {
 import {
   Archive,
   ArchiveRestore,
+  CloudCheck,
+  CloudDownload,
   Copy,
   Download,
   Eye,
@@ -24,18 +26,24 @@ import {
   Radio,
   RotateCcw,
   Search,
+  Share2,
   Sparkles,
   Trash2,
   Upload,
   UserMinus,
   Users,
 } from 'lucide-react';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
+import { CollectionDialog, CollectionLinkDialog } from '../../components/admin/CollectionDialog.tsx';
 import { downloadFile } from '../../components/admin/DownloadButton.tsx';
 import { BusyIcon, formatCode, Spinner, useToast } from '../../components/ui.tsx';
-import { api, errorMessage } from '../../lib/api.ts';
+import { api, errorMessage, isUndeliverable } from '../../lib/api.ts';
+import { lastRunShare, type Collection } from '../../lib/protocolCollections.ts';
+import { FAIL_OFFLINE, getPack, startLocal, syncNotes, syncPacks, useSavedState } from '../../lib/offlineStore.ts';
+import { useOfflineWhen, useRequireHost } from './AdminLayout.tsx';
+import { OfflineHome } from './OfflinePages.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 interface PresentationItem {
@@ -73,22 +81,50 @@ export function useStartRun() {
   return useMutation({
     /** Zahl: echte Durchführung; mit `rehearsal`: Probelauf (nicht im Archiv, blockiert keinen echten Start) */
     /** `slideId`: ab dieser Folie starten (im Editor ausgewählt) */
-    mutationFn: (arg: number | { presentationId: number; rehearsal: boolean; slideId?: number }) => {
+    networkMode: 'always',
+    mutationFn: async (arg: number | { presentationId: number; rehearsal: boolean; slideId?: number }) => {
       const { presentationId, rehearsal, slideId } =
         typeof arg === 'number' ? { presentationId: arg, rehearsal: false, slideId: undefined } : arg;
-      return api<{ id: number }>(`/api/presentations/${presentationId}/runs`, { body: { rehearsal, slideId } });
+      const key = crypto.randomUUID();
+      const saved = (await getPack(presentationId)) !== null;
+      try {
+        const run = await api<{ id: number }>(`/api/presentations/${presentationId}/runs`, {
+          body: { rehearsal, slideId, key },
+          timeout: saved ? 5000 : undefined,
+        });
+        return `/admin/live/${run.id}`;
+      } catch (err) {
+        // Kein Netz: im Browser starten, mit derselben Kennung (kam der Start doch an, wird er übernommen)
+        const path = isUndeliverable(err) ? await startLocal({ presentationId, rehearsal, slideId, key }) : null;
+        if (!path) throw err;
+        return path;
+      }
     },
-    onSuccess: ({ id }) => navigate(`/admin/live/${id}`),
+    onSuccess: (path) => navigate(path),
     onError: (err) => toast(errorMessage(err), 'error'),
   });
 }
 
 export default function PresentationsPage() {
+  const { offline } = useRequireHost();
+  return offline ? <OfflineHome /> : <PresentationList />;
+}
+
+function PresentationList() {
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
-  const list = useQuery({ queryKey: ['presentations'], queryFn: () => api<PresentationItem[]>('/api/presentations') });
+  const list = useQuery({ queryKey: ['presentations'], queryFn: () => api<PresentationItem[]>('/api/presentations'), ...FAIL_OFFLINE });
+  useOfflineWhen(list.error);
+  // Die zuletzt geänderten für den Start ohne Netz im Browser halten
+  const items = list.data;
+  useEffect(() => {
+    if (!items) return;
+    syncNotes(new Set(items.flatMap((p) => [p.liveRun?.id, p.rehearsalRun?.id]).filter((id) => id !== undefined)));
+    const timer = window.setTimeout(() => void syncPacks(items.filter((p) => can(p.role, 'host'))), 2000);
+    return () => window.clearTimeout(timer);
+  }, [items]);
   const trash = useQuery({ queryKey: ['presentations', 'trash'], queryFn: () => api<TrashItem[]>('/api/presentations/trash') });
   const [view, setView] = useState<ListView>('current');
   const [search, setSearch] = useState('');
@@ -162,6 +198,15 @@ export default function PresentationsPage() {
     },
     onError: (err) => toast(errorMessage(err), 'error'),
   });
+  /** „Teilen“: Dialog für den Sammel-Link zur letzten Durchführung, danach der fertige Link */
+  const [sharing, setSharing] = useState<Awaited<ReturnType<typeof lastRunShare>>>(null);
+  const [sharedLink, setSharedLink] = useState<Collection | null>(null);
+  const share = useMutation({
+    mutationFn: lastRunShare,
+    onSuccess: (prepared) =>
+      prepared ? setSharing(prepared) : toast('Noch keine beendete Durchführung – erst danach gibt es ein Fotoprotokoll', 'error'),
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
   /** Geteilte Präsentation abgeben */
   const leave = useMutation({
     mutationFn: (id: number) => api(`/api/presentations/${id}/shares/me`, { method: 'DELETE' }),
@@ -190,6 +235,7 @@ export default function PresentationsPage() {
     (duplicate.isPending && duplicate.variables === id) ||
     (remove.isPending && remove.variables?.id === id) ||
     (archive.isPending && archive.variables?.item.id === id) ||
+    (share.isPending && share.variables === id) ||
     (leave.isPending && leave.variables === id);
 
   const all = list.data ?? [];
@@ -356,6 +402,7 @@ export default function PresentationsPage() {
                     {p.runs} {p.runs === 1 ? 'Durchführung' : 'Durchführungen'}
                   </span>
                   <span>geändert {new Date(p.updatedAt).toLocaleDateString('de-DE')}</span>
+                  <SavedMark presentationId={p.id} updatedAt={p.updatedAt} />
                   {p.sharedWith > 0 && (
                     <span className="pres-meta-icon">
                       <Users size={14} aria-hidden /> geteilt mit {p.sharedWith}
@@ -416,6 +463,17 @@ export default function PresentationsPage() {
             ...(can(menuItem.role, 'duplicate')
               ? [{ label: 'Duplizieren', icon: <Copy />, run: () => duplicate.mutate(menuItem.id) }]
               : []),
+            ...(can(menuItem.role, 'host')
+              ? [
+                  {
+                    label: 'Teilen',
+                    icon: <Share2 />,
+                    // Die laufende zählt nicht – geteilt wird die letzte beendete
+                    disabled: menuItem.runs - (menuItem.liveRun ? 1 : 0) < 1,
+                    run: () => share.mutate(menuItem.id),
+                  },
+                ]
+              : []),
             ...(can(menuItem.role, 'edit') ? [{ label: 'Exportieren', icon: <Upload />, run: () => void exportFile(menuItem.id) }] : []),
             menuItem.archived
               ? { label: 'Aus dem Archiv holen', icon: <ArchiveRestore />, run: () => archive.mutate({ item: menuItem, archived: false }) }
@@ -456,6 +514,20 @@ export default function PresentationsPage() {
           ]}
         />
       )}
+      {sharing && (
+        <CollectionDialog
+          id={sharing.edited.id}
+          initial={sharing.edited.draft}
+          runs={sharing.runs}
+          onClose={() => setSharing(null)}
+          onSaved={(saved) => {
+            setSharing(null);
+            setSharedLink(saved);
+            void queryClient.invalidateQueries({ queryKey: ['protocol-collections'] });
+          }}
+        />
+      )}
+      {sharedLink && <CollectionLinkDialog collection={sharedLink} onClose={() => setSharedLink(null)} />}
       <p className="small faint row">
         <Radio size={14} /> Eine Präsentation kann beliebig oft live gestartet werden; jede Durchführung bleibt mit ihren Ergebnissen unter
         „Durchführungen“ erhalten.
@@ -505,5 +577,20 @@ export function RehearsalButton({
       </BusyIcon>{' '}
       {label && (busy ? 'Starte Probelauf …' : 'Probelauf')}
     </button>
+  );
+}
+
+/** Offline gespeichert oder gerade dabei – sonst nichts */
+function SavedMark({ presentationId, updatedAt }: { presentationId: number; updatedAt: string }) {
+  const state = useSavedState(presentationId, updatedAt);
+  if (!state) return null;
+  return state.ready ? (
+    <span className="pres-meta-icon" title="Lässt sich in diesem Browser auch ohne Netz öffnen und starten">
+      <CloudCheck size={14} aria-hidden /> offline bereit
+    </span>
+  ) : (
+    <span className="pres-meta-icon tabular" title="Bleib so lange online, sonst fehlen ohne Netz Bilder">
+      <CloudDownload size={14} aria-hidden /> wird gespeichert {state.done}/{state.total}
+    </span>
   );
 }

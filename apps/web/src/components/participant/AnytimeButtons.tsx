@@ -81,7 +81,7 @@ function ParkingSheet({ parking, token }: { parking: ParkingView; token: string 
 /** Fragen jederzeit: stellen und die eigenen im Blick – abgestimmt wird auf der Q&A-Folie selbst */
 function QuestionSheet({ parking, view, token }: { parking: ParkingView; view: ParticipantView; token: string }) {
   return (
-    <NameGate view={view} token={token} reason="Damit du gefragt werden kannst, erscheint dein Name bei deiner Frage.">
+    <NameGate view={view} token={token} reason="Dein Name steht bei deiner Frage.">
       <div className="stack">
         {parking.remaining > 0 ? (
           <Compose

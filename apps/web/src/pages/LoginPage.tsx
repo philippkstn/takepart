@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, LogIn } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { SiteFooter } from '../components/LegalLinks.tsx';
 import { BrandMark, FullScreenSpinner } from '../components/ui.tsx';
 import {
-  authStatus,
+  authQuery,
   loginWithPasskey,
   loginWithPassword,
   MIN_PASSWORD_LENGTH,
@@ -13,18 +13,25 @@ import {
   registerPasskey,
   setupWithPassword,
 } from '../lib/passkey.ts';
+import { hasOfflineData, purgeOffline } from '../lib/offlineStore.ts';
 import './participant.css';
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const status = useQuery({ queryKey: ['auth'], queryFn: authStatus });
+  const status = useQuery(authQuery);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [setupToken, setSetupToken] = useState('');
   const [setupMethod, setSetupMethod] = useState<'passkey' | 'password'>('passkey');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+
+  // Wirklich abgemeldet (nicht nur ohne Netz): nichts Privates in diesem Browser lassen
+  const loggedOut = status.data?.loggedIn === false;
+  useEffect(() => {
+    if (loggedOut && hasOfflineData()) void purgeOffline();
+  }, [loggedOut]);
 
   if (status.isLoading) return <FullScreenSpinner />;
   if (status.data?.loggedIn) return <Navigate to="/admin" replace />;

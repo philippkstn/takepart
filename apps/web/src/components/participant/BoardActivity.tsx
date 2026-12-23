@@ -47,12 +47,11 @@ export function useSend(token: string) {
   return { send, busy };
 }
 
+/** Kennzeile: Name der Wand – den Schritt („Karten sammeln“) nur ohne Überschrift, wie bei den anderen Folien */
 function Head({ config }: { config: Config }) {
   return (
     <div className="stack-s anim-rise">
-      <span className="p-kicker">
-        {BOARD_MODE_LABELS[config.mode]} · {config.board}
-      </span>
+      <span className="p-kicker">{config.prompt ? config.board : `${BOARD_MODE_LABELS[config.mode]} · ${config.board}`}</span>
       {config.prompt && <h1 className={`p-question ${headlineSize(config.prompt)}`}>{config.prompt}</h1>}
       {config.task && <p className="p-task">{config.task}</p>}
     </div>
@@ -120,6 +119,7 @@ export function CardComposer({
         </div>
       )}
       <textarea
+        autoComplete="off"
         className="textarea"
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -165,7 +165,15 @@ export function OwnCard({ post, tags, token, editable }: { post: PostView; tags:
               ))}
             </div>
           )}
-          <textarea className="textarea" value={text} maxLength={300} rows={3} onChange={(e) => setText(e.target.value)} autoFocus />
+          <textarea
+            autoComplete="off"
+            className="textarea"
+            value={text}
+            maxLength={300}
+            rows={3}
+            onChange={(e) => setText(e.target.value)}
+            autoFocus
+          />
           <div className="actions">
             <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditing(false)}>
               Abbrechen
@@ -246,7 +254,7 @@ function TeamCollect({ view, slide, token }: { view: ParticipantView; slide: Boa
       {myTeam ? (
         <TeamBar team={myTeam} slideId={slide.id} token={token} />
       ) : (
-        <Note icon={<Hourglass size={20} />}>Du bist noch keiner Gruppe zugeteilt – deine Karten sammelst du erst einmal für dich.</Note>
+        <Note icon={<Hourglass size={20} />}>Noch keine Gruppe – du sammelst erst einmal für dich.</Note>
       )}
       <div className={`board-collect ${view.posts.length > 0 ? 'has-cards' : ''}`}>
         {view.locked ? (
@@ -475,6 +483,7 @@ function ClusterEditor({
       </div>
       <form className="row" onSubmit={createGroup}>
         <input
+          autoComplete="off"
           className="input grow"
           value={newGroup}
           maxLength={120}
@@ -493,6 +502,7 @@ function ClusterEditor({
       {editing?.kind === 'card' && editing.id === p.id ? (
         <form className="row board-edit" onSubmit={saveEdit}>
           <input
+            autoComplete="off"
             className="input grow"
             value={editing.text}
             maxLength={300}
@@ -559,6 +569,7 @@ function ClusterEditor({
               {!card && (
                 <form className="row" onSubmit={createGroup}>
                   <input
+                    autoComplete="off"
                     className="input grow"
                     value={newGroup}
                     maxLength={120}
@@ -578,6 +589,7 @@ function ClusterEditor({
                 }}
               >
                 <input
+                  autoComplete="off"
                   className="input grow"
                   value={newCard}
                   maxLength={300}
@@ -599,6 +611,7 @@ function ClusterEditor({
                 {editing?.kind === 'group' && editing.id === g.id ? (
                   <form className="row board-edit" onSubmit={saveEdit}>
                     <input
+                      autoComplete="off"
                       className="input grow"
                       value={editing.text}
                       maxLength={120}

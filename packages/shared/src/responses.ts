@@ -180,3 +180,21 @@ export function sameName(a: string, b: string): boolean {
   const norm = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de');
   return norm(a) === norm(b);
 }
+
+/**
+ * Freier Name für eine neue Person: der Name selbst, wenn ihn niemand hat (`sameName`), sonst mit der
+ * nächsten freien Zahl – „Anna 2“, „Anna 3“ …; ein schon nummerierter Name zählt weiter („Anna 2“ →
+ * „Anna 3“). Kürzt den Namen, damit der Zusatz in 40 Zeichen passt.
+ */
+export function uniqueName(name: string, taken: readonly string[]): string {
+  const trimmed = name.trim().replace(/\s+/g, ' ');
+  const isTaken = (candidate: string) => taken.some((t) => sameName(t, candidate));
+  if (!isTaken(trimmed)) return trimmed;
+  const numbered = /^(.*\S) (\d{1,3})$/.exec(trimmed);
+  const base = numbered ? numbered[1]! : trimmed;
+  for (let n = numbered ? Number(numbered[2]) + 1 : 2; ; n++) {
+    const suffix = ` ${n}`;
+    const candidate = `${base.slice(0, 40 - suffix.length).trimEnd()}${suffix}`;
+    if (!isTaken(candidate)) return candidate;
+  }
+}

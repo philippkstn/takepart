@@ -573,4 +573,40 @@ export const migrations: Migration[] = [
       'UPDATE participants SET connected_at = created_at WHERE run_id IN (SELECT id FROM runs WHERE ended_at IS NULL)',
     ],
   },
+  {
+    // Sammel-Link fürs Fotoprotokoll: ein Link für mehrere beendete Durchführungen (auch aus
+    // verschiedenen Präsentationen) mit Startseite zur Auswahl. Gehört dem Konto, das ihn anlegt;
+    // die Durchführungen stehen einzeln darin (spätere kommen nie von selbst dazu). `position` ist
+    // die Nummer im Link – nie die interne ID; `last_position` = zuletzt vergebene, damit eine
+    // entfernte Nummer nie an eine andere Durchführung geht.
+    name: '029_protocol_collections',
+    statements: [
+      `CREATE TABLE protocol_collections (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id INT UNSIGNED NOT NULL,
+        token VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        title VARCHAR(200) NOT NULL,
+        names TINYINT(1) NOT NULL DEFAULT 1,
+        slides TINYINT(1) NOT NULL DEFAULT 0,
+        files TINYINT(1) NOT NULL DEFAULT 0,
+        expires_at DATETIME(3) NULL,
+        last_position INT UNSIGNED NOT NULL DEFAULT 0,
+        created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uq_protocol_collections_token (token),
+        INDEX idx_protocol_collections_user (user_id),
+        CONSTRAINT fk_protocol_collections_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE protocol_collection_runs (
+        collection_id INT UNSIGNED NOT NULL,
+        run_id INT UNSIGNED NOT NULL,
+        position INT UNSIGNED NOT NULL,
+        PRIMARY KEY (collection_id, position),
+        UNIQUE KEY uq_protocol_collection_runs_run (collection_id, run_id),
+        INDEX idx_protocol_collection_runs_run (run_id),
+        CONSTRAINT fk_protocol_collection_runs_collection FOREIGN KEY (collection_id) REFERENCES protocol_collections (id) ON DELETE CASCADE,
+        CONSTRAINT fk_protocol_collection_runs_run FOREIGN KEY (run_id) REFERENCES runs (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];

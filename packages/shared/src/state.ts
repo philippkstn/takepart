@@ -116,6 +116,12 @@ export interface RunState {
   autoCountdownOff?: boolean;
   /** Probelauf: simuliertes Publikum – Testteilnehmende antworten von selbst, zeitlich versetzt */
   sim?: SimState | null;
+  /** Letzter ausgeführter Blätterbefehl (Tab + Nummer) – das Steuerpult erkennt daran, ob ein Schritt ohne Antwort ankam */
+  nav?: { tab: string; n: number };
+  /** Letzte Übernahme nach einem Netzausfall: ältere Befehle dieses Tabs kommen zu spät (`isLate` in offline.ts) */
+  resumed?: { tab: string; n: number };
+  /** Kennung des Starts (Browser): Ging die Antwort verloren, erkennt der nächste Versuch seine Durchführung wieder */
+  startKey?: string;
 }
 
 /**
@@ -271,6 +277,20 @@ export const hostCommand = z.discriminatedUnion('action', [
   /** Zu Folie Nummer `index` (0-basiert, -1 = letzte) – für Pos1/Ende und Nummer + Enter */
   // `edge`: Pos1/Ende – erste/letzte sichtbare Folie; ohne: genau diese Nummer (auch ausgeblendet)
   z.object({ action: z.literal('jump'), index: z.number().int().min(-1).max(10000), edge: z.boolean().optional() }),
+  /**
+   * Nach einem Netzausfall: offline erreichte Position übernehmen (`resumeDecision` in offline.ts).
+   * `seen` = Ausgangspunkt und alle offline besuchten Positionen
+   */
+  z.object({
+    action: z.literal('resume'),
+    slideId: z.number().int(),
+    build: z.number().int().min(0).max(10_000),
+    blank: z.enum(['black', 'white']).nullable(),
+    seen: z
+      .array(z.object({ slideId: z.number().int().nullable(), build: z.number().int().min(0).max(10_000) }))
+      .min(1)
+      .max(20_000),
+  }),
   /** Dateien einer Datei-Folie freigeben oder zurückziehen (schon geladene Links bleiben gültig) */
   z.object({ action: z.literal('downloads'), slideId: z.number().int(), released: z.boolean() }),
   /** PDF im Browser öffnen oder herunterladen (bleibt an der Datei der Folie, `opensInBrowser`) */
@@ -416,6 +436,9 @@ export const hostCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('unknown-remove') }),
 ]);
 export type HostCommand = z.infer<typeof hostCommand>;
+
+/** Kennung eines Blätterbefehls (neben dem Befehl im selben Body), siehe `isLate` in offline.ts */
+export const navStamp = z.object({ sent: z.object({ tab: z.string().min(1).max(64), n: z.number().int().min(0) }).optional() });
 
 /** Handzeichen von Teilnehmenden (`POST /api/p/signal`) */
 export const signalInput = z.object({ kind: z.enum(SIGNAL_KINDS), active: z.boolean() });
@@ -793,6 +816,8 @@ export interface DisplayView {
   podium?: PodiumView | null;
   /** Beitritts-Folie „Willkommen“: Anfangsbuchstaben der Verbundenen (nie Namen) */
   joinFaces?: JoinFaces | null;
+  /** Offline-Modus: Ansicht vom Steuerpult im selben Browser, Mitmachen geht gerade nicht (setzt nie der Server) */
+  offline?: boolean;
   /** Anonymer Beamer: keine Teilnehmerzahl, Namen sind Platzhalter („Person n“), Beiträge ohne Autor */
   anonymous?: boolean;
 }

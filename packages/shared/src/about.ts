@@ -80,7 +80,7 @@ export const ABOUT = {
       id: 'slides',
       group: 'talk',
       title: 'Eigene Folien',
-      text: 'PDF oder PowerPoint importieren – mit Sprechernotizen, Animationen, Referentenansicht, Laserpointer und Zeichnen.',
+      text: 'PDF oder PowerPoint importieren – mit Sprechernotizen, Animationen, Referentenansicht, Laserpointer und Zeichnen. Fällt das Netz aus, blätterst du einfach weiter.',
     },
     {
       id: 'sync',
@@ -152,7 +152,7 @@ export const ABOUT = {
       id: 'protocol',
       group: 'prep',
       title: 'Fotoprotokoll',
-      text: 'Ergebnisse, Karten, Gruppen und Notizen als druckfertiges PDF oder als Link – auf Wunsch ohne Namen und mit den Dateien.',
+      text: 'Ergebnisse, Karten, Gruppen und Notizen als druckfertiges PDF oder als Link – auf Wunsch ohne Namen, mit den Dateien oder mehrere Durchführungen in einem Link.',
     },
     {
       id: 'handout',

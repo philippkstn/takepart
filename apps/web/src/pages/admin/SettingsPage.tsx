@@ -3,7 +3,7 @@ import { Check, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { BusyIcon, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
-import { authStatus, MIN_PASSWORD_LENGTH, passkeyError, registerPasskey, type Account } from '../../lib/passkey.ts';
+import { authQuery, MIN_PASSWORD_LENGTH, passkeyError, registerPasskey, type Account } from '../../lib/passkey.ts';
 import { BrandSettings } from './BrandSettings.tsx';
 import { UsersSettings } from './UsersSettings.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
@@ -16,7 +16,7 @@ interface Passkey {
 }
 
 export default function SettingsPage() {
-  const auth = useQuery({ queryKey: ['auth'], queryFn: authStatus });
+  const auth = useQuery(authQuery);
   const passkeys = useQuery({ queryKey: ['passkeys'], queryFn: () => api<Passkey[]>('/api/auth/passkeys') });
   const account = auth.data?.account;
 

@@ -15,7 +15,7 @@ import { useConfirm } from '../../components/ConfirmDialog.tsx';
 export function RehearsalBadge() {
   const title = 'Probelauf – wird nicht archiviert und blockiert keinen echten Live-Start';
   return (
-    <span className="status-icon is-warn" title={title} aria-label={title} role="status">
+    <span className="status-icon is-warn" title={title} aria-label={title} role="status" tabIndex={0} data-tip="tap">
       <FlaskConical />
     </span>
   );
@@ -85,7 +85,7 @@ export function DisplayStatus({ displays }: { displays: HostView['displays'] | u
           ] as const)
         : (['is-good', displays.connected === 1 ? 'Beamer sichtbar' : `${displays.connected} Beamer-Fenster sichtbar`, Monitor] as const);
   return (
-    <span className={`status-icon ${cls}`} title={title} aria-label={title} role="status">
+    <span className={`status-icon ${cls}`} title={title} aria-label={title} role="status" tabIndex={0} data-tip="tap">
       <Icon />
     </span>
   );

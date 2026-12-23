@@ -37,7 +37,12 @@ export function authRequest(headers: Record<string, string> = {}): { headers: Re
 
 export async function api<T = unknown>(
   path: string,
-  options: { method?: string; body?: unknown; participant?: string | null } = {},
+  options: {
+    method?: string;
+    body?: unknown;
+    participant?: string | null;
+    /** Abbrechen nach ms (Meldung wie ohne Netz) */ timeout?: number;
+  } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -49,6 +54,7 @@ export async function api<T = unknown>(
       method: options.method ?? (options.body !== undefined ? 'POST' : 'GET'),
       ...(options.participant ? { headers, credentials: 'same-origin' as const } : authRequest(headers)),
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: options.timeout ? AbortSignal.timeout(options.timeout) : undefined,
     });
   } catch {
     throw new ApiError(0, 'Keine Verbindung – bitte gleich noch einmal versuchen');
@@ -61,6 +67,9 @@ export async function api<T = unknown>(
   }
   return data as T;
 }
+
+/** Kam nicht beim Server an (kein Netz, Zeitgrenze) oder der Server startet gerade neu (52x: Cloudflare erreicht ihn nicht) */
+export const isUndeliverable = (err: unknown) => err instanceof ApiError && (err.status === 0 || err.status >= 502);
 
 function safeJson(text: string): unknown {
   try {

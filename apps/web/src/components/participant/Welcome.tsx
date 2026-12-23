@@ -11,15 +11,13 @@ import { NameForm } from './Activities.tsx';
  */
 
 /** Erster Bildschirm nach dem Beitritt, solange der Name fehlt, die Präsentation ihn aber braucht */
-export function WelcomeName({ view, token }: { view: ParticipantView; token: string }) {
+/** Der Titel der Präsentation steht schon in der Kopfzeile darüber */
+export function WelcomeName({ token }: { view: ParticipantView; token: string }) {
   return (
     <div className="card card-pad stack anim-rise welcome">
       <div className="welcome-joined">
         <CircleCheck aria-hidden />
-        <div>
-          <strong>Du bist dabei</strong>
-          <span className="muted small">„{view.run.title}“</span>
-        </div>
+        <strong>Du bist dabei</strong>
       </div>
       <NameForm token={token} />
     </div>

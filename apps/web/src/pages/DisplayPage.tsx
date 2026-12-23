@@ -2,18 +2,19 @@ import type { DisplayMessage, DisplayView } from '@slides/shared';
 import { useQuery } from '@tanstack/react-query';
 import { EyeOff, Maximize, Minimize, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { CountdownPopup } from '../components/CountdownPopup.tsx';
 import { InkOverlay } from '../components/Ink.tsx';
 import { Stage } from '../components/Stage.tsx';
 import { ConnectionBadge, FullScreenSpinner } from '../components/ui.tsx';
-import { api } from '../lib/api.ts';
-import { playEnd, playWarning, useCountdownMoments, useCountdownSounds } from '../lib/countdownSound.ts';
+import { useCountdownSounds } from '../lib/countdownSound.ts';
 import { useLive } from '../lib/live.ts';
+import { useOfflineDisplay } from '../lib/offlineDisplay.ts';
+import { parseLocal } from '../lib/offlineStore.ts';
 import { usePresenterKeys } from '../lib/presenterKeys.ts';
 import { PresenterKeysHelp } from '../components/PresenterKeysHelp.tsx';
 import { HiresSlides, useHiresDecision, usePreload } from '../lib/slideImage.ts';
-import { authStatus } from '../lib/passkey.ts';
+import { authQuery } from '../lib/passkey.ts';
 import './display.css';
 
 /**
@@ -24,17 +25,28 @@ import './display.css';
  */
 export default function DisplayPage() {
   const { token = '' } = useParams();
-  const { view, status, offset, ink, send } = useLive<DisplayView>(`display=${encodeURIComponent(token)}`);
+  const navigate = useNavigate();
+  const {
+    view: live,
+    status,
+    offset,
+    ink,
+    send,
+    reconnect,
+  } = useLive<DisplayView>(parseLocal(token) ? null : `display=${encodeURIComponent(token)}`);
+  // Netzausfall: Das Steuerpult im selben Browser liefert die Ansicht, bis der Server wieder da ist
+  const {
+    view,
+    bridged,
+    send: sendCommand,
+  } = useOfflineDisplay(token, live, reconnect, (t) => void navigate(`/d/${t}`, { replace: true }));
   const wasHidden = useVisibilityReport(status === 'open', send);
-  const auth = useQuery({ queryKey: ['auth'], queryFn: authStatus });
+  const auth = useQuery(authQuery);
   const isHost = !!auth.data?.loggedIn;
   const [fullscreen, setFullscreen] = useState(false);
   const [idle, setIdle] = useState(false);
   const hires = useHiresDecision();
-  const runId = view?.run.id;
-  const sound = useCountdownSounds(view?.countdown ?? null, offset);
-  // Pause: dieselben Töne eine Minute vor Ende und bei Ablauf
-  useCountdownMoments(view?.pause ?? null, offset, (moment) => (moment.kind === 'warning' ? playWarning() : playEnd()));
+  const sound = useCountdownSounds(view?.countdown ?? null, view?.pause ?? null, offset);
 
   useEffect(() => {
     const onChange = () => setFullscreen(!!document.fullscreenElement);
@@ -65,25 +77,15 @@ export default function DisplayPage() {
   }, []);
 
   // Angemeldet: Tasten und Presenter steuern die Präsentation direkt von hier
-  const keys = usePresenterKeys(
-    isHost && runId
-      ? (cmd) =>
-          api(`/api/runs/${runId}/command`, { body: cmd }).then(
-            () => true,
-            () => false,
-          )
-      : null,
-    view,
-    (e) => {
-      // F bzw. die „Präsentation starten“-Taste vieler Presenter (F5): Vollbild
-      if (e.key === 'f' || e.key === 'F' || e.key === 'F5') {
-        e.preventDefault();
-        toggleFullscreen();
-        return true;
-      }
-      return false;
-    },
-  );
+  const keys = usePresenterKeys(isHost && view ? sendCommand : null, view, (e) => {
+    // F bzw. die „Präsentation starten“-Taste vieler Presenter (F5): Vollbild
+    if (e.key === 'f' || e.key === 'F' || e.key === 'F5') {
+      e.preventDefault();
+      toggleFullscreen();
+      return true;
+    }
+    return false;
+  });
 
   if (status === 'rejected') {
     return (
@@ -104,10 +106,20 @@ export default function DisplayPage() {
       </div>
     );
   }
+  if (!view && parseLocal(token))
+    return (
+      <div className="center-screen">
+        <div className="card card-pad stack" style={{ maxWidth: 420, textAlign: 'center' }}>
+          <h1>Warte auf das Steuerpult</h1>
+          <p className="muted">Ohne Netz bekommt der Beamer die Folien vom Steuerpult. Lass es in diesem Browser geöffnet.</p>
+        </div>
+      </div>
+    );
   if (!view) return <FullScreenSpinner />;
 
   return (
-    <HiresSlides.Provider value={hires}>
+    // Offline das normale Bild: Nur das liegt für alle Folien im Browser-Cache (vom Steuerpult geladen)
+    <HiresSlides.Provider value={hires && !bridged}>
       <div className={`display-page ${idle ? 'is-idle' : ''}`}>
         {/* Feste 16:9-Bühne: Laserpointer und Zeichnungen liegen so exakt wie im Steuerpult */}
         <div className="display-box">
@@ -116,7 +128,7 @@ export default function DisplayPage() {
             offset={offset}
             overlay={
               <>
-                <InkOverlay ink={ink} />
+                {!bridged && <InkOverlay ink={ink} />}
                 <CountdownPopup countdown={view.countdown} offset={offset} />
               </>
             }
@@ -135,7 +147,8 @@ export default function DisplayPage() {
             </button>
           </div>
         )}
-        <ConnectionBadge status={status} />
+        {/* Läuft der Vortrag offline weiter, bleibt der Beamer ruhig */}
+        {!bridged && <ConnectionBadge status={status} />}
         {/* Tastenübersicht nur für die angemeldete Moderation (dieses Fenster, nicht der Zustand der Durchführung) */}
         {isHost && keys.help && <PresenterKeysHelp onClose={keys.closeHelp} />}
         {(view.countdown || view.pause) && sound.locked && (

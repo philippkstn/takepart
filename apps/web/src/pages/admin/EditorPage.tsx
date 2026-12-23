@@ -76,6 +76,10 @@ import { BusyIcon, formatCode, FullScreenSpinner, useToast } from '../../compone
 import { api, errorMessage } from '../../lib/api.ts';
 import { needsRefit, refitBuilds } from '../../lib/refitBuilds.ts';
 import { RehearsalButton, useStartRun } from './PresentationsPage.tsx';
+import { useOfflineWhen } from './AdminLayout.tsx';
+import { SavedStatus } from './OfflineStatus.tsx';
+import { OfflinePresentation } from './OfflinePages.tsx';
+import { FAIL_OFFLINE, savePack } from '../../lib/offlineStore.ts';
 import { ShareDialog } from '../../components/admin/ShareDialog.tsx';
 import { VersionsDialog } from '../../components/admin/VersionsDialog.tsx';
 import { PresentationSettingsDialog } from '../../components/admin/PresentationSettingsDialog.tsx';
@@ -90,7 +94,7 @@ import { ApiError } from '../../lib/api.ts';
 import { useEditorUndo } from '../../lib/useEditorUndo.ts';
 import { readSlideClip, useSlideClipboardKeys, writeSlideClip, type SlideClip } from '../../lib/slideClipboard.ts';
 import { track } from '../../lib/working.ts';
-import { authStatus } from '../../lib/passkey.ts';
+import { authQuery } from '../../lib/passkey.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 interface Presentation {
@@ -100,6 +104,7 @@ interface Presentation {
   brand: BrandView | null;
   shareSlides: boolean;
   targetMinutes: number | null;
+  updatedAt: string;
   rejoinHint: RejoinHint;
   anonymous: boolean;
   slides: Slide[];
@@ -139,13 +144,21 @@ export default function EditorPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const key = ['presentation', id];
-  const pres = useQuery({ queryKey: key, queryFn: () => api<Presentation>(`/api/presentations/${id}`) });
+  const pres = useQuery({ queryKey: key, queryFn: () => api<Presentation>(`/api/presentations/${id}`), ...FAIL_OFFLINE });
+  const offline = useOfflineWhen(pres.error);
   const role = pres.data?.role ?? 'view';
   const canEdit = can(role, 'edit');
   const canHost = can(role, 'host');
   /** Kopieren in die Zwischenablage (auch „Moderieren“ darf duplizieren, nur nicht hier einfügen) */
   const canCopy = can(role, 'duplicate');
   const isOwner = role === 'owner';
+  // Für den Start ohne Netz im Browser halten – kurz nach der letzten Änderung
+  const hasSlides = (pres.data?.slides.length ?? 0) > 0;
+  useEffect(() => {
+    if (!hasSlides || !canHost) return;
+    const timer = window.setTimeout(() => savePack(id, true), 2000);
+    return () => window.clearTimeout(timer);
+  }, [pres.data, hasSlides, canHost, id]);
   const runs = useQuery({
     queryKey: ['runs', id],
     queryFn: () => api<RunItem[]>(`/api/presentations/${id}/runs`),
@@ -156,7 +169,7 @@ export default function EditorPage() {
     toast('Du hast keinen Zugriff mehr auf diese Präsentation', 'error');
     navigate('/admin');
   });
-  const me = useQuery({ queryKey: ['auth'], queryFn: authStatus }).data?.account?.username ?? null;
+  const me = useQuery(authQuery).data?.account?.username ?? null;
   /** Anzeigename in der Anwesenheit – das eigene Konto in einem anderen Fenster als „du“ */
   const shown = (name: string) => (name === me ? 'du (anderes Fenster)' : name);
   const [sharing, setSharing] = useState(false);
@@ -467,6 +480,7 @@ export default function EditorPage() {
   });
 
   if (pres.isLoading) return <FullScreenSpinner />;
+  if (!pres.data && offline) return <OfflinePresentation id={id} />;
   if (!pres.data) return <main className="page">Präsentation nicht gefunden.</main>;
 
   /** Sofort löschen, „Rückgängig“ im Hinweis; nur bei Ergebnissen echter Durchführungen fragt der Server zurück */
@@ -548,6 +562,7 @@ export default function EditorPage() {
             if (t && t !== pres.data!.title) rename.mutate(t);
           }}
         />
+        {canHost && slides.length > 0 && <SavedStatus presentationId={id} updatedAt={pres.data.updatedAt} />}
         {plannedSum > 0 && (
           <span className="small muted tabular" title="Summe der geplanten Minuten aller Folien">
             geplant: {plannedSum}
@@ -568,7 +583,7 @@ export default function EditorPage() {
           <Settings />
         </button>
         {isOwner && (
-          <button className="btn" onClick={() => setSharing(true)}>
+          <button title="Mit anderen Konten gemeinsam bearbeiten oder moderieren" className="btn" onClick={() => setSharing(true)}>
             <Users /> Teilen
           </button>
         )}
@@ -685,6 +700,7 @@ export default function EditorPage() {
                   <Plus /> Folie hinzufügen
                 </button>
                 <button
+                  title="Folien aus PDF, Google Slides oder PowerPoint übernehmen"
                   className="btn btn-block"
                   aria-haspopup="menu"
                   aria-expanded={!!importMenu}
@@ -1066,7 +1082,14 @@ function EditorsBar({ editors }: { editors: string[] }) {
   const unique = [...new Set(editors)];
   if (unique.length === 0) return null;
   return (
-    <span className="editors-bar" title={`Gerade im Editor: ${unique.join(', ')}`} aria-label={`Gerade im Editor: ${unique.join(', ')}`}>
+    <span
+      className="editors-bar"
+      role="group"
+      tabIndex={0}
+      data-tip="tap"
+      title={`Gerade im Editor: ${unique.join(', ')}`}
+      aria-label={`Gerade im Editor: ${unique.join(', ')}`}
+    >
       {unique.slice(0, 5).map((n) => (
         <span key={n} className="editor-chip">
           {initials(n)}

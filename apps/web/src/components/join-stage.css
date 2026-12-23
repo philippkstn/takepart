@@ -95,17 +95,37 @@
   font-weight: 700;
   color: var(--ink-2);
 }
-/* Drehscheibe (JoinCarousel): Kreise sitzen mittig übereinander, Lage, Größe und
-   Deckkraft setzt der Animations-Takt je Bild */
-/* Eigener Stapelkontext: die z-Indizes der Kreise (vorn über hinten, offene Pille obenauf)
-   gelten nur hier – nie über Pause, Schwarzbild, Zeichnungen oder Countdown */
-.join-carousel {
+/* Personen (JoinCarousel): ruhige Reihe, solange alle Namen nebeneinander passen, sonst
+   Drehscheibe. Eigener Stapelkontext: die z-Indizes der Kreise (vorn über hinten, offene
+   Pille obenauf) gelten nur hier – nie über Pause, Schwarzbild, Zeichnungen oder Countdown */
+.join-crowd {
   position: relative;
   isolation: isolate;
   flex: 1;
   min-width: 0;
   height: 1.9em;
   overflow: hidden;
+}
+.join-row {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+/* Unsichtbare Probe in voller Breite: passt sie nicht in die Zeile, wird es die Drehscheibe */
+.join-row-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Drehscheibe: Kreise sitzen mittig übereinander, Lage, Größe und Deckkraft setzt der
+   Animations-Takt je Bild */
+.join-carousel {
+  position: absolute;
+  inset: 0;
 }
 .join-carousel-slot {
   position: absolute;
@@ -114,14 +134,16 @@
   display: inline-flex;
   will-change: transform, opacity;
 }
+/* Kreis: so breit wie hoch, nur der Buchstabe */
 .join-stage-face {
   box-sizing: border-box;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.3em;
+  width: 1.3em;
   height: 1.3em;
-  padding: 0 0.35em;
+  padding: 0;
   border-radius: 999px;
   border: 1.5px solid var(--border-strong);
   background: var(--surface-2);
@@ -131,17 +153,24 @@
   line-height: 1;
   white-space: nowrap;
   overflow: hidden;
+  transition:
+    border-color 0.4s var(--ease, ease),
+    background-color 0.4s var(--ease, ease);
 }
-/* Kreis: so breit wie hoch, nur der Buchstabe */
-.join-stage-face:not(.is-open) {
-  width: 1.3em;
-  padding: 0;
-}
-/* Offene Pille mit dem Namen: Akzentrand, etwas Luft */
+/* Pille mit dem Namen: in der Reihe dauerhaft, auf der Scheibe kurz geöffnet */
+.join-stage-face.is-named,
 .join-stage-face.is-open {
+  width: auto;
   padding: 0 0.6em;
-  border-color: var(--accent);
   font-weight: 650;
+}
+/* Geöffnet auf der Scheibe bzw. gerade dazugekommen in der Reihe: Akzentrand */
+.join-stage-face.is-open,
+.join-stage-face.is-fresh {
+  border-color: var(--accent);
+}
+.join-stage-face.is-fresh {
+  background: var(--accent-soft);
 }
 /* Noch ohne Namen: gestrichelt, leer */
 .join-stage-face.is-anonymous {

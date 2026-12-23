@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarPlus, Copy, ExternalLink, Link2, Link2Off } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { api, errorMessage } from '../../lib/api.ts';
 import { BusyIcon, useToast } from '../ui.tsx';
 import './protocol-extra.css';
@@ -199,6 +199,10 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
           </button>
         </div>
       )}
+      <p className="small muted no-print">
+        Mehrere Durchführungen in einem Link teilen:{' '}
+        <Link to={`/admin/protokolle?neu=${runId}`}>Sammel-Link anlegen</Link>
+      </p>
     </section>
   );
 }
