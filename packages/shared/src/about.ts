@@ -80,7 +80,7 @@ export const ABOUT = {
       id: 'slides',
       group: 'talk',
       title: 'Eigene Folien',
-      text: 'PDF oder PowerPoint importieren – mit Sprechernotizen, Animationen, Referentenansicht, Laserpointer und Zeichnen.',
+      text: 'PDF oder PowerPoint importieren – mit Sprechernotizen, Animationen, Referentenansicht, Laserpointer und Zeichnen. Fällt das Netz aus, blätterst du einfach weiter.',
     },
     {
       id: 'sync',

@@ -88,6 +88,8 @@ import { PANEL_MAX, PANEL_MIN, PanelResizer, PresenterSidebar } from './Presente
 import { LiveRunNote } from '../../components/protocol/RunNoteEditor.tsx';
 import { CountdownBadge } from '../../components/Countdown.tsx';
 import { PauseControl } from './PauseControl.tsx';
+import { OfflineStatus } from './OfflineStatus.tsx';
+import { useOfflineControl } from '../../lib/offlineControl.ts';
 import { copyInvitation, DisplayStatus, EndRehearsalDialog, RehearsalBadge, RehearsalControls } from './RehearsalPanel.tsx';
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
 import { PlanStatus, SlideCountdownButton } from './SchedulePanel.tsx';
@@ -109,7 +111,7 @@ export default function ControlPage() {
   const confirm = useConfirm();
   const runId = Number(useParams().runId);
   const { loading, loggedIn } = useRequireHost();
-  const { view, status, offset, ink, sendInk } = useLive<HostView>(loggedIn ? `run=${runId}` : null);
+  const { view: live, status, offset, ink, sendInk, reconnect } = useLive<HostView>(loggedIn ? `run=${runId}` : null);
   const [tool, setTool] = useState<InkTool>('none');
   const toast = useToast();
   const navigate = useNavigate();
@@ -128,30 +130,26 @@ export default function ControlPage() {
   const [tab, setTab] = usePref<ControlTab>('control-tab', 'beamer', (v): v is ControlTab => CONTROL_TABS.some((t) => t.id === v));
   const [panelWidth, setPanelWidth] = usePref('panel-width', 380, (v): v is number => isNumber(v) && v >= PANEL_MIN && v <= PANEL_MAX);
 
+  // Netzausfall: weiterblättern ohne Server, danach die Position übernehmen lassen (lib/offlineControl.ts)
+  const { view, offline, send, images, beamerHere } = useOfflineControl(
+    runId,
+    live,
+    status === 'ended' || !!live?.run.ended,
+    reconnect,
+    (m) => toast(m, 'error'),
+  );
+
   const command = async (cmd: HostCommand) => {
     setBusy(true);
-    try {
-      await api(`/api/runs/${runId}/command`, { body: cmd });
-    } catch (err) {
-      toast(errorMessage(err), 'error');
-    } finally {
-      setBusy(false);
-    }
+    await send(cmd);
+    setBusy(false);
   };
   /**
    * Blättern (Knöpfe, Wischen, Tasten) sperrt nichts: Schritte sind relativ und der
    * Server führt sie der Reihe nach aus (`withRunLock`) – schnelles Klicken landet
    * genau so viele Folien weiter, statt auf jede Antwort zu warten.
+   * `send` meldet `false`, wenn der Server ablehnt (Meldung als Toast).
    */
-  /** Befehl ohne Sperre; `false`, wenn der Server ablehnt (Meldung als Toast) */
-  const send = (cmd: HostCommand): Promise<boolean> =>
-    api(`/api/runs/${runId}/command`, { body: cmd }).then(
-      () => true,
-      (err: unknown) => {
-        toast(errorMessage(err), 'error');
-        return false;
-      },
-    );
   const step = (delta: 1 | -1) => void send({ action: 'step', delta });
 
   // Tastatur und Presenter wie in PowerPoint, dazu Umschalter für Einblendungen (siehe presenterKeys.ts, Übersicht mit ?/H)
@@ -186,17 +184,25 @@ export default function ControlPage() {
   const build = view.display.buildStep;
   // Quiz-Finale: so viele Schritte wie Stufen auf dem Treppchen (wie `stepsWithPodium` auf dem Server)
   const builds =
-    slide?.type === 'podium' && buildSteps(slide) > 0 ? (view.display.podium?.places.length ?? 0) : slide ? buildSteps(slide) : 0;
+    // Offline deckt das Quiz-Finale nichts auf (die Namen kennt nur der Server)
+    offline && slide?.type === 'podium'
+      ? 0
+      : slide?.type === 'podium' && buildSteps(slide) > 0
+        ? (view.display.podium?.places.length ?? 0)
+        : slide
+          ? buildSteps(slide)
+          : 0;
   // Laufende Runde reihum: Weiter/Zurück wählen Personen (wie `stepRound` auf dem Server)
   const roundOnStage = view.turnsHost.shown || view.state.leaderboard || slide?.type !== 'image';
   const round =
-    view.turnsHost.current !== null && view.turnsHost.order.length > 0 && !view.blank && !view.pause && roundOnStage
+    !offline && view.turnsHost.current !== null && view.turnsHost.order.length > 0 && !view.blank && !view.pause && roundOnStage
       ? view.turnsHost
       : null;
   const roundNext = round ? (round.order[round.current! + 1]?.name ?? null) : null;
   // „Weiter“ führt durch die Folie (wie `slideStep` auf dem Server): Frage starten/auflösen,
   // aufdecken, Gruppen bilden, Dateien freigeben – dann erst blättern
-  const pending = !round && slide && !view.blank && !view.pause ? slideStep(slide, view.state, 1) : null;
+  // (offline nicht: dort blättert „Weiter“ immer)
+  const pending = !offline && !round && slide && !view.blank && !view.pause ? slideStep(slide, view.state, 1) : null;
   // Gruppen nur, wenn es jemanden zum Einteilen gibt (sonst blättert der Server normal)
   const nextStep = pending === 'teams' && (view.teams?.unassigned.length ?? 0) === 0 ? null : pending;
   const quizLabel = nextStep ? STEP_LABELS[nextStep] : null;
@@ -246,7 +252,7 @@ export default function ControlPage() {
 
   return (
     <div className="control">
-      <ConnectionBadge status={status} />
+      <ConnectionBadge status={status} offline={offline} />
       {keys.help && <PresenterKeysHelp onClose={keys.closeHelp} />}
       {endingRehearsal && <EndRehearsalDialog onClose={() => setEndingRehearsal(false)} onEnd={endRehearsal} />}
       {endOpen && <EndRunDialog ending={ending} onClose={() => !ending && setEndOpen(false)} onEnd={finish} />}
@@ -283,6 +289,7 @@ export default function ControlPage() {
         <InboxButton view={view} command={command} />
         <PresenceButton view={view} offset={offset} runId={runId} />
         <DisplayStatus displays={view.displays} />
+        {!ended && <OfflineStatus images={images} beamerHere={beamerHere} displays={view.displays.connected} />}
         <div className="row control-head-actions">
           {/* Beamer öffnen, Links und Einladung in einem Menü – die Kopfzeile bleibt einzeilig */}
           <button
@@ -667,9 +674,13 @@ export default function ControlPage() {
 
         {!narrow && <PanelResizer width={panelWidth} onWidth={setPanelWidth} />}
         <PresenterSidebar view={view} build={build} builds={builds}>
-          {slide && <LiveRunNote runId={runId} slideId={slide.id} />}
+          {slide && !offline && <LiveRunNote runId={runId} slideId={slide.id} />}
           {/* Bietet die Folie einen Hauptschritt an (btn-primary), tritt „Weiter“ zurück – siehe .control-next */}
-          {slide ? (
+          {offline ? (
+            <p className="muted">
+              Keine Verbindung zum Server. Blättern und Schwarz-/Weißbild gehen weiter, alles andere wieder, sobald das Netz zurück ist.
+            </p>
+          ) : slide ? (
             <div className="control-slide-actions">
               <Panel view={view} command={command} busy={busy} />
             </div>

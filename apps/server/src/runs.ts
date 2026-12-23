@@ -38,8 +38,11 @@ import {
   scheduleCountdown,
   type SlideSchedule,
   edgeSlide,
+  isLate,
   releaseOnShow,
-  stepSlide,
+  navigate,
+  navStamp,
+  resumeDecision,
   assignmentAt,
   taskSummary,
 } from '@slides/shared';
@@ -194,38 +197,26 @@ export function applyCommand(
   switch (cmd.action) {
     case 'goto':
       assertSlide(cmd.slideId);
-      enter(cmd.slideId, 0);
+    // fällt durch: Ziel wie beim Offline-Modus im Steuerpult (`navigate` in shared)
+    case 'step':
+    case 'jump': {
+      const at = { slideId: s.slideId, build: s.slideId === null ? 0 : (s.build?.[s.slideId] ?? 0) };
+      const target = navigate(at, cmd, { ids: slideIds, steps: buildSteps, skipped });
+      if (target && target.slideId !== null) enter(target.slideId, target.build);
       s.blank = null;
       endPause(s);
-      break;
-    case 'step': {
-      // Wie in PowerPoint: erst die Animationen der Folie, dann die nächste Folie.
-      // Zurück: erst Animationen zurücknehmen, dann die vorige Folie im Endzustand.
-      s.blank = null;
-      endPause(s);
-      const current = s.slideId;
-      const build = current === null ? 0 : (s.build?.[current] ?? 0);
-      const steps = current === null ? 0 : (buildSteps.get(current) ?? 0);
-      if (current !== null && cmd.delta === 1 && build < steps) {
-        setBuild(current, build + 1);
-        break;
-      }
-      if (current !== null && cmd.delta === -1 && build > 0) {
-        setBuild(current, build - 1);
-        break;
-      }
-      const next = stepSlide(slideIds, current, cmd.delta, skipped);
-      if (next !== null && next !== current) enter(next, cmd.delta === -1 ? (buildSteps.get(next) ?? 0) : 0);
       break;
     }
-    case 'jump': {
-      // Pos1/Ende: erste/letzte sichtbare Folie; eine eingetippte Nummer gilt genau (auch ausgeblendet)
-      const target = cmd.edge
-        ? edgeSlide(slideIds, cmd.index === -1 ? 'last' : 'first', skipped)
-        : ((cmd.index === -1 ? slideIds.at(-1) : slideIds[Math.min(cmd.index, slideIds.length - 1)]) ?? null);
-      if (target !== null) enter(target, 0);
-      s.blank = null;
-      endPause(s);
+    case 'resume': {
+      // Nach einem Netzausfall: dieselben Folgen wie Blättern (Countdown, Pause …), nur wenn wirklich geblättert wurde
+      assertSlide(cmd.slideId);
+      const at = { slideId: s.slideId, build: s.slideId === null ? 0 : (s.build?.[s.slideId] ?? 0) };
+      if (resumeDecision(at, cmd.seen) === 'keep') break;
+      if (cmd.seen.length > 1) {
+        enter(cmd.slideId, Math.min(cmd.build, buildSteps.get(cmd.slideId) ?? 0));
+        endPause(s);
+      }
+      s.blank = cmd.blank;
       break;
     }
     case 'blank':
@@ -468,12 +459,18 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     const parsed = hostCommand.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Ungültiger Befehl' });
     const cmd = parsed.data;
+    // Nur Blätterbefehle des Steuerpults tragen eine Nummer (Offline-Modus)
+    const sent = navStamp.safeParse(request.body).data?.sent;
     let removed: number | undefined;
     try {
       await withRunLock(id, async () => {
         const run = await loadRunState(db, id);
         if (!run) throw new CommandError('Durchführung nicht gefunden');
         if (run.ended) throw new CommandError('Diese Durchführung ist beendet');
+        // Im Funkloch hängengebliebener Schritt: steckt schon in der übernommenen Position
+        if (sent && isLate(run.state.resumed, sent)) return;
+        if (sent) run.state.nav = sent;
+        if (sent && cmd.action === 'resume') run.state.resumed = sent;
         const slides = await loadSlides(db, run.presentationId);
 
         if (cmd.action === 'unknown-remove') {

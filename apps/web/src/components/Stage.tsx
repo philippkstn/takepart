@@ -11,8 +11,9 @@ import {
   formatBytes,
   usesGroups,
   isCheckable,
+  isInteractive,
 } from '@slides/shared';
-import { Check, ChevronUp, Download, EyeOff, FileText, Link2, MessageCircleQuestion, Trophy, Users } from 'lucide-react';
+import { Check, ChevronUp, Download, EyeOff, FileText, Link2, MessageCircleQuestion, Trophy, Users, WifiOff } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { brandStyle } from '../lib/brand.ts';
@@ -84,7 +85,18 @@ export function Stage({
                   <CountdownBadge countdown={view.countdown} offset={offset} className="stage-countdown" />
                   {/* Personenzahl ↔ QR-Code zum Wiedereinstieg: erst aus-, dann ruhig einblenden (kein harter Tausch) */}
                   <AnimatePresence mode="wait" initial={false}>
-                    {view.rejoin && view.run.code && !view.showJoin ? (
+                    {view.offline && slide && isInteractive(slide.type) ? (
+                      // Offline-Modus: Frage bleibt stehen, abstimmen kann gerade niemand
+                      <motion.span
+                        key="offline"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.45, ease: EASE }}
+                      >
+                        <WifiOff /> Mitmachen gerade nicht möglich
+                      </motion.span>
+                    ) : view.rejoin && view.run.code && !view.showJoin ? (
                       // Einige haben die Verbindung verloren: Beitritt statt der Teilnehmerzahl – in der
                       // Statuszeile, damit die Folie selbst ihren vollen Platz behält
                       <motion.span

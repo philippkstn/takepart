@@ -37,6 +37,7 @@ import { shareRoutes } from './shares.ts';
 import { isIndexable, linkPreview, renderIndex, seoRoutes, sharedLink } from './seo.ts';
 import { protocolRoutes } from './protocol.ts';
 import { collectionOverview, protocolCollectionRoutes, sharedCollection } from './protocolCollections.ts';
+import { offlineRoutes } from './offline.ts';
 import { endedLinks, handoutData, runRoutes } from './runs.ts';
 import { transferRoutes } from './transfer.ts';
 import { userRoutes } from './users.ts';
@@ -205,6 +206,7 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
   fileRoutes(app, db, live);
   brandRoutes(app, db, live);
   runRoutes(app, db, live);
+  offlineRoutes(app, db);
   userRoutes(app, db, live);
   transferRoutes(app, db);
   participantRoutes(app, db, live, networkKey(config));

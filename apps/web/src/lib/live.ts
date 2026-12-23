@@ -52,6 +52,8 @@ export function useLive<V>(query: string | null): {
   sendInk: (event: InkEvent) => void;
   /** Beamer und Handys: Sichtbarkeit des Fensters bzw. Tabs melden */
   send: (message: DisplayMessage) => void;
+  /** Verbindung sofort neu aufbauen – eine tote bemerkt der Browser sonst teils erst nach Minuten */
+  reconnect: () => void;
   /** Nach dem Ende: Links zum Nachlesen (Folien-Freigabe, Fotoprotokoll ohne Namen) */
   ended: EndedLinks;
 } {
@@ -70,6 +72,8 @@ export function useLive<V>(query: string | null): {
   const [status, setStatus] = useState<LiveStatus>('connecting');
   const [offset, setOffset] = useState(0);
   const attempt = useRef(0);
+  const reconnectRef = useRef<() => void>(() => {});
+  const reconnect = useCallback(() => reconnectRef.current(), []);
 
   useEffect(() => {
     if (!query) return;
@@ -94,6 +98,7 @@ export function useLive<V>(query: string | null): {
         setStatus('open');
       };
       socket.onmessage = (event) => {
+        if (socket !== ws) return; // durch `reconnect` ersetzt
         const msg = JSON.parse(event.data as string) as ServerMessage;
         if (msg.type === 'view') {
           setOffset(msg.view.serverTime - Date.now());
@@ -134,6 +139,15 @@ export function useLive<V>(query: string | null): {
       }
     };
 
+    reconnectRef.current = () => {
+      if (stopped || ws?.readyState === WebSocket.CONNECTING) return;
+      window.clearTimeout(timer);
+      attempt.current = 0;
+      const old = ws;
+      connect();
+      old?.close();
+    };
+
     setStatus('connecting');
     // Verzögert, damit ein sofortiges Aufräumen (React StrictMode) keine halb offene Verbindung hinterlässt.
     timer = window.setTimeout(connect, 0);
@@ -147,7 +161,7 @@ export function useLive<V>(query: string | null): {
     };
   }, [query]);
 
-  return { view, status, offset, ink, sendInk, send, ended };
+  return { view, status, offset, ink, sendInk, send, reconnect, ended };
 }
 
 /** Restzeit bis zu einem Server-Zeitpunkt, sekündlich aktualisiert. */

@@ -35,6 +35,7 @@ export * from './slideGoals.ts';
 export * from './sections.ts';
 export * from './addin.ts';
 export * from './skipped.ts';
+export * from './offline.ts';
 export * from './syncEntries.ts';
 export * from './downloads.ts';
 export * from './presentationList.ts';

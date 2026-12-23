@@ -117,7 +117,13 @@ export function QrCode({ text, size, className }: { text: string; size?: number;
   );
 }
 
-export function ConnectionBadge({ status }: { status: LiveStatus }) {
+export function ConnectionBadge({ status, offline = false }: { status: LiveStatus; offline?: boolean }) {
+  if (offline)
+    return (
+      <div className="connection-badge" role="status">
+        <span className="dot dot-live" /> Offline – Blättern geht weiter
+      </div>
+    );
   if (status === 'open') return null;
   const text =
     status === 'connecting'

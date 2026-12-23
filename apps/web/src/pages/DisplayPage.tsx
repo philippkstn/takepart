@@ -7,9 +7,9 @@ import { CountdownPopup } from '../components/CountdownPopup.tsx';
 import { InkOverlay } from '../components/Ink.tsx';
 import { Stage } from '../components/Stage.tsx';
 import { ConnectionBadge, FullScreenSpinner } from '../components/ui.tsx';
-import { api } from '../lib/api.ts';
 import { playEnd, playWarning, useCountdownMoments, useCountdownSounds } from '../lib/countdownSound.ts';
 import { useLive } from '../lib/live.ts';
+import { useOfflineDisplay } from '../lib/offlineDisplay.ts';
 import { usePresenterKeys } from '../lib/presenterKeys.ts';
 import { PresenterKeysHelp } from '../components/PresenterKeysHelp.tsx';
 import { HiresSlides, useHiresDecision, usePreload } from '../lib/slideImage.ts';
@@ -24,7 +24,9 @@ import './display.css';
  */
 export default function DisplayPage() {
   const { token = '' } = useParams();
-  const { view, status, offset, ink, send } = useLive<DisplayView>(`display=${encodeURIComponent(token)}`);
+  const { view: live, status, offset, ink, send, reconnect } = useLive<DisplayView>(`display=${encodeURIComponent(token)}`);
+  // Netzausfall: Das Steuerpult im selben Browser liefert die Ansicht, bis der Server wieder da ist
+  const { view, bridged, send: sendCommand } = useOfflineDisplay(live, reconnect);
   const wasHidden = useVisibilityReport(status === 'open', send);
   const auth = useQuery({ queryKey: ['auth'], queryFn: authStatus });
   const isHost = !!auth.data?.loggedIn;
@@ -65,25 +67,15 @@ export default function DisplayPage() {
   }, []);
 
   // Angemeldet: Tasten und Presenter steuern die Präsentation direkt von hier
-  const keys = usePresenterKeys(
-    isHost && runId
-      ? (cmd) =>
-          api(`/api/runs/${runId}/command`, { body: cmd }).then(
-            () => true,
-            () => false,
-          )
-      : null,
-    view,
-    (e) => {
-      // F bzw. die „Präsentation starten“-Taste vieler Presenter (F5): Vollbild
-      if (e.key === 'f' || e.key === 'F' || e.key === 'F5') {
-        e.preventDefault();
-        toggleFullscreen();
-        return true;
-      }
-      return false;
-    },
-  );
+  const keys = usePresenterKeys(isHost && runId ? sendCommand : null, view, (e) => {
+    // F bzw. die „Präsentation starten“-Taste vieler Presenter (F5): Vollbild
+    if (e.key === 'f' || e.key === 'F' || e.key === 'F5') {
+      e.preventDefault();
+      toggleFullscreen();
+      return true;
+    }
+    return false;
+  });
 
   if (status === 'rejected') {
     return (
@@ -107,7 +99,8 @@ export default function DisplayPage() {
   if (!view) return <FullScreenSpinner />;
 
   return (
-    <HiresSlides.Provider value={hires}>
+    // Offline das normale Bild: Nur das liegt für alle Folien im Browser-Cache (vom Steuerpult geladen)
+    <HiresSlides.Provider value={hires && !bridged}>
       <div className={`display-page ${idle ? 'is-idle' : ''}`}>
         {/* Feste 16:9-Bühne: Laserpointer und Zeichnungen liegen so exakt wie im Steuerpult */}
         <div className="display-box">
@@ -116,7 +109,7 @@ export default function DisplayPage() {
             offset={offset}
             overlay={
               <>
-                <InkOverlay ink={ink} />
+                {!bridged && <InkOverlay ink={ink} />}
                 <CountdownPopup countdown={view.countdown} offset={offset} />
               </>
             }
@@ -135,7 +128,8 @@ export default function DisplayPage() {
             </button>
           </div>
         )}
-        <ConnectionBadge status={status} />
+        {/* Läuft der Vortrag offline weiter, bleibt der Beamer ruhig */}
+        {!bridged && <ConnectionBadge status={status} />}
         {/* Tastenübersicht nur für die angemeldete Moderation (dieses Fenster, nicht der Zustand der Durchführung) */}
         {isHost && keys.help && <PresenterKeysHelp onClose={keys.closeHelp} />}
         {(view.countdown || view.pause) && sound.locked && (
