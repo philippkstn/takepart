@@ -43,6 +43,7 @@ import {
   navigate,
   navStamp,
   resumeDecision,
+  countdownStatus,
   assignmentAt,
   taskSummary,
 } from '@slides/shared';
@@ -182,7 +183,9 @@ export function applyCommand(
       if (s.picker?.shown) s.picker = { ...s.picker, shown: false };
       // Reihum: Folienwechsel blendet die Liste aus; wer dran ist, bleibt (kurz zurückblättern verliert nichts)
       if (s.turns?.shown) s.turns = { ...s.turns, shown: false };
-      // Countdown beim Betreten neu starten; beim Verlassen läuft er weiter
+      // Abgelaufener Countdown: mit dem Folienwechsel weg, wie „Timer aus“ – ein laufender läuft weiter
+      if (s.countdown && countdownStatus(s.countdown, now).done) s.countdown = null;
+      // Countdown beim Betreten neu starten
       const plan = schedule.get(slideId);
       if (plan?.autoCountdown && !s.autoCountdownOff) {
         const countdown = scheduleCountdown(plan, now, slideId);

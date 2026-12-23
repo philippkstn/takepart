@@ -1,5 +1,6 @@
 import {
   assetUrl,
+  countdownStatus,
   isNavCommand,
   navDeckOf,
   navigate,
@@ -27,6 +28,8 @@ const stamp = () => ({ tab: editClientId, n: ++counter });
 interface Session {
   path: OfflinePath;
   blank: HostView['blank'];
+  /** Abgelaufener Countdown, den ein Folienwechsel weggeräumt hat (wie auf dem Server) */
+  countdownOver: boolean;
   /** Zählt lokale Befehle; bestätigt ist die Übernahme erst, wenn seit dem Senden keiner dazukam */
   rev: number;
   acked: { rev: number; n: number } | null;
@@ -41,6 +44,8 @@ interface Session {
 export function useOfflineControl(
   runId: number,
   live: HostView | null,
+  /** Serverzeit minus Browserzeit */
+  offset: number,
   ended: boolean,
   reconnect: () => void,
   onError: (message: string) => void,
@@ -53,8 +58,8 @@ export function useOfflineControl(
   const session = useRef<Session | null>(null);
   const resuming = useRef(false);
   const retry = useRef<number | undefined>(undefined);
-  const latest = useRef({ live, deck, reconnect, onError });
-  latest.current = { live, deck, reconnect, onError };
+  const latest = useRef({ live, offset, deck, reconnect, onError });
+  latest.current = { live, offset, deck, reconnect, onError };
 
   const path = `/api/runs/${runId}/command`;
 
@@ -115,12 +120,15 @@ export function useOfflineControl(
       const s = (session.current ??= {
         path: new OfflinePath({ slideId: live.slide?.id ?? null, build: live.slide ? (live.state.build?.[live.slide.id] ?? 0) : 0 }),
         blank: live.blank,
+        countdownOver: false,
         rev: 0,
         acked: null,
       });
       if (cmd.action === 'blank') s.blank = cmd.mode;
       else {
         const at = navigate(s.path.at, cmd, navDeckOf(deck));
+        if (at && at.slideId !== s.path.at.slideId && live.countdown)
+          s.countdownOver ||= countdownStatus(live.countdown, Date.now() + latest.current.offset).done;
         if (at) s.path.visit(at);
         s.blank = null;
       }
@@ -221,7 +229,16 @@ export function useOfflineControl(
   const s = session.current;
   const view = useMemo(
     () =>
-      s && live && deck ? offlineView(live, known.current.get(s.path.at.slideId ?? -1), deck, s.path.at, s.blank, s.path.moved) : live,
+      s && live && deck
+        ? offlineView(
+            s.countdownOver ? { ...live, countdown: null } : live,
+            known.current.get(s.path.at.slideId ?? -1),
+            deck,
+            s.path.at,
+            s.blank,
+            s.path.moved,
+          )
+        : live,
     // `s` ist veränderlich – `rev` zählt jede Änderung
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [live, deck, s, s?.rev],

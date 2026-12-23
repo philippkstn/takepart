@@ -134,6 +134,7 @@ export default function ControlPage() {
   const { view, offline, send, images, beamerHere } = useOfflineControl(
     runId,
     live,
+    offset,
     status === 'ended' || !!live?.run.ended,
     reconnect,
     (m) => toast(m, 'error'),
