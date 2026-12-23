@@ -433,6 +433,9 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
   // Rotation: Die Station wechselt mit der Unteraufgabe (abgeleitet aus dem Countdown)
   const step = useTaskStep(slide.id, view.countdown, offset);
   const showGroups = groups.length > 0 && (groupTasks.length > 0 || view.taskGroups != null);
+  // „Fertig“ erst, wenn jemand fertig ist – bis dahin gehört die Breite den Unteraufgaben
+  const anyFinished = progress !== null && progress.finished.length + progress.finishedUnnamed > 0;
+  const side = showGroups || anyFinished;
   return (
     <>
       <div className="row-between stage-head-row">
@@ -444,9 +447,9 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
       </div>
       {/* Unteraufgaben stehen fest; nur die rechte Spalte (Gruppen, Namen) scrollt bei Überlänge */}
       <div className="stage-results tasks-stage">
-        <div className="tasks-stage-columns">
+        <div className={`tasks-stage-columns ${side ? '' : 'is-solo'}`}>
           <TaskSteps slideId={slide.id} steps={steps} countdown={view.countdown} offset={offset} counts={progress?.steps} follow />
-          {(showGroups || progress) && (
+          {side && (
             <ScrollingResults key={slide.id} className="tasks-stage-side">
               {showGroups ? (
                 <ul className="task-groups">

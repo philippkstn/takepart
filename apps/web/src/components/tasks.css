@@ -76,10 +76,26 @@
   grid-template-rows: minmax(0, 1fr);
   gap: 1.6em;
   align-items: start;
+  /* Rechte Spalte schiebt sich auf, sobald die erste Person fertig ist */
+  transition:
+    grid-template-columns 500ms var(--ease),
+    column-gap 500ms var(--ease);
 }
-.tasks-stage-columns > :only-child {
-  grid-column: 1 / -1;
+/* Noch keine rechte Spalte: gleich viele Spalten, damit der Wechsel gleiten kann */
+.tasks-stage-columns.is-solo {
+  grid-template-columns: minmax(0, 1fr) minmax(0em, 0fr);
+  column-gap: 0;
+}
+.tasks-stage-columns.is-solo > .task-steps {
   max-width: 46em;
+}
+.tasks-stage-side > .task-finished {
+  animation: task-finished-in 400ms var(--ease) 200ms both;
+}
+@keyframes task-finished-in {
+  from {
+    opacity: 0;
+  }
 }
 .task-steps.is-follow {
   max-height: 100%;
@@ -172,8 +188,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .task-steps li {
+  .task-steps li,
+  .tasks-stage-columns {
     transition: none;
+  }
+  .tasks-stage-side > .task-finished {
+    animation: none;
   }
 }
 
