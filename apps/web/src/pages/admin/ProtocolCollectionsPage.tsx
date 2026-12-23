@@ -1,34 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, ExternalLink, Link2, Link2Off, Pencil, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 import { BusyIcon, FullScreenSpinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
+import { dateInput, defaultExpiry, endOfDay, type Collection, type PickableRun } from '../../lib/protocolCollections.ts';
 import { useEscape } from '../../lib/useEscape.ts';
 import '../../components/protocol/protocol-extra.css';
-
-/** Beendete Durchführung zur Auswahl (`GET /api/protocol-runs`) */
-interface PickableRun {
-  id: number;
-  presentationId: number;
-  title: string;
-  startedAt: string;
-  endedAt: string;
-  participants: number;
-}
-
-/** Sammel-Link (`GET /api/protocol-collections`) */
-interface Collection {
-  id: number;
-  title: string;
-  url: string;
-  names: boolean;
-  slides: boolean;
-  files: boolean;
-  expiresAt: string | null;
-  runIds: number[];
-}
 
 interface Draft {
   title: string;
@@ -40,15 +19,6 @@ interface Draft {
   expiry: string | null;
 }
 
-const DEFAULT_EXPIRY_DAYS = 30;
-
-function dateInput(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-const endOfDay = (date: string) => new Date(`${date}T23:59:59.999`).toISOString();
-
 /** Datum mit Uhrzeit – mehrere Durchführungen am selben Tag bleiben unterscheidbar */
 const runDate = (iso: string) => {
   const d = new Date(iso);
@@ -56,11 +26,7 @@ const runDate = (iso: string) => {
 };
 
 /** Umlaute und Groß/klein egal */
-const fold = (s: string) =>
-  s
-    .toLocaleLowerCase('de')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '');
+const fold = (s: string) => s.toLocaleLowerCase('de').normalize('NFD').replace(/\p{M}/gu, '');
 
 /**
  * Sammel-Links fürs Fotoprotokoll: ein Link für mehrere Durchführungen (auch aus verschiedenen
@@ -75,6 +41,33 @@ export default function ProtocolCollectionsPage() {
   const collections = useQuery({ queryKey: ['protocol-collections'], queryFn: () => api<Collection[]>('/api/protocol-collections') });
   const runs = useQuery({ queryKey: ['protocol-runs'], queryFn: () => api<PickableRun[]>('/api/protocol-runs') });
   const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null);
+
+  const byId = useMemo(() => new Map((runs.data ?? []).map((r) => [r.id, r])), [runs.data]);
+  const edit = useCallback(
+    (c: Collection) =>
+      setEditing({
+        id: c.id,
+        draft: {
+          title: c.title,
+          runIds: c.runIds.filter((id) => byId.has(id)),
+          withoutNames: !c.names,
+          slides: c.slides,
+          files: c.files,
+          expiry: c.expiresAt ? dateInput(new Date(c.expiresAt)) : null,
+        },
+      }),
+    [byId],
+  );
+
+  // Aus der Präsentationsliste („Teilen“ → „Anpassen“): `?link=<Sammel-Link>` öffnet ihn zum Bearbeiten
+  const open = Number(params.get('link'));
+  useEffect(() => {
+    // Auf frische Daten warten – der Link ist womöglich gerade erst entstanden
+    if (!open || !runs.data || !collections.data || collections.isFetching) return;
+    const found = collections.data.find((c) => c.id === open);
+    if (found) edit(found);
+    setParams({}, { replace: true });
+  }, [open, runs.data, collections.data, collections.isFetching, edit, setParams]);
 
   // Aus dem Archiv: `?neu=<Durchführung>` öffnet den Dialog mit dieser Durchführung
   const preselect = Number(params.get('neu'));
@@ -104,7 +97,6 @@ export default function ProtocolCollectionsPage() {
   };
 
   if (collections.isLoading || runs.isLoading) return <FullScreenSpinner />;
-  const byId = new Map((runs.data ?? []).map((r) => [r.id, r]));
 
   return (
     <main className="page stack">
@@ -144,24 +136,7 @@ export default function ProtocolCollectionsPage() {
                         : ''}
                     </span>
                   </div>
-                  <button
-                    className="icon-btn"
-                    aria-label={`„${c.title}“ bearbeiten`}
-                    title="Bearbeiten"
-                    onClick={() =>
-                      setEditing({
-                        id: c.id,
-                        draft: {
-                          title: c.title,
-                          runIds: c.runIds.filter((id) => byId.has(id)),
-                          withoutNames: !c.names,
-                          slides: c.slides,
-                          files: c.files,
-                          expiry: c.expiresAt ? dateInput(new Date(c.expiresAt)) : null,
-                        },
-                      })
-                    }
-                  >
+                  <button className="icon-btn" aria-label={`„${c.title}“ bearbeiten`} title="Bearbeiten" onClick={() => edit(c)}>
                     <Pencil />
                   </button>
                 </div>
@@ -228,7 +203,7 @@ function newDraft(runIds: number[], title: string): Draft {
     withoutNames: false,
     slides: false,
     files: false,
-    expiry: dateInput(new Date(Date.now() + DEFAULT_EXPIRY_DAYS * 86_400_000)),
+    expiry: defaultExpiry(),
   };
 }
 
@@ -401,9 +376,7 @@ function CollectionDialog({
               <input
                 type="checkbox"
                 checked={draft.expiry !== null}
-                onChange={(e) =>
-                  set({ expiry: e.target.checked ? dateInput(new Date(Date.now() + DEFAULT_EXPIRY_DAYS * 86_400_000)) : null })
-                }
+                onChange={(e) => set({ expiry: e.target.checked ? defaultExpiry() : null })}
               />
               Link läuft automatisch ab am
             </label>

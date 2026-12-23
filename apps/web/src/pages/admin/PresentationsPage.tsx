@@ -26,6 +26,7 @@ import {
   Radio,
   RotateCcw,
   Search,
+  Share2,
   Sparkles,
   Trash2,
   Upload,
@@ -38,6 +39,8 @@ import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.ts
 import { downloadFile } from '../../components/admin/DownloadButton.tsx';
 import { BusyIcon, formatCode, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage, isUndeliverable } from '../../lib/api.ts';
+import { copyWhenReady } from '../../lib/clipboard.ts';
+import { shareLastRun } from '../../lib/protocolCollections.ts';
 import { FAIL_OFFLINE, getPack, startLocal, syncNotes, syncPacks, useSavedState } from '../../lib/offlineStore.ts';
 import { useOfflineWhen, useRequireHost } from './AdminLayout.tsx';
 import { OfflineHome } from './OfflinePages.tsx';
@@ -195,6 +198,26 @@ function PresentationList() {
     },
     onError: (err) => toast(errorMessage(err), 'error'),
   });
+  /** „Teilen“: Sammel-Link fürs Fotoprotokoll der letzten Durchführung – erzeugen und gleich kopieren */
+  const share = useMutation({
+    mutationFn: async (id: number) => {
+      const link = shareLastRun(id);
+      // Gleich im Klick beginnen: Safari erlaubt das Kopieren später nicht mehr
+      const copied = copyWhenReady(link.then((c) => c && `${location.origin}${c.url}`));
+      return { link: await link, copied: await copied };
+    },
+    onSuccess: ({ link, copied }) => {
+      if (!link) return toast('Noch keine beendete Durchführung – erst danach gibt es ein Fotoprotokoll zum Teilen', 'error');
+      void queryClient.invalidateQueries({ queryKey: ['protocol-collections'] });
+      const until = link.expiresAt ? `, gültig bis ${new Date(link.expiresAt).toLocaleDateString('de-DE')}` : '';
+      toast(
+        `${copied ? 'Link zum Fotoprotokoll kopiert' : 'Link zum Fotoprotokoll erzeugt'} (${link.names ? 'mit' : 'ohne'} Namen${until})`,
+        'info',
+        { label: copied ? 'Anpassen' : 'Anzeigen', run: () => navigate(`/admin/protokolle${copied ? `?link=${link.id}` : ''}`) },
+      );
+    },
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
   /** Geteilte Präsentation abgeben */
   const leave = useMutation({
     mutationFn: (id: number) => api(`/api/presentations/${id}/shares/me`, { method: 'DELETE' }),
@@ -223,6 +246,7 @@ function PresentationList() {
     (duplicate.isPending && duplicate.variables === id) ||
     (remove.isPending && remove.variables?.id === id) ||
     (archive.isPending && archive.variables?.item.id === id) ||
+    (share.isPending && share.variables === id) ||
     (leave.isPending && leave.variables === id);
 
   const all = list.data ?? [];
@@ -449,6 +473,17 @@ function PresentationList() {
             },
             ...(can(menuItem.role, 'duplicate')
               ? [{ label: 'Duplizieren', icon: <Copy />, run: () => duplicate.mutate(menuItem.id) }]
+              : []),
+            ...(can(menuItem.role, 'host')
+              ? [
+                  {
+                    label: 'Teilen',
+                    icon: <Share2 />,
+                    // Die laufende zählt nicht – geteilt wird die letzte beendete
+                    disabled: menuItem.runs - (menuItem.liveRun ? 1 : 0) < 1,
+                    run: () => share.mutate(menuItem.id),
+                  },
+                ]
               : []),
             ...(can(menuItem.role, 'edit') ? [{ label: 'Exportieren', icon: <Upload />, run: () => void exportFile(menuItem.id) }] : []),
             menuItem.archived

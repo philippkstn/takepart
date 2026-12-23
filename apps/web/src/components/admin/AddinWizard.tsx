@@ -1,4 +1,5 @@
 import type { AddinLink } from '@slides/shared';
+import { copyWhenReady } from '../../lib/clipboard.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Download, Plus, RefreshCw, Unlink, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -23,26 +24,6 @@ const STEPS: { key: Exclude<Step, 'overview'>; label: string }[] = [
   { key: 'install', label: 'Add-in installieren' },
   { key: 'code', label: 'Verbinden' },
 ];
-
-/**
- * Code in die Zwischenablage – noch im Klick aufrufen, auch wenn der Code erst kommt:
- * Safari erlaubt das Schreiben nur in der Nutzeraktion, ein `ClipboardItem` mit Promise
- * hält sie offen. Ohne Unterstützung danach mit `writeText` (klappt in Chrome meist noch).
- */
-function copyWhenReady(code: Promise<string | null>): Promise<boolean> {
-  const text = code.then((c) => {
-    if (!c) throw new Error('kein Code');
-    return c;
-  });
-  const write =
-    typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write
-      ? navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((c) => new Blob([c], { type: 'text/plain' })) })])
-      : text.then((c) => navigator.clipboard.writeText(c));
-  return write.then(
-    () => true,
-    () => false,
-  );
-}
 
 const IS_MAC = /Mac/.test(navigator.userAgent);
 const PASTE = IS_MAC ? '⌘V' : 'Strg+V';
