@@ -68,8 +68,8 @@ export async function api<T = unknown>(
   return data as T;
 }
 
-/** Kam nicht beim Server an (kein Netz, Zeitgrenze) oder der Server startet gerade neu */
-export const isUndeliverable = (err: unknown) => err instanceof ApiError && [0, 502, 503, 504].includes(err.status);
+/** Kam nicht beim Server an (kein Netz, Zeitgrenze) oder der Server startet gerade neu (52x: Cloudflare erreicht ihn nicht) */
+export const isUndeliverable = (err: unknown) => err instanceof ApiError && (err.status === 0 || err.status >= 502);
 
 function safeJson(text: string): unknown {
   try {

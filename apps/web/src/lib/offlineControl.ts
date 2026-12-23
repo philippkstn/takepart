@@ -353,7 +353,7 @@ export function useOfflineControl({
   const presentationId = live?.presentationId;
   useEffect(() => {
     if (!deckKey || presentationId === undefined) return;
-    const timer = window.setTimeout(() => void savePack(presentationId), 3000);
+    const timer = window.setTimeout(() => savePack(presentationId, true), 1000);
     return () => window.clearTimeout(timer);
   }, [deckKey, presentationId]);
   const images = useDeckImages(deck, base?.slideIndex ?? 0);

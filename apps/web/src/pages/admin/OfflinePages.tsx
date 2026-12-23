@@ -96,6 +96,7 @@ export function OfflineHome() {
 export function OfflinePresentation({ id }: { id: number }) {
   const [pack, setPack] = useState<OfflinePack | null | undefined>(undefined);
   const [selected, setSelected] = useState<number | null>(null);
+  const incomplete = useOfflinePacks()?.some((e) => e.id === id && !e.complete);
   useEffect(() => {
     void getPack(id).then((p) => {
       setPack(p);
@@ -132,7 +133,10 @@ export function OfflinePresentation({ id }: { id: number }) {
         </div>
       </div>
       <p className="muted row" role="status">
-        <CloudOff size={18} aria-hidden /> Keine Verbindung. Du kannst die Folien ansehen und starten, bearbeiten geht erst wieder mit Netz.
+        <CloudOff size={18} aria-hidden />
+        {incomplete
+          ? 'Keine Verbindung. Einige Bilder fehlen, weil das Netz weg war, bevor alles gespeichert war.'
+          : 'Keine Verbindung. Du kannst die Folien ansehen und starten, bearbeiten geht erst wieder mit Netz.'}
       </p>
       <div className="offline-pres-grid">
         <ol className="offline-pres-list">

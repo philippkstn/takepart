@@ -9,7 +9,8 @@ const OFFLINE = `<!doctype html><html lang="de"><head><meta charset="utf-8"><met
 @media (prefers-color-scheme:dark){body{background:#111315;color:#eceae6}}main{max-width:22rem;padding:24px;text-align:center}h1{font-size:1.3rem}p{opacity:.75;line-height:1.5}
 button{margin-top:12px;padding:10px 18px;border-radius:8px;border:0;background:#cc4521;color:#fff;font:inherit;font-weight:600;cursor:pointer}</style></head>
 <body><main><h1>Keine Verbindung</h1><p>Diese Seite braucht eine Internetverbindung. Sobald du wieder online bist, geht es weiter.</p>
-<button onclick="location.reload()">Erneut versuchen</button></main></body></html>`;
+<button onclick="location.reload()">Erneut versuchen</button><!--saved--></main></body></html>`;
+const SAVED_LINK = '<p><a href="/admin" style="color:inherit">Gespeicherte Präsentationen öffnen</a></p>';
 
 /** Langsamer als so gilt das Netz beim Öffnen einer Seite als weg – aber nur, wenn das Programm gespeichert ist */
 const PAGE_TIMEOUT_MS = 4000;
@@ -40,11 +41,20 @@ async function shell() {
   return null;
 }
 
+/** Seite, die es ohne Netz nicht gibt: Sind hier Präsentationen gespeichert, führt die Startseite gleich dorthin */
+async function unavailable(url) {
+  const saved = (await caches.has('takepart-images')) && !!(await shell());
+  if (saved && url.pathname === '/') return Response.redirect('/admin', 302);
+  return new Response(OFFLINE.replace('<!--saved-->', saved ? SAVED_LINK : ''), {
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  });
+}
+
 async function page(request, url) {
   const app = /^\/(admin|d|login)(\/|$)/.test(url.pathname) ? await shell() : null;
   const online = fetch(request);
-  if (!app) return online.catch(() => new Response(OFFLINE, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+  if (!app) return online.catch(() => unavailable(url));
   const late = new Promise((resolve) => setTimeout(() => resolve(null), PAGE_TIMEOUT_MS));
   const res = await Promise.race([online, late]).catch(() => null);
-  return res && ![502, 503, 504].includes(res.status) ? res : app;
+  return res && res.status < 502 ? res : app;
 }

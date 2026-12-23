@@ -1,6 +1,6 @@
 import { assetThumbUrl, assetUrl, coldStart, newNote, type OfflineNote, type OfflinePack } from '@slides/shared';
 import { useSyncExternalStore } from 'react';
-import { api, ApiError, authRequest } from './api.ts';
+import { api, ApiError, authRequest, isUndeliverable } from './api.ts';
 import type { Account, AuthStatus } from './passkey.ts';
 
 /**
@@ -38,8 +38,7 @@ export async function withRememberedAccount(load: (timeout?: number) => Promise<
     }
     return status;
   } catch (err) {
-    if (known && err instanceof ApiError && [0, 502, 503, 504].includes(err.status))
-      return { loggedIn: true, account: known, setupNeeded: false, setupPossible: false, offline: true };
+    if (known && isUndeliverable(err)) return { loggedIn: true, account: known, setupNeeded: false, setupPossible: false, offline: true };
     throw err;
   }
 }
@@ -89,18 +88,21 @@ let saved: StoredPack[] | null = null;
 const listeners = new Set<() => void>();
 async function changed() {
   saved = (await allPacks()).sort((a, b) => b.pack.updatedAt.localeCompare(a.pack.updatedAt));
+  notify();
+}
+function notify() {
   for (const l of listeners) l();
+}
+function subscribe(l: () => void) {
+  listeners.add(l);
+  if (saved === null) void changed();
+  return () => {
+    listeners.delete(l);
+  };
 }
 /** Alle gespeicherten Präsentationen, zuletzt geänderte zuerst; `null`, solange gelesen wird */
 export function useOfflinePacks(): StoredPack[] | null {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      if (saved === null) void changed();
-      return () => listeners.delete(l);
-    },
-    () => saved,
-  );
+  return useSyncExternalStore(subscribe, () => saved);
 }
 
 /* ── Bilder ── */
@@ -114,13 +116,11 @@ export function packImages(pack: Pick<OfflinePack, 'deck'> & { view?: OfflinePac
       ...(logo ? [logo] : []),
       ...pack.deck.slides.flatMap(({ slide }) =>
         slide.type === 'image'
-          ? [
-              assetUrl(slide.config.asset),
-              assetThumbUrl(slide.config.asset),
-              ...(slide.config.builds?.startImage ? [assetUrl(slide.config.builds.startImage)] : []),
-            ]
+          ? [assetUrl(slide.config.asset), ...(slide.config.builds?.startImage ? [assetUrl(slide.config.builds.startImage)] : [])]
           : [],
       ),
+      // Miniaturen zuletzt: Bricht das Laden ab, zählen die Folien selbst
+      ...pack.deck.slides.flatMap(({ slide }) => (slide.type === 'image' ? [assetThumbUrl(slide.config.asset)] : [])),
     ]),
   ];
 }
@@ -136,6 +136,8 @@ export async function keepImage(url: string): Promise<boolean> {
     const cache = await caches.open(IMAGE_CACHE);
     if (await cache.match(url)) return true;
     const res = await fetch(url, { priority: 'low' });
+    // Gelöscht: Es gibt nichts zu speichern, weitere Versuche änderten daran nichts
+    if (res.status === 404) return true;
     if (!res.ok) return false;
     await cache.put(url, res);
     return true;
@@ -144,9 +146,10 @@ export async function keepImage(url: string): Promise<boolean> {
   }
 }
 
-async function pruneImages() {
+/** Bilder löschen, die keine gespeicherte Präsentation mehr braucht (`also`: wird gerade geladen) */
+async function pruneImages(also: string[] = []) {
   if (!hasCaches) return;
-  const used = new Set((await allPacks()).flatMap((e) => packImages(e.pack)));
+  const used = new Set([...also, ...(await allPacks()).flatMap((e) => packImages(e.pack))]);
   const cache = await caches.open(IMAGE_CACHE);
   for (const request of await cache.keys()) {
     const { pathname, search } = new URL(request.url);
@@ -169,37 +172,117 @@ export function sparingData(): boolean {
   return !!net?.saveData || small || (!!net?.effectiveType && net.effectiveType !== '4g');
 }
 
-let queue: Promise<unknown> = Promise.resolve();
-const waiting = new Set<number>();
+/** So viele Bilder lädt der Browser gleichzeitig */
+const PARALLEL_IMAGES = 4;
+const RETRY_MS = 30_000;
+/** So oft von selbst (z. B. Speicher voll) – danach erst, wenn das Netz wiederkommt oder man die Seite neu öffnet */
+const MAX_RETRIES = 5;
 
-/** Präsentation für den Start ohne Netz speichern bzw. auffrischen (nacheinander, im Hintergrund) */
-export function savePack(id: number): Promise<void> {
-  if (waiting.has(id)) return Promise.resolve();
-  waiting.add(id);
-  const job = queue.then(async () => {
-    waiting.delete(id);
+/** Wird gerade gespeichert: Bilder geladen/gesamt je Präsentation */
+let progress: { id: number; done: number; total: number } | null = null;
+const queue: number[] = [];
+let working = false;
+/** Abgebrochen (kein Netz): geht weiter, sobald der Browser wieder online ist, sonst nach RETRY_MS */
+const unfinished = new Set<number>();
+let retryTimer: number | undefined;
+let retries = 0;
+
+function resumeUnfinished() {
+  window.clearTimeout(retryTimer);
+  const ids = [...unfinished];
+  unfinished.clear();
+  for (const id of ids) savePack(id);
+}
+window.addEventListener('online', () => {
+  retries = 0;
+  resumeUnfinished();
+});
+
+/**
+ * Präsentation für den Start ohne Netz speichern bzw. auffrischen – im Hintergrund, eine nach der anderen.
+ * `first`: vor allen wartenden (die gerade geöffnete).
+ */
+export function savePack(id: number, first = false) {
+  const at = queue.indexOf(id);
+  if (at >= 0 && !first) return;
+  if (at >= 0) queue.splice(at, 1);
+  if (first) queue.unshift(id);
+  else queue.push(id);
+  if (!working) void work();
+}
+
+async function work() {
+  working = true;
+  for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
     try {
-      const pack = await api<OfflinePack>(`/api/presentations/${id}/offline`);
-      const entry: StoredPack = { id, pack, savedAt: Date.now(), complete: false };
-      await store('readwrite', (s) => s.put(entry));
-      await changed();
-      let complete = true;
-      for (const url of packImages(pack)) complete = (await keepImage(url)) && complete;
-      // Inzwischen abgemeldet oder entfernt: nicht wieder anlegen
-      if (!(await store<StoredPack | undefined>('readonly', (s) => s.get(id)))) return;
-      await store('readwrite', (s) => s.put({ ...entry, complete }));
-      const extra = (await allPacks()).sort((a, b) => b.savedAt - a.savedAt).slice(MAX_PACKS);
-      for (const e of extra) await store('readwrite', (s) => s.delete(e.id));
-      await pruneImages();
-      await changed();
+      if (!(await download(id))) unfinished.add(id);
     } catch (err) {
       // Gelöscht oder nicht mehr geteilt
       if (err instanceof ApiError && (err.status === 404 || err.status === 403)) await dropPacks([id]);
-      // sonst: kein Netz oder kein Speicher – beim nächsten Mal
+      else if (isUndeliverable(err)) unfinished.add(id);
+      // sonst: abgemeldet oder kein Speicher – beim nächsten Mal
     }
-  });
-  queue = job;
-  return job;
+    progress = null;
+    await changed();
+  }
+  working = false;
+  window.clearTimeout(retryTimer);
+  if (unfinished.size === 0) retries = 0;
+  else if (retries++ < MAX_RETRIES) retryTimer = window.setTimeout(resumeUnfinished, RETRY_MS);
+}
+
+/**
+ * Eine vollständig gespeicherte Fassung bleibt, bis die neue samt allen Bildern da ist – sonst stünde man bei
+ * einem Netzausfall kurz nach einer Änderung ohne Folien da. `false` = Netz weg, später weiter.
+ */
+async function download(id: number): Promise<boolean> {
+  const pack = await api<OfflinePack>(`/api/presentations/${id}/offline`);
+  const entry: StoredPack = { id, pack, savedAt: Date.now(), complete: false };
+  const before = await store<StoredPack | undefined>('readonly', (s) => s.get(id));
+  if (!before?.complete) await store('readwrite', (s) => s.put(entry));
+  const urls = packImages(pack);
+  // Auch ohne Bilder anlegen: Daran erkennt `public/sw.js`, dass hier Präsentationen liegen
+  if (hasCaches) await caches.open(IMAGE_CACHE);
+  await pruneImages(urls);
+  progress = { id, done: 0, total: urls.length };
+  await changed();
+
+  const open = [...urls];
+  let failed = false;
+  let lost = false;
+  const load = async () => {
+    for (let url = open.shift(); url !== undefined && !lost; url = open.shift()) {
+      if (!(await keepImage(url))) {
+        failed = true;
+        lost ||= !navigator.onLine;
+      } else if (progress) {
+        progress = { ...progress, done: progress.done + 1 };
+        notify();
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: PARALLEL_IMAGES }, load));
+
+  // Inzwischen abgemeldet: nicht wieder anlegen
+  if (before || (await store<StoredPack | undefined>('readonly', (s) => s.get(id)))) {
+    if (rememberedAccount() === null) return true;
+    if (!failed) await store('readwrite', (s) => s.put({ ...entry, complete: true }));
+  }
+  if (failed) return false;
+  const extra = (await allPacks()).sort((a, b) => b.savedAt - a.savedAt).slice(MAX_PACKS);
+  for (const e of extra) await store('readwrite', (s) => s.delete(e.id));
+  await pruneImages();
+  return true;
+}
+
+/** Stand für die Oberfläche: gespeichert, wird gerade geladen (mit Fortschritt) oder noch offen */
+export type SavedState = { ready: true } | { ready: false; done: number; total: number } | null;
+export function useSavedState(id: number, updatedAt: string | undefined): SavedState {
+  const packs = useOfflinePacks();
+  const running = useSyncExternalStore(subscribe, () => progress);
+  if (running?.id === id) return { ready: false, done: running.done, total: running.total };
+  const entry = packs?.find((e) => e.id === id);
+  return entry?.complete && entry.pack.updatedAt === updatedAt ? { ready: true } : null;
 }
 
 async function dropPacks(ids: number[]) {
@@ -228,7 +311,7 @@ export async function syncPacks(items: { id: number; updatedAt: string; slides: 
     // Unvollständig (Speicher voll, Bild nicht ladbar): nicht bei jedem Öffnen der Liste neu versuchen
     const fresh = entry && Date.now() - entry.savedAt < (entry.complete ? STALE_MS : RETRY_PACK_MS);
     if (fresh && entry.pack.updatedAt === item.updatedAt) continue;
-    void savePack(item.id);
+    savePack(item.id);
   }
 }
 
@@ -348,6 +431,8 @@ async function saveApp() {
 /** Abgemeldet oder anderes Konto: Präsentationen, Bilder und Merkzettel löschen (das Programm enthält nichts Privates) */
 export async function purgeOffline() {
   localStorage.removeItem(ACCOUNT_KEY);
+  queue.length = 0;
+  unfinished.clear();
   for (const key of Object.keys(localStorage)) if (key.startsWith(NOTE_PREFIX)) localStorage.removeItem(key);
   await store('readwrite', (s) => s.clear()).catch(() => undefined);
   if (hasCaches) await caches.delete(IMAGE_CACHE).catch(() => false);

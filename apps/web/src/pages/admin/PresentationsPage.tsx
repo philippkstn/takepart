@@ -14,6 +14,7 @@ import {
   Archive,
   ArchiveRestore,
   CloudCheck,
+  CloudDownload,
   Copy,
   Download,
   Eye,
@@ -37,7 +38,7 @@ import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.ts
 import { downloadFile } from '../../components/admin/DownloadButton.tsx';
 import { BusyIcon, formatCode, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage, isUndeliverable } from '../../lib/api.ts';
-import { FAIL_OFFLINE, getPack, startLocal, syncNotes, syncPacks, useOfflinePacks } from '../../lib/offlineStore.ts';
+import { FAIL_OFFLINE, getPack, startLocal, syncNotes, syncPacks, useSavedState } from '../../lib/offlineStore.ts';
 import { useOfflineWhen, useRequireHost } from './AdminLayout.tsx';
 import { OfflineHome } from './OfflinePages.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
@@ -121,7 +122,6 @@ function PresentationList() {
     const timer = window.setTimeout(() => void syncPacks(items.filter((p) => can(p.role, 'host'))), 2000);
     return () => window.clearTimeout(timer);
   }, [items]);
-  const packs = useOfflinePacks();
   const trash = useQuery({ queryKey: ['presentations', 'trash'], queryFn: () => api<TrashItem[]>('/api/presentations/trash') });
   const [view, setView] = useState<ListView>('current');
   const [search, setSearch] = useState('');
@@ -389,11 +389,7 @@ function PresentationList() {
                     {p.runs} {p.runs === 1 ? 'Durchführung' : 'Durchführungen'}
                   </span>
                   <span>geändert {new Date(p.updatedAt).toLocaleDateString('de-DE')}</span>
-                  {packs?.some((e) => e.id === p.id && e.complete && e.pack.updatedAt === p.updatedAt) && (
-                    <span className="pres-meta-icon" title="Lässt sich in diesem Browser auch ohne Netz öffnen und starten">
-                      <CloudCheck size={14} aria-hidden /> offline bereit
-                    </span>
-                  )}
+                  <SavedMark presentationId={p.id} updatedAt={p.updatedAt} />
                   {p.sharedWith > 0 && (
                     <span className="pres-meta-icon">
                       <Users size={14} aria-hidden /> geteilt mit {p.sharedWith}
@@ -543,5 +539,20 @@ export function RehearsalButton({
       </BusyIcon>{' '}
       {label && (busy ? 'Starte Probelauf …' : 'Probelauf')}
     </button>
+  );
+}
+
+/** Offline gespeichert oder gerade dabei – sonst nichts */
+function SavedMark({ presentationId, updatedAt }: { presentationId: number; updatedAt: string }) {
+  const state = useSavedState(presentationId, updatedAt);
+  if (!state) return null;
+  return state.ready ? (
+    <span className="pres-meta-icon" title="Lässt sich in diesem Browser auch ohne Netz öffnen und starten">
+      <CloudCheck size={14} aria-hidden /> offline bereit
+    </span>
+  ) : (
+    <span className="pres-meta-icon tabular" title="Bleib so lange online, sonst fehlen ohne Netz Bilder">
+      <CloudDownload size={14} aria-hidden /> wird gespeichert {state.done}/{state.total}
+    </span>
   );
 }

@@ -77,6 +77,7 @@ import { api, errorMessage } from '../../lib/api.ts';
 import { needsRefit, refitBuilds } from '../../lib/refitBuilds.ts';
 import { RehearsalButton, useStartRun } from './PresentationsPage.tsx';
 import { useOfflineWhen } from './AdminLayout.tsx';
+import { SavedStatus } from './OfflineStatus.tsx';
 import { OfflinePresentation } from './OfflinePages.tsx';
 import { FAIL_OFFLINE, savePack } from '../../lib/offlineStore.ts';
 import { ShareDialog } from '../../components/admin/ShareDialog.tsx';
@@ -103,6 +104,7 @@ interface Presentation {
   brand: BrandView | null;
   shareSlides: boolean;
   targetMinutes: number | null;
+  updatedAt: string;
   rejoinHint: RejoinHint;
   anonymous: boolean;
   slides: Slide[];
@@ -154,7 +156,7 @@ export default function EditorPage() {
   const hasSlides = (pres.data?.slides.length ?? 0) > 0;
   useEffect(() => {
     if (!hasSlides || !canHost) return;
-    const timer = window.setTimeout(() => void savePack(id), 5000);
+    const timer = window.setTimeout(() => savePack(id, true), 2000);
     return () => window.clearTimeout(timer);
   }, [pres.data, hasSlides, canHost, id]);
   const runs = useQuery({
@@ -560,6 +562,7 @@ export default function EditorPage() {
             if (t && t !== pres.data!.title) rename.mutate(t);
           }}
         />
+        {canHost && slides.length > 0 && <SavedStatus presentationId={id} updatedAt={pres.data.updatedAt} />}
         {plannedSum > 0 && (
           <span className="small muted tabular" title="Summe der geplanten Minuten aller Folien">
             geplant: {plannedSum}
