@@ -1073,6 +1073,34 @@
   columns: var(--stage-cols) auto;
   font-size: calc(0.85em * var(--cols-scale));
 }
+/* Viele Karten (`full`: auch verdichtet mehr, als unter den normalen Kopf passt): der Kopf der Folie macht Platz – Aufgabe weg, Überschrift kleiner.
+   Das Umschalten bewegt `animateDenseSwitch` (lib/denseSwitch.ts); hier keine Übergänge,
+   sonst mäße useDenseGrid Zwischenstände. Die Rangliste hat ihren eigenen Aufbau. */
+.stage-slide:has(.stage-scroll[data-dense='full'] > :not(.leaderboard)) {
+  gap: 0.7em;
+}
+.stage-slide:has(.stage-scroll[data-dense='full'] > :not(.leaderboard)) .stage-title {
+  font-size: 1.2em;
+}
+.stage-slide:has(.stage-scroll[data-dense='full'] > :not(.leaderboard)) .stage-title.is-long {
+  font-size: 1.1em;
+}
+.stage-slide:has(.stage-scroll[data-dense='full'] > :not(.leaderboard)) .stage-title.is-longer {
+  font-size: 0.95em;
+}
+.stage-slide:has(.stage-scroll[data-dense='full'] > :not(.leaderboard)) .stage-task {
+  display: none;
+}
+/* Bisherige Überschrift beim Umschalten (blendet aus) */
+.stage-head-ghost {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+/* Beim Messen zählt das Layout, nicht die gerade laufende Bewegung der Karten */
+.stage-scroll.is-measuring :is(.stage-post, .board-card, .cluster-group, .feedback-comments > li) {
+  transform: none !important;
+}
 /* Fragen: Spalten, Reihenfolge zeilenweise (links nach rechts) */
 .stage-scroll[data-dense] > .post-rows {
   grid-template-columns: repeat(var(--stage-cols), minmax(0, 1fr));

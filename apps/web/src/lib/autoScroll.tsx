@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { animateDenseSwitch } from './denseSwitch.ts';
 
 /** Pause oben und unten, bevor es weitergeht */
 const PAUSE_MS = 3500;
@@ -181,7 +182,9 @@ const DENSE_BASE_COLUMNS = 3;
  * Spalten nach der echten Breite in CSS-Pixeln – großer Beamer, mehr Spalten).
  * `--cols-scale` verkleinert die Schrift im selben Verhältnis, damit die Karten in
  * Pixeln etwa gleich groß bleiben. Passt es dann immer noch nicht, scrollt der
- * Bereich (useAutoScroll). Gerechnet wird immer vom normalen Zustand aus.
+ * Bereich (useAutoScroll) – dann (`data-dense="full"`) macht bei Karten auch der Kopf
+ * der Folie Platz (stage.css: Aufgabe weg, Überschrift kleiner). Gerechnet wird immer vom normalen
+ * Zustand aus – samt normalem Kopf, sonst spränge die Ansicht hin und her.
  */
 function useDenseGrid(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -193,8 +196,22 @@ function useDenseGrid(ref: RefObject<HTMLElement | null>) {
       const cols = Math.min(5, Math.max(2, Math.round(el.clientWidth / DENSE_COLUMN_PX)));
       el.style.setProperty('--stage-cols', String(cols));
       el.style.setProperty('--cols-scale', String(Math.min(1, DENSE_BASE_COLUMNS / cols)));
-      delete el.dataset.dense;
-      if (el.scrollHeight - el.clientHeight > 4) el.dataset.dense = '';
+      const was = el.dataset.dense;
+      const set = (dense: string | undefined) => {
+        if (dense === undefined) delete el.dataset.dense;
+        else el.dataset.dense = dense;
+      };
+      const overflows = () => el.scrollHeight - el.clientHeight > 4;
+      el.classList.add('is-measuring');
+      set(undefined);
+      let dense: string | undefined;
+      if (overflows()) {
+        set('');
+        dense = overflows() ? 'full' : '';
+      }
+      set(was);
+      el.classList.remove('is-measuring');
+      if (dense !== was) animateDenseSwitch(el, () => set(dense));
     };
     const schedule = () => {
       cancelAnimationFrame(frame);
