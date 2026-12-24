@@ -3,6 +3,9 @@
   margin: 0 auto;
   padding: 24px 16px 40px;
   display: grid;
+  /* Nie breiter als der Platz – sonst zieht eine Tabelle oder ein langes Wort die ganze Seite auf */
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 20px;
 }
 .handout-head {
@@ -17,6 +20,7 @@
 }
 .handout-slides {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 .handout-slide img {
@@ -28,6 +32,7 @@
 }
 .handout-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 22px;
   border-radius: var(--radius-l);

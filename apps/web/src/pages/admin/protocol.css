@@ -199,10 +199,6 @@
   color: var(--ink-3);
   font-weight: 600;
 }
-/* Spalten bleiben mindestens so breit wie das längste Wort ihrer Überschrift */
-.protocol-table th {
-  overflow-wrap: normal;
-}
 .protocol-table tr {
   break-inside: avoid;
 }

@@ -67,21 +67,23 @@ export function placedImagesToPdf(pages: PlacedPage[], title?: string): Blob {
   push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
   // 1 Katalog, 2 Seitenbaum, je Seite drei Objekte: Seite, Inhalt, Bild; zuletzt Info
   const pageId = (i: number) => 3 + i * 3;
+  const infoId = 3 + pages.length * 3;
+  const annotations: string[] = [];
   object(1, ['<< /Type /Catalog /Pages 2 0 R >>']);
   object(2, [`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${pageId(i)} 0 R`).join(' ')}] >>`]);
   pages.forEach((page, i) => {
     const { image } = page;
     const id = pageId(i);
     const content = `q ${pt(page.w)} 0 0 ${pt(page.h)} ${pt(page.x)} ${pt(page.y)} cm /Im0 Do Q`;
-    // Sprungmarken stehen direkt in der Seite – so bleibt es bei drei Objekten je Seite
-    const annots = (page.links ?? [])
-      .map(
-        (l) =>
-          `<< /Type /Annot /Subtype /Link /Rect [${pt(l.x)} ${pt(l.y)} ${pt(l.x + l.w)} ${pt(l.y + l.h)}] /Border [0 0 0] /Dest [${pageId(l.page)} 0 R /XYZ 0 ${pt(l.top)} null] >>`,
-      )
-      .join(' ');
+    // Links sind laut PDF-Standard eigene Objekte, hier alle hinter dem Info-Objekt
+    const annots = (page.links ?? []).map((l) => {
+      annotations.push(
+        `<< /Type /Annot /Subtype /Link /Rect [${pt(l.x)} ${pt(l.y)} ${pt(l.x + l.w)} ${pt(l.y + l.h)}] /Border [0 0 0] /Dest [${pageId(l.page)} 0 R /XYZ 0 ${pt(l.top)} null] >>`,
+      );
+      return `${infoId + annotations.length} 0 R`;
+    });
     object(id, [
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(page.width)} ${pt(page.height)}] /Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R${annots ? ` /Annots [${annots}]` : ''} >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(page.width)} ${pt(page.height)}] /Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R${annots.length ? ` /Annots [${annots.join(' ')}]` : ''} >>`,
     ]);
     object(id + 1, [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`]);
     object(id + 2, [
@@ -90,7 +92,6 @@ export function placedImagesToPdf(pages: PlacedPage[], title?: string): Blob {
       '\nendstream',
     ]);
   });
-  const infoId = 3 + pages.length * 3;
   // Titel als UTF-16BE in Hex – Umlaute ohne eigene Kodierung
   const hex = title
     ? 'FEFF' +
@@ -102,7 +103,9 @@ export function placedImagesToPdf(pages: PlacedPage[], title?: string): Blob {
     : null;
   object(infoId, [`<< /Producer (TakePart)${hex ? ` /Title <${hex}>` : ''} >>`]);
 
-  const count = infoId + 1;
+  annotations.forEach((a, i) => object(infoId + 1 + i, [a]));
+
+  const count = infoId + annotations.length + 1;
   const xref = length;
   push(`xref\n0 ${count}\n0000000000 65535 f \n`);
   for (let id = 1; id < count; id++) push(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);

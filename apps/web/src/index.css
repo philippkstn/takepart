@@ -854,6 +854,23 @@ a.pill:hover {
   gap: 4px;
   font-size: 0.9rem;
 }
+/* Spalten bleiben mindestens so breit wie das längste Wort ihrer Überschrift */
+.protocol-table th {
+  overflow-wrap: normal;
+}
+/* Lange Antworten brechen im Dokument (Protokoll, Freigabe) um */
+.protocol .bar-text,
+.handout .bar-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Handy: breite Tabellen scrollen für sich, statt die Seite zu verbreitern */
+@media (max-width: 640px) {
+  .protocol-table {
+    display: block;
+    overflow-x: auto;
+  }
+}
 .protocol-table {
   width: 100%;
   border-collapse: collapse;
