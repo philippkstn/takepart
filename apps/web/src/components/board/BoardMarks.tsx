@@ -29,11 +29,11 @@ export function TagChips({
   );
 }
 
-/** Dezenter Hinweis „gleichauf“ */
+/** Dezenter Hinweis „punktgleich“ – auch auf Folien, die keine Punkte zeigen */
 export function TieMark() {
   return (
     <span className="tie-mark" title="Gleich viele Punkte wie ein anderer Eintrag">
-      gleichauf
+      punktgleich
     </span>
   );
 }

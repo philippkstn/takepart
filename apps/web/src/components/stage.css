@@ -48,6 +48,11 @@
   align-items: center;
   gap: 0.35em;
 }
+/* „Jetzt · Danach“ und Countdown sind höher als die Zeile: Sie ragen in den Abstand darüber und
+   darunter, statt beim Erscheinen und Verschwinden die Folie zu verschieben */
+.stage-stats > :is(.stage-countdown, .stage-turns) {
+  margin-block: -0.35em;
+}
 .stage-stats svg {
   width: 1.1em;
   height: 1.1em;
@@ -628,6 +633,10 @@
   flex: 1 0 auto;
   min-height: auto;
   overflow: visible;
+}
+/* Hinweis bleibt ein Hinweis, statt die Höhe zu füllen */
+.stage-scroll.stage-scroll > .stage-waiting {
+  flex: none;
 }
 .stage-scroll.stage-scroll .post-rows {
   overflow: visible;

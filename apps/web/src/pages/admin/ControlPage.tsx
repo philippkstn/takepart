@@ -1121,7 +1121,8 @@ function AppendOwn({ onAppend }: { onAppend: (word: string) => void }) {
     >
       <input
         className="input grow"
-        placeholder="Eigenes Wort oder Satzzeichen"
+        placeholder="Eigenes Wort"
+        aria-label="Eigenes Wort oder Satzzeichen"
         value={word}
         onChange={(e) => setWord(e.target.value)}
         maxLength={60}

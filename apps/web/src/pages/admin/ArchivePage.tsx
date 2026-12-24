@@ -85,7 +85,7 @@ export default function ArchivePage() {
   return (
     <main className="page stack">
       <div className="row-between">
-        <div className="row">
+        <div className="row archive-head">
           <Link to={`/admin/p/${run.presentationId}`} className="icon-btn" aria-label="Zurück">
             <ArrowLeft />
           </Link>

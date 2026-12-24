@@ -243,7 +243,7 @@ export default function ParticipantPage({ code }: { code: string }) {
               )}
               {/* Bei nur einer Folie sagt „1 / 1“ nichts */}
               {view.slideCount > 1 && view.slideIndex >= 0 && (
-                <span className="pill tabular">
+                <span className="pill tabular p-slide-count">
                   {view.slideIndex + 1} / {view.slideCount}
                 </span>
               )}

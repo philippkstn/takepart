@@ -226,6 +226,7 @@ function PasskeySettings({ list, loading, hasPassword }: { list: Passkey[] | und
         <input
           className="input grow"
           placeholder="Name, z. B. iPhone"
+          aria-label="Name des Passkeys"
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           maxLength={100}

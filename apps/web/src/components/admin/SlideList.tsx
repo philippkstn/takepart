@@ -451,7 +451,7 @@ function SectionNameInput({ initial, onDone }: { initial: string; onDone: (title
       autoFocus
       maxLength={SECTION_MAX}
       value={value}
-      placeholder="Name des Abschnitts, z. B. Ankommen"
+      placeholder="z. B. Ankommen"
       aria-label="Name des Abschnitts"
       onChange={(e) => setValue(e.target.value)}
       onPointerDown={(e) => e.stopPropagation()}

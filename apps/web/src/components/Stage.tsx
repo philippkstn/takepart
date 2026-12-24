@@ -586,7 +586,8 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
   );
 }
 
-function HiddenResults({ answers }: { answers: number }) {
+/** `people`: Folien mit Beiträgen – der Server zählt dort Personen, nicht die einzelnen Beiträge */
+function HiddenResults({ answers, people = false }: { answers: number; people?: boolean }) {
   return (
     <div className="stage-waiting">
       <EyeOff />
@@ -594,16 +595,18 @@ function HiddenResults({ answers }: { answers: number }) {
         <strong className="tabular">
           <AnimatedNumber value={answers} />
         </strong>{' '}
-        {answers === 1 ? 'Antwort' : 'Antworten'} – Ergebnisse folgen
+        {people ? (answers === 1 ? 'Person hat' : 'Personen haben') + ' mitgemacht' : answers === 1 ? 'Antwort' : 'Antworten'} – Ergebnisse
+        folgen
       </span>
     </div>
   );
 }
 
-function AnswerCount({ answers }: { answers: number }) {
+function AnswerCount({ answers, people = false }: { answers: number; people?: boolean }) {
   return (
     <span className="stage-pill">
-      <AnimatedNumber className="tabular" value={answers} /> {answers === 1 ? 'Antwort' : 'Antworten'}
+      <AnimatedNumber className="tabular" value={answers} />{' '}
+      {people ? (answers === 1 ? 'Person' : 'Personen') : answers === 1 ? 'Antwort' : 'Antworten'}
     </span>
   );
 }
@@ -767,10 +770,10 @@ function SlideStage({
         <>
           <div className="row-between stage-head-row">
             <Headline kicker={label} text={slide.config.question} task={slideTask(slide)} />
-            <AnswerCount answers={view.answers} />
+            <AnswerCount people answers={view.answers} />
           </div>
           {!view.resultsVisible ? (
-            <HiddenResults answers={view.answers} />
+            <HiddenResults people answers={view.answers} />
           ) : (
             <ScrollingResults key={slide.id} className="stage-scroll">
               <PostGrid
@@ -788,10 +791,10 @@ function SlideStage({
         <>
           <div className="row-between stage-head-row">
             <Headline kicker="Pinnwand" text={slide.config.title} task={slideTask(slide)} field="title" />
-            <AnswerCount answers={view.answers} />
+            <AnswerCount people answers={view.answers} />
           </div>
           {!view.resultsVisible ? (
-            <HiddenResults answers={view.answers} />
+            <HiddenResults people answers={view.answers} />
           ) : (
             <ScrollingResults key={slide.id} className="stage-scroll">
               <div className="pinboard" style={{ gridTemplateColumns: `repeat(${slide.config.columns.length}, minmax(0, 1fr))` }}>

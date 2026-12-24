@@ -12,7 +12,7 @@ import {
   usesGroups,
 } from '@slides/shared';
 import { SlideTextLayer } from '../SlideTextLayer.tsx';
-import { Check, ChevronUp, Clock, Download, Hourglass, Lock, MessageCircleQuestion, RotateCcw, Send, Star, Trophy } from 'lucide-react';
+import { Check, ChevronUp, Clock, Download, Hourglass, Lock, RotateCcw, Send, Star, Trophy } from 'lucide-react';
 import { useContext, useId, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, errorMessage } from '../../lib/api.ts';
 import { AdoptToken } from '../../lib/join.ts';
@@ -24,6 +24,7 @@ import { InkOverlay } from '../Ink.tsx';
 import { usePageVisible } from '../Stage.tsx';
 import { BoardActivity } from './BoardActivity.tsx';
 import { OmittedNote } from './OmittedNote.tsx';
+import { SubmitRow } from './SubmitRow.tsx';
 import { DownloadList } from './Downloads.tsx';
 import { TaskSteps } from '../TaskSteps.tsx';
 import { TaskCheckStatus, TaskHelpButton, useTaskChecks } from './TaskChecks.tsx';
@@ -295,6 +296,11 @@ function Choice({ view, slide, token }: Props<'choice'>) {
     if (await send('/api/p/respond', { slideId: slide.id, payload: { choices: selected } })) setEditing(false);
   };
 
+  // Ändern verwerfen: zurück zur abgeschickten Antwort
+  const cancel = () => {
+    setSelected(own?.choices ?? []);
+    setEditing(false);
+  };
   return (
     <div className="stack">
       <Question
@@ -302,7 +308,7 @@ function Choice({ view, slide, token }: Props<'choice'>) {
         text={slide.config.question}
         task={slideTask(slide)}
       />
-      {own && !editing ? (
+      {own && (!editing || view.locked) ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong>
           <div className="small muted">{own.choices.map((i) => options[i]).join(', ')}</div>
@@ -325,9 +331,11 @@ function Choice({ view, slide, token }: Props<'choice'>) {
               </button>
             ))}
           </div>
-          <button className="btn btn-primary btn-large" onClick={submit} aria-busy={busy} disabled={busy || selected.length === 0}>
-            Abschicken <Send />
-          </button>
+          <SubmitRow onCancel={own ? cancel : undefined}>
+            <button className="btn btn-primary btn-large" onClick={submit} aria-busy={busy} disabled={busy || selected.length === 0}>
+              Abschicken <Send />
+            </button>
+          </SubmitRow>
         </>
       )}
     </div>
@@ -442,10 +450,15 @@ function Scale({ view, slide, token }: Props<'scale'>) {
   const submit = async () => {
     if (await send('/api/p/respond', { slideId: slide.id, payload: { value } })) setEditing(false);
   };
+  // Ändern verwerfen: zurück zur abgeschickten Antwort
+  const cancel = () => {
+    setValue(own?.value ?? null);
+    setEditing(false);
+  };
   return (
     <div className="stack">
       <Question hint={`Skala 1–${max}`} text={slide.config.question} task={slideTask(slide)} />
-      {own && !editing ? (
+      {own && (!editing || view.locked) ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong> <span className="muted">Deine Bewertung: {own.value}</span>
         </Done>
@@ -466,9 +479,11 @@ function Scale({ view, slide, token }: Props<'scale'>) {
               {max} = {maxLabel}
             </span>
           </div>
-          <button className="btn btn-primary btn-large" onClick={submit} aria-busy={busy} disabled={busy || value === null}>
-            Abschicken <Send />
-          </button>
+          <SubmitRow onCancel={own ? cancel : undefined}>
+            <button className="btn btn-primary btn-large" onClick={submit} aria-busy={busy} disabled={busy || value === null}>
+              Abschicken <Send />
+            </button>
+          </SubmitRow>
         </>
       )}
     </div>
@@ -478,7 +493,8 @@ function Scale({ view, slide, token }: Props<'scale'>) {
 function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
   const own = view.response as ResponsePayloads['wordcloud'] | null;
   const n = slide.config.maxWords;
-  const [words, setWords] = useState<string[]>(() => Array.from({ length: n }, (_, i) => own?.words[i] ?? ''));
+  const ownWords = () => Array.from({ length: n }, (_, i) => own?.words[i] ?? '');
+  const [words, setWords] = useState<string[]>(ownWords);
   const [editing, setEditing] = useState(!own);
   const { send, busy } = useSend(token);
   const hintId = useId();
@@ -486,10 +502,15 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
     e.preventDefault();
     if (await send('/api/p/respond', { slideId: slide.id, payload: { words: words.filter((w) => w.trim()) } })) setEditing(false);
   };
+  // Ändern verwerfen: zurück zur abgeschickten Antwort
+  const cancel = () => {
+    setWords(ownWords());
+    setEditing(false);
+  };
   return (
     <div className="stack">
       <Question hint={n === 1 ? 'Ein Begriff' : `Bis zu ${n} Begriffe`} text={slide.config.question} task={slideTask(slide)} />
-      {own && !editing ? (
+      {own && (!editing || view.locked) ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong> <span className="muted">{own.words.join(', ')}</span>
         </Done>
@@ -507,6 +528,7 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
                 placeholder={n === 1 ? 'Dein Begriff' : `Begriff ${i + 1}`}
                 onChange={(e) => setWords((ws) => ws.map((x, j) => (j === i ? e.target.value : x)))}
                 autoFocus={i === 0}
+                aria-label={n === 1 ? 'Dein Begriff' : `Begriff ${i + 1}`}
                 aria-describedby={`${hintId}-${i}`}
               />
               {/* Live-Bereich bleibt stehen, nur der Text kommt und geht – sonst liest ihn nicht jeder Screenreader vor */}
@@ -515,13 +537,15 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
               </div>
             </div>
           ))}
-          <button
-            className="btn btn-primary btn-large"
-            aria-busy={busy}
-            disabled={busy || words.every((w) => !w.trim()) || words.some(looksLikeSentence)}
-          >
-            Abschicken <Send />
-          </button>
+          <SubmitRow onCancel={own ? cancel : undefined}>
+            <button
+              className="btn btn-primary btn-large"
+              aria-busy={busy}
+              disabled={busy || words.every((w) => !w.trim()) || words.some(looksLikeSentence)}
+            >
+              Abschicken <Send />
+            </button>
+          </SubmitRow>
         </form>
       )}
     </div>
@@ -538,10 +562,15 @@ function Ranking({ view, slide, token }: Props<'ranking'>) {
   const submit = async () => {
     if (await send('/api/p/respond', { slideId: slide.id, payload: { order } })) setEditing(false);
   };
+  // Ändern verwerfen: zurück zur abgeschickten Antwort
+  const cancel = () => {
+    setOrder(own?.order ?? []);
+    setEditing(false);
+  };
   return (
     <div className="stack">
       <Question hint="In Reihenfolge antippen – Wichtigstes zuerst" text={slide.config.question} task={slideTask(slide)} />
-      {own && !editing ? (
+      {own && (!editing || view.locked) ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong>
           <ol className="small muted" style={{ margin: '4px 0 0', paddingLeft: '1.2em' }}>
@@ -566,6 +595,11 @@ function Ranking({ view, slide, token }: Props<'ranking'>) {
             })}
           </div>
           <div className="row">
+            {own && (
+              <button className="btn btn-ghost btn-large" onClick={cancel}>
+                Abbrechen
+              </button>
+            )}
             <button className="btn btn-large" onClick={() => setOrder([])} disabled={order.length === 0} aria-label="Zurücksetzen">
               <RotateCcw />
             </button>
@@ -649,6 +683,12 @@ function Feedback({ view, slide, token }: Props<'feedback'>) {
   const submit = async () => {
     if (await send('/api/p/respond', { slideId: slide.id, payload: { rating, comment } })) setEditing(false);
   };
+  // Ändern verwerfen: zurück zur abgeschickten Antwort
+  const cancel = () => {
+    setRating(own?.rating ?? 0);
+    setComment(own?.comment ?? '');
+    setEditing(false);
+  };
   return (
     <div className="stack">
       <Question fallback="Feedback" text={slide.config.question} task={slideTask(slide)} />
@@ -662,7 +702,7 @@ function Feedback({ view, slide, token }: Props<'feedback'>) {
           </ul>
         </section>
       )}
-      {own && !editing ? (
+      {own && (!editing || view.locked) ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke für dein Feedback!</strong>
         </Done>
@@ -676,7 +716,7 @@ function Feedback({ view, slide, token }: Props<'feedback'>) {
                 key={i}
                 role="radio"
                 aria-checked={rating === i}
-                aria-label={`${i} Sterne`}
+                aria-label={i === 1 ? '1 Stern' : `${i} Sterne`}
                 className={rating >= i ? 'on' : ''}
                 onClick={() => setRating(i)}
               >
@@ -702,14 +742,17 @@ function Feedback({ view, slide, token }: Props<'feedback'>) {
                 autoComplete="off"
                 className="textarea"
                 placeholder="Was möchtest du noch loswerden? (optional)"
+                aria-label="Was möchtest du noch loswerden?"
                 value={comment}
                 maxLength={500}
                 onChange={(e) => setComment(e.target.value)}
               />
             ))}
-          <button className="btn btn-primary btn-large" onClick={submit} aria-busy={busy} disabled={busy || rating === 0}>
-            Abschicken <Send />
-          </button>
+          <SubmitRow onCancel={own ? cancel : undefined}>
+            <button className="btn btn-primary btn-large" onClick={submit} aria-busy={busy} disabled={busy || rating === 0}>
+              Abschicken <Send />
+            </button>
+          </SubmitRow>
         </>
       )}
     </div>
@@ -751,6 +794,7 @@ function Sentence({ view, slide, token }: Props<'sentence'>) {
             value={word}
             onChange={(e) => setWord(e.target.value.replace(/\s/g, ''))}
             placeholder="Ein Wort"
+            aria-label="Ein Wort"
             maxLength={40}
             autoFocus
             autoCapitalize="off"
@@ -802,6 +846,7 @@ export function Compose({
   done = 'Abgeschickt',
   token,
   placeholder,
+  label = placeholder.replace(/ …$/, ''),
   maxLength,
   columns,
   cta,
@@ -811,6 +856,8 @@ export function Compose({
   done?: string;
   token: string;
   placeholder: string;
+  /** Zugänglicher Name des Felds (sonst der Platzhalter) */
+  label?: string;
   maxLength: number;
   columns?: string[];
   cta: string;
@@ -849,6 +896,7 @@ export function Compose({
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={placeholder}
+        aria-label={label}
         maxLength={maxLength}
         rows={3}
       />
@@ -871,7 +919,14 @@ function Open({ view, slide, token }: Props<'open'>) {
       {view.locked ? (
         <LockedNote type={slide.type} />
       ) : (
-        <Compose slideId={slide.id} token={token} placeholder="Schreib hier …" maxLength={slide.config.maxLength} cta="Abschicken" />
+        <Compose
+          slideId={slide.id}
+          token={token}
+          placeholder="Schreib hier …"
+          label="Deine Antwort"
+          maxLength={slide.config.maxLength}
+          cta="Abschicken"
+        />
       )}
       {view.posts.length > 0 && (
         <div className="stack-s">
@@ -959,7 +1014,7 @@ function Qa({ view, slide, token }: Props<'qa'>) {
           />
         )}
         {view.posts.length === 0 ? (
-          <Info icon={<MessageCircleQuestion size={20} />}>Noch keine Fragen.{!view.locked && ' Trau dich!'}</Info>
+          <p className="small muted">Noch keine Fragen.{!view.locked && ' Trau dich!'}</p>
         ) : (
           <ul className="post-list">
             {view.posts.map((p) => (

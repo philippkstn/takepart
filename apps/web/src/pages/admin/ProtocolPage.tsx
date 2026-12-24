@@ -40,7 +40,7 @@ export default function ProtocolPage() {
         <>
           <div className="protocol-toolbar no-print">
             <Link to={`/admin/runs/${run.id}`} className="btn btn-ghost">
-              <ArrowLeft /> Zum Archiv
+              <ArrowLeft /> Zu den Ergebnissen
             </Link>
             <span className="grow" />
             <label className="row small">

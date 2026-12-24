@@ -116,7 +116,7 @@ export function BoardProtocol({ config, summary, results }: { config: BoardConfi
                 <td>
                   {label(k)}
                   {dist(k) && <span className="faint tabular"> · {dist(k)}</span>}
-                  {view.tied.includes(k) && <span className="faint"> · gleichauf</span>}
+                  {view.tied.includes(k) && <span className="faint"> · punktgleich</span>}
                 </td>
                 <td className="tabular">{config.mode === 'dots' ? (board?.dots[k] ?? 0) : finalRatingText(config, view, board, k)}</td>
                 {votes && <td className="tabular">{voteCounts(config, board, k)}</td>}

@@ -208,7 +208,7 @@ export function ScheduleFields({
                 className="input"
                 value={p.label}
                 maxLength={60}
-                placeholder={`Phase ${i + 1}, z. B. Rollenwechsel`}
+                placeholder="z. B. Rollenwechsel"
                 aria-label={`Bezeichnung Phase ${i + 1}`}
                 onChange={(e) => update({ phases: phases.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
               />

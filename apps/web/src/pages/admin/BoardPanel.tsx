@@ -105,7 +105,14 @@ function InlineForm({
   };
   return (
     <form className="row board-inline-form" onSubmit={submit}>
-      <input className="input grow" value={value} maxLength={max} placeholder={placeholder} onChange={(e) => setValue(e.target.value)} />
+      <input
+        className="input grow"
+        value={value}
+        maxLength={max}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        onChange={(e) => setValue(e.target.value)}
+      />
       <button className="btn btn-small" disabled={!value.trim()}>
         <Plus /> {cta}
       </button>
@@ -217,7 +224,7 @@ function ClusterControls({ view, op, command }: { view: HostView; op: (o: BoardO
   return (
     <>
       <p className="small faint">Karten in der Vorschau auf eine Gruppe ziehen – oder hier über die Auswahl einordnen.</p>
-      <InlineForm placeholder="Überschrift der neuen Gruppe" cta="Gruppe" onSubmit={(name) => op({ op: 'group-add', name, postIds: [] })} />
+      <InlineForm placeholder="Neue Gruppe" cta="Gruppe" onSubmit={(name) => op({ op: 'group-add', name, postIds: [] })} />
       <InlineForm placeholder="Karte ergänzen" cta="Karte" max={300} onSubmit={(text) => op({ op: 'card-add', text, groupId: null })} />
 
       {/* Ablage nach Person, in Reihum-Reihenfolge (TurnsCards.tsx) */}

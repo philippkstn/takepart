@@ -28,13 +28,13 @@ export function MoreOptions({ summary, children }: { summary: SummaryPart[]; chi
   );
 }
 
-/** Zusammenfassung des Ablaufplans einer Folie, z. B. „5 Min. · 3 Phasen · Countdown automatisch“ */
-export function scheduleSummary(s: SlideSchedule | undefined): SummaryPart[] {
+/** Zusammenfassung des Ablaufplans einer Folie, z. B. „5 Min. · 3 Phasen · Countdown automatisch“ (Aufgaben-Folie: Unteraufgaben) */
+export function scheduleSummary(s: SlideSchedule | undefined, [one, many] = ['Phase', 'Phasen']): SummaryPart[] {
   if (!s) return [];
   const minutes = slidePlannedMinutes(s);
   return [
     minutes !== null && `${minutes} Min.`,
-    s.phases.length > 0 && `${s.phases.length} ${s.phases.length === 1 ? 'Phase' : 'Phasen'}`,
+    s.phases.length > 0 && `${s.phases.length} ${s.phases.length === 1 ? one : many}`,
     s.autoCountdown && 'Countdown automatisch',
   ];
 }

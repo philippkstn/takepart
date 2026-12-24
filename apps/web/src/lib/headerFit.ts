@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 
-/** Stufen der Kopfzeile: volle Beschriftung, kurze Beschriftung, nur Symbole */
-const LEVELS = ['full', 'short', 'icon'] as const;
+/** Stufen der Kopfzeile: volle Beschriftung, kurze, nur Symbole, ohne Titel und Folienzählung, ohne Logo */
+const LEVELS = ['full', 'short', 'icon', 'tight', 'bare'] as const;
 /** Schmaler darf ein abgeschnittener Titel nicht werden, bevor die Knöpfe kürzer werden */
 const MIN_TITLE = 96;
 
@@ -17,10 +17,16 @@ export function useHeaderFit<T extends HTMLElement>() {
     const el = node.current;
     if (!el) return;
     const title = el.querySelector<HTMLElement>('.p-title');
+    const brand = el.querySelector<HTMLElement>('.p-brand');
+    const logo = brand?.firstElementChild?.getBoundingClientRect();
     for (const level of LEVELS) {
       el.dataset.fit = level;
-      const overflow = el.scrollWidth > el.clientWidth + 1;
-      const squeezed = !!title && title.scrollWidth > title.clientWidth && title.clientWidth < MIN_TITLE;
+      // Das Logo schrumpft nicht mit: Läuft sein Bereich über, lägen die Knöpfe darauf
+      const overflow = el.scrollWidth > el.clientWidth + 1 || (!!brand && !!logo && logo.width > brand.clientWidth + 1);
+      // Ein knapper Titel allein nimmt nur die Beschriftungen – Titel und Zählung fallen erst bei Überlauf weg
+      const squeezed = level !== 'icon' && !!title && title.scrollWidth > title.clientWidth && title.clientWidth < MIN_TITLE;
+      // Vom Titel bliebe nur ein angeschnittener Buchstabe
+      el.toggleAttribute('data-untitled', !!title && title.scrollWidth > title.clientWidth && title.clientWidth < 24);
       if (!overflow && !squeezed) return;
     }
   }, []);

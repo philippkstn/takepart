@@ -1413,6 +1413,38 @@ button.board-group-name:hover {
     background: color-mix(in srgb, var(--primary) 40%, var(--surface));
     border-color: transparent;
   }
+  .p-submit.is-sticky {
+    position: sticky;
+    bottom: 12px;
+    z-index: 5;
+    border-radius: var(--radius-s);
+    background: var(--bg);
+    box-shadow: var(--shadow-2);
+  }
+  .p-submit .board-submit {
+    position: static;
+    box-shadow: none;
+  }
+}
+/* Ändern: „Abbrechen“ vor dem Abschicken (SubmitRow, Ranking) – in einer Zeile, wenn der Platz reicht,
+   sonst jeder Knopf über die volle Breite */
+.p-submit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.p-submit > .btn,
+.board-submit,
+.row > .btn-ghost.btn-large,
+.row > .btn-ghost.btn-large ~ .btn {
+  padding-inline: 0.8em;
+}
+.p-submit > .btn-ghost {
+  flex: 1 1 auto;
+}
+.p-submit > .btn-primary,
+.row > .btn-ghost.btn-large ~ .btn-primary {
+  flex: 100 1 auto;
 }
 
 @media (min-width: 900px) {
@@ -1591,7 +1623,8 @@ button.board-group-name:hover {
 
 /*
  * Kopfzeile kürzt erst, wenn der Platz nicht reicht (`useHeaderFit` setzt `data-fit`):
- * full = volle Beschriftung, short = kurz („Fragen“, „Parken“), icon = nur Symbol (+ Anzahl).
+ * full = volle Beschriftung, short = kurz („Fragen“, „Parken“), icon = nur Symbol (+ Anzahl),
+ * tight = dazu ohne Titel und Folienzählung, bare = auch ohne Logo.
  */
 .team-pill svg {
   width: 14px;
@@ -1600,18 +1633,45 @@ button.board-group-name:hover {
 .team-label-short {
   display: none;
 }
-.p-header[data-fit='short'] .parking-label,
-.p-header[data-fit='icon'] .parking-label {
+.p-header[data-fit='short'] .parking-label {
   display: none;
 }
 .p-header[data-fit='short'] .parking-label-short {
   display: inline;
 }
-.p-header[data-fit='icon'] .downloads-label,
-.p-header[data-fit='icon'] .pill-sep,
-.p-header[data-fit='icon'] .team-label {
+.p-header:is([data-fit='icon'], [data-fit='tight'], [data-fit='bare']) :is(.parking-label, .downloads-label, .pill-sep, .team-label) {
   display: none;
 }
-.p-header[data-fit='icon'] .team-label-short {
+.p-header:is([data-fit='icon'], [data-fit='tight'], [data-fit='bare']) .team-label-short {
   display: inline;
+}
+/* unsichtbar statt entfernt – der Platz ist ohnehin fast null, und das Messen bleibt gleich */
+.p-header[data-untitled] .p-title {
+  visibility: hidden;
+}
+/* Selbst die Symbole passen nicht neben das Logo: enger, ohne Titel und Folienzählung */
+.p-header:is([data-fit='tight'], [data-fit='bare']) {
+  padding-inline: 12px;
+  gap: 8px;
+}
+.p-header:is([data-fit='tight'], [data-fit='bare']) :is(.p-title, .p-slide-count) {
+  display: none;
+}
+.p-header:is([data-fit='tight'], [data-fit='bare']) .pill {
+  padding-inline: 8px;
+}
+.p-header[data-fit='bare'] {
+  justify-content: flex-end;
+}
+.p-header[data-fit='bare'] .p-brand {
+  display: none;
+}
+/* Pillen sind 30 px hoch – die Tippfläche reicht darüber und darunter hinaus */
+.p-header button.pill {
+  position: relative;
+}
+.p-header button.pill::after {
+  content: '';
+  position: absolute;
+  inset: -7px -3px;
 }

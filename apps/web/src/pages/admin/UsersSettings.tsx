@@ -150,7 +150,8 @@ export function UsersSettings({ ownId }: { ownId: number }) {
                   <input
                     className="input grow"
                     type="password"
-                    placeholder={`Neues Passwort (mindestens ${MIN_PASSWORD_LENGTH} Zeichen)`}
+                    placeholder={`Neues Passwort (ab ${MIN_PASSWORD_LENGTH} Zeichen)`}
+                    aria-label={`Neues Passwort (mindestens ${MIN_PASSWORD_LENGTH} Zeichen)`}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     autoComplete="new-password"
@@ -175,6 +176,7 @@ export function UsersSettings({ ownId }: { ownId: number }) {
           <input
             className="input grow"
             placeholder="Benutzername"
+            aria-label="Benutzername"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             autoComplete="off"
@@ -183,7 +185,8 @@ export function UsersSettings({ ownId }: { ownId: number }) {
           <input
             className="input grow"
             type="password"
-            placeholder={`Startpasswort (mindestens ${MIN_PASSWORD_LENGTH} Zeichen)`}
+            placeholder={`Startpasswort (ab ${MIN_PASSWORD_LENGTH} Zeichen)`}
+            aria-label={`Startpasswort (mindestens ${MIN_PASSWORD_LENGTH} Zeichen)`}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"

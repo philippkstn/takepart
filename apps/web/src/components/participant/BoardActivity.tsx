@@ -23,6 +23,7 @@ import { useToast } from '../ui.tsx';
 import { TeamBar } from './Breakout.tsx';
 import { OmittedNote } from './OmittedNote.tsx';
 import { ChooseActivity } from './BoardChoose.tsx';
+import { SubmitRow } from './SubmitRow.tsx';
 import { TagChips } from '../board/BoardMarks.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
@@ -124,6 +125,7 @@ export function CardComposer({
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={placeholder}
+        aria-label="Neue Karte"
         maxLength={300}
         rows={3}
       />
@@ -168,6 +170,7 @@ export function OwnCard({ post, tags, token, editable }: { post: PostView; tags:
           <textarea
             autoComplete="off"
             className="textarea"
+            aria-label="Karte"
             value={text}
             maxLength={300}
             rows={3}
@@ -175,7 +178,15 @@ export function OwnCard({ post, tags, token, editable }: { post: PostView; tags:
             autoFocus
           />
           <div className="actions">
-            <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditing(false)}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              onClick={() => {
+                setText(post.text);
+                setTag(post.column);
+                setEditing(false);
+              }}
+            >
               Abbrechen
             </button>
             <button className="btn btn-primary btn-small" aria-busy={busy} disabled={busy || !text.trim()}>
@@ -488,6 +499,7 @@ function ClusterEditor({
           value={newGroup}
           maxLength={120}
           placeholder="… oder neue Gruppe"
+          aria-label="Neue Gruppe"
           onChange={(e) => setNewGroup(e.target.value)}
         />
         <button className="btn btn-small" disabled={busy || !newGroup.trim()}>
@@ -574,6 +586,7 @@ function ClusterEditor({
                     value={newGroup}
                     maxLength={120}
                     placeholder="Neue Gruppe"
+                    aria-label="Neue Gruppe"
                     onChange={(e) => setNewGroup(e.target.value)}
                   />
                   <button className="btn btn-small" disabled={busy || !newGroup.trim()}>
@@ -594,6 +607,7 @@ function ClusterEditor({
                   value={newCard}
                   maxLength={300}
                   placeholder="Karte ergänzen"
+                  aria-label="Karte ergänzen"
                   onChange={(e) => setNewCard(e.target.value)}
                 />
                 <button className="btn btn-small" disabled={busy || !newCard.trim()}>
@@ -744,7 +758,12 @@ function Dots({ view, slide, token }: { view: ParticipantView; slide: BoardSlide
     if (await send('/api/p/respond', { slideId: slide.id, payload: { dots } })) setEditing(false);
   };
   if (board.targets.length === 0) return <Note icon={<Hourglass size={20} />}>Noch gibt es nichts zu bepunkten.</Note>;
-  if (own && !editing) {
+  // Ändern verwerfen: zurück zur abgeschickten Antwort
+  const cancel = () => {
+    setDots(own?.dots ?? {});
+    setEditing(false);
+  };
+  if (own && (!editing || view.locked)) {
     return (
       <div className="done-box">
         <span className="check">
@@ -813,9 +832,11 @@ function Dots({ view, slide, token }: { view: ParticipantView; slide: BoardSlide
           </ul>
         </div>
       ))}
-      <button className="btn btn-primary btn-large board-submit" onClick={submit} aria-busy={busy} disabled={busy || used === 0}>
-        Punkte abgeben <Send />
-      </button>
+      <SubmitRow onCancel={own ? cancel : undefined} sticky>
+        <button className="btn btn-primary btn-large board-submit" onClick={submit} aria-busy={busy} disabled={busy || used === 0}>
+          Punkte abgeben <Send />
+        </button>
+      </SubmitRow>
     </>
   );
 }
@@ -864,7 +885,12 @@ function Rate({ view, slide, token }: { view: ParticipantView; slide: BoardSlide
       </>
     );
   }
-  if (own && !editing) {
+  // Ändern verwerfen: zurück zur abgeschickten Antwort
+  const cancel = () => {
+    setRatings(own?.ratings ?? {});
+    setEditing(false);
+  };
+  if (own && (!editing || view.locked)) {
     return (
       <div className="done-box">
         <span className="check">
@@ -916,9 +942,11 @@ function Rate({ view, slide, token }: { view: ParticipantView; slide: BoardSlide
           </li>
         ))}
       </ul>
-      <button className="btn btn-primary btn-large board-submit" onClick={submit} aria-busy={busy} disabled={busy || rated === 0}>
-        Einschätzung abgeben ({rated}/{board.targets.length}) <Send />
-      </button>
+      <SubmitRow onCancel={own ? cancel : undefined} sticky>
+        <button className="btn btn-primary btn-large board-submit" onClick={submit} aria-busy={busy} disabled={busy || rated === 0}>
+          Einschätzung abgeben ({rated}/{board.targets.length}) <Send />
+        </button>
+      </SubmitRow>
     </>
   );
 }

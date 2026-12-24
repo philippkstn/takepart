@@ -158,6 +158,7 @@ function BrandCard({ brand }: { brand: Brand }) {
             type="file"
             accept={LOGO_TYPES.join(',')}
             className="visually-hidden"
+            aria-label="Logo hochladen"
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) upload.mutate(file);

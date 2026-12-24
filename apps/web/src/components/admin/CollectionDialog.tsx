@@ -114,7 +114,7 @@ export function CollectionDialog({
             className="input"
             value={draft.title}
             maxLength={200}
-            placeholder="z. B. Führungskräfte-Workshops Herbst"
+            placeholder="z. B. Workshops im Herbst"
             onChange={(e) => set({ title: e.target.value })}
             autoFocus
           />

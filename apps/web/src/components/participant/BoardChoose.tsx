@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { labelOf } from '../../lib/board.ts';
 import { TagChips } from '../board/BoardMarks.tsx';
 import { Expandable, Note, useSend } from './BoardActivity.tsx';
+import { SubmitRow } from './SubmitRow.tsx';
 
 type BoardSlide = Extract<PublicSlide, { type: 'board' }>;
 
@@ -32,7 +33,12 @@ export function ChooseActivity({ view, slide, token }: { view: ParticipantView; 
   const fixed = (key: string) => (board.chosen[key] ?? []).map((i) => choices[i]).filter(Boolean);
 
   if (board.targets.length === 0) return <Note icon={<Hourglass size={20} />}>Noch gibt es nichts einzuordnen.</Note>;
-  if (own && !editing) {
+  // Ändern verwerfen: zurück zur abgeschickten Antwort
+  const cancel = () => {
+    setPicks(own?.picks ?? {});
+    setEditing(false);
+  };
+  if (own && (!editing || view.locked)) {
     return (
       <div className="done-box">
         <span className="check">
@@ -101,9 +107,11 @@ export function ChooseActivity({ view, slide, token }: { view: ParticipantView; 
           );
         })}
       </ul>
-      <button className="btn btn-primary btn-large board-submit" onClick={submit} aria-busy={busy} disabled={busy || done === 0}>
-        Einordnung abgeben ({done}/{board.targets.length}) <Send />
-      </button>
+      <SubmitRow onCancel={own ? cancel : undefined} sticky>
+        <button className="btn btn-primary btn-large board-submit" onClick={submit} aria-busy={busy} disabled={busy || done === 0}>
+          Einordnung abgeben ({done}/{board.targets.length}) <Send />
+        </button>
+      </SubmitRow>
     </>
   );
 }

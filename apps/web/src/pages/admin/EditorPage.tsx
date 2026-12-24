@@ -1275,6 +1275,7 @@ function SlideEditor({
                 slide.type === 'tasks'
                   ? taskSchedule(draft as SlideConfigs['tasks'], presentation.schedule?.[slide.id])
                   : presentation.schedule?.[slide.id],
+                slide.type === 'tasks' ? ['Unteraufgabe', 'Unteraufgaben'] : undefined,
               )}
               schedule={
                 <ScheduleFields
@@ -1381,7 +1382,7 @@ function NotesField({
               ? 'Gespeichert'
               : field.status === 'error'
                 ? 'Nicht gespeichert'
-                : 'nur in der Referentenansicht'}
+                : 'nur im Steuerpult'}
         </span>
       </span>
       {field.status === 'conflict' && <ConflictBar who={lastEditor} me={me} what="die Notizen" onResolve={field.resolve} />}

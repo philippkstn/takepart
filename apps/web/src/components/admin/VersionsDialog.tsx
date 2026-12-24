@@ -294,7 +294,7 @@ export function VersionsDialog({
           >
             <input
               className="input"
-              placeholder="Jetzigen Stand benennen, z. B. „nach der Generalprobe“"
+              placeholder="z. B. nach der Generalprobe"
               value={label}
               autoFocus
               maxLength={120}

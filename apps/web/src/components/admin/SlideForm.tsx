@@ -255,6 +255,7 @@ function OptionList({
                 value: o,
                 maxLength,
                 placeholder: `${placeholder} ${i + 1}`,
+                'aria-label': `${placeholder} ${i + 1}`,
                 onChange: (e: { target: { value: string } }) => onChange(options.map((x, j) => (j === i ? e.target.value : x))),
                 onKeyDown: (e: KeyboardEvent) => {
                   if (e.altKey && e.key === 'ArrowUp' && i > 0) move(i, -1);
@@ -353,7 +354,9 @@ function PodiumForm({ value, onChange, more }: FormProps<'podium'>) {
         checked={value.reveal}
         onChange={(reveal) => onChange({ ...value, reveal })}
       />
-      <p className="small faint">Die Rangliste zählt alle Quizfragen dieser Durchführung bis hierher. Auf den Geräten sieht jede Person ihren eigenen Platz.</p>
+      <p className="small faint">
+        Die Rangliste zählt alle Quizfragen dieser Durchführung bis hierher. Auf den Geräten sieht jede Person ihren eigenen Platz.
+      </p>
       {more(null, [])}
     </>
   );
@@ -872,6 +875,7 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
             <input
               className="input"
               placeholder="Bezeichnung (optional)"
+              aria-label="Bezeichnung des Links (optional)"
               value={label}
               maxLength={120}
               onChange={(e) => setLabel(e.target.value)}
@@ -879,6 +883,7 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
             <input
               className="input"
               placeholder="https://…"
+              aria-label="Adresse des Links"
               inputMode="url"
               value={url}
               onChange={(e) => {
@@ -1061,12 +1066,14 @@ function TaskGroupFields({ value, onChange }: { value: SlideConfigs['tasks']; on
         min={0}
         max={12}
         maxLength={300}
-        placeholder="Raum oder Link für Gruppe"
+        placeholder="Treffpunkt"
         marker={(i) => <span className="faint tabular small">G{i + 1}</span>}
         onChange={(next) => onChange({ ...value, places: next })}
       />
       {places.length > 0 && (
-        <p className="small faint">Einen Teams- oder Zoom-Link sieht nur die eigene Gruppe auf ihren Geräten, der Beamer zeigt nur Räume.</p>
+        <p className="small faint">
+          Einen Teams- oder Zoom-Link sieht nur die eigene Gruppe auf ihren Geräten, der Beamer zeigt nur Räume.
+        </p>
       )}
     </>
   );
@@ -1164,8 +1171,8 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
           />
           <p className="small faint">
             Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite – gibt es mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle
-            haben dieselbe Aufgabe. Auch ausführlich, z. B. ein Prompt je Gruppe: Bei den Teilnehmenden steht er vollständig mit „Kopieren“, auf dem
-            Beamer nur der Anfang.
+            haben dieselbe Aufgabe. Auch ausführlich, z. B. ein Prompt je Gruppe: Bei den Teilnehmenden steht er vollständig mit „Kopieren“,
+            auf dem Beamer nur der Anfang.
           </p>
           <TaskGroupFields value={value} onChange={onChange} />
         </>
@@ -1279,7 +1286,8 @@ function TeamsForm({ value, onChange, more }: FormProps<'teams'>) {
         </div>
       </div>
       <p className="small faint">
-        Alle geben auf ihrem Gerät ihren Namen ein, im Steuerpult teilst du mit einem Klick ein (dort lässt sich die Einteilung noch ändern).
+        Alle geben auf ihrem Gerät ihren Namen ein, im Steuerpult teilst du mit einem Klick ein (dort lässt sich die Einteilung noch
+        ändern).
         {value.splitBy === 'size' && ' Bleibt jemand übrig, wird eine Gruppe größer.'}
       </p>
       {more(
@@ -1593,6 +1601,7 @@ function BoardForm({ value, onChange, more, boards = [] }: FormProps<'board'> & 
                   value={lane.title}
                   maxLength={60}
                   placeholder={value.lanes.length > 1 ? `Bahn ${l + 1} (Zeile)` : 'Zeilenbeschriftung (optional)'}
+                  aria-label={value.lanes.length > 1 ? `Bahn ${l + 1} (Zeile)` : 'Zeilenbeschriftung (optional)'}
                   onChange={(e) => set({ lanes: value.lanes.map((x, i) => (i === l ? { ...x, title: e.target.value } : x)) })}
                 />
                 <button
@@ -1659,7 +1668,8 @@ function BoardForm({ value, onChange, more, boards = [] }: FormProps<'board'> & 
                   className="input grow"
                   value={scale.label}
                   maxLength={40}
-                  placeholder="Kriterium, z. B. Nutzen"
+                  placeholder="z. B. Nutzen"
+                  aria-label={`Kriterium ${i + 1}`}
                   onChange={(e) => set({ scales: value.scales.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
                 />
                 <button

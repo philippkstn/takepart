@@ -30,6 +30,8 @@
 .pres-title {
   font-weight: 650;
   font-size: 1.15rem;
+  /* Auch ein sehr langes Wort darf die Liste nicht breiter als das Handy machen */
+  overflow-wrap: anywhere;
 }
 
 .passkey-list,
@@ -2090,9 +2092,14 @@ fieldset.schedule-fields {
     border-right: 1px solid var(--border);
     box-shadow: var(--shadow-2);
     transform: translateX(-102%);
-    transition: transform 200ms var(--ease);
+    /* Geschlossen auch per Tab nicht erreichbar */
+    visibility: hidden;
+    transition:
+      transform 200ms var(--ease),
+      visibility 200ms var(--ease);
   }
   .control-grid.is-drawer-open .control-slides {
+    visibility: visible;
     transform: none;
   }
   .control-drawer-backdrop {
@@ -2182,9 +2189,30 @@ fieldset.schedule-fields {
     background: var(--bg);
     border-top: 1px solid var(--border);
   }
+  /* „Zurück“ behält mindestens seine Tippfläche, lange Beschriftungen von „Weiter“ brechen um (Leiste bleibt gleich hoch) */
+  .control-nav {
+    gap: 10px;
+  }
   .control-nav .btn-large {
-    flex: 1;
+    flex: 1 0 56px;
     min-height: 52px;
+    padding: 4px 14px;
+  }
+  .control-nav .control-next {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .control-nav .control-next-name {
+    min-width: 0;
+  }
+  .control-nav .control-next svg {
+    flex: none;
+  }
+  .control-nav .control-pos {
+    flex: none;
+    min-width: 0;
   }
   .control-tabs {
     max-width: 100%;
@@ -2770,5 +2798,98 @@ a.download-open-name:hover {
   }
   .offline-pres-list {
     max-height: none;
+  }
+}
+
+/* ── Lange Titel: Kopf des Archivs und Auswahl im Sammel-Link-Dialog ── */
+.archive-head {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  min-width: 0;
+}
+.archive-head > div {
+  min-width: 0;
+}
+.archive-head > .icon-btn {
+  flex: none;
+}
+.archive-head h1 {
+  overflow-wrap: anywhere;
+}
+/* Kästchen bleibt neben dem Titel, der Titel bricht um */
+.collection-dialog legend .row {
+  flex-wrap: nowrap;
+  align-items: baseline;
+}
+.collection-dialog legend strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Liste der Sammel-Links: Stift bleibt neben dem Titel */
+.collection-admin {
+  min-width: 0;
+}
+.collection-admin > .row-between {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.collection-admin > .row-between > .stack-s {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.collection-admin > .row-between > .icon-btn {
+  flex: none;
+}
+
+/* Felder neben Knöpfen (Einstellungen): lieber eine eigene Zeile als ein paar Pixel breit */
+.page .row > .input.grow {
+  flex-basis: 220px;
+}
+@media (max-width: 480px) {
+  .form-2col > .input,
+  .option-edit .input {
+    padding-inline: 8px;
+  }
+  /* „Zum Steuerpult“ rutscht unter das Datum, statt den Editor breiter als das Handy zu machen */
+  .run-list li {
+    flex-wrap: wrap;
+  }
+  .run-list li > .grow {
+    flex-basis: 130px;
+  }
+}
+
+/* ── Touch: Tippflächen mindestens 32 px hoch (mit Maus bleibt alles kompakt) ── */
+@media (hover: none) {
+  :is(.page, .editor, .control, .dialog) .segmented button {
+    min-height: 34px;
+  }
+  :is(.page, .editor, .control, .dialog) .select-small {
+    min-height: 36px;
+  }
+  .topbar .brand {
+    min-height: 36px;
+  }
+  .more-options > summary {
+    min-height: 36px;
+    align-content: center;
+  }
+  .dialog summary {
+    padding-block: 6px;
+  }
+  .correct-toggle {
+    width: 34px;
+    height: 34px;
+  }
+  .offline-status {
+    padding: 9px;
+    margin: -6px;
+  }
+  .download-open-name {
+    padding-block: 5px;
+  }
+  :is(.page, .editor, .control, .dialog, .protocol-toolbar, .protocol-share-expiry)
+    label:has(> input:is([type='checkbox'], [type='radio'])) {
+    min-height: 34px;
   }
 }

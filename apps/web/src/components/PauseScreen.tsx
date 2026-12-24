@@ -73,7 +73,7 @@ function PauseContent({ pause, code, offset }: { pause: DisplayPause; code: stri
               exit={{ opacity: 0 }}
               transition={{ duration: 0.4 }}
             >
-              Noch 1 Minute
+              Letzte Minute
             </motion.p>
           )}
         </AnimatePresence>

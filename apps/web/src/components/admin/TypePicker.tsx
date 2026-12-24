@@ -125,7 +125,7 @@ export function TypePicker({
           className="input"
           type="search"
           autoFocus
-          placeholder="Folientyp oder Baustein suchen …"
+          placeholder="Typ oder Baustein suchen"
           aria-label="Folientyp oder Baustein suchen"
           value={query}
           onChange={(e) => setQuery(e.target.value)}

@@ -221,9 +221,7 @@ export function EndRehearsalDialog({ onClose, onEnd }: { onClose: () => void; on
             <X />
           </button>
         </div>
-        <p className="muted">
-          Probeläufe erscheinen nicht als Durchführung im Archiv. Behältst du ihn, findest du ihn im Editor unter „Probeläufe“.
-        </p>
+        <p className="muted">Probeläufe zählen nicht als Durchführung. Behältst du ihn, findest du ihn im Editor unter „Probeläufe“.</p>
         <div className="actions">
           <button className="btn btn-ghost actions-start" autoFocus onClick={onClose}>
             Abbrechen
