@@ -271,6 +271,7 @@
   .topbar {
     display: none !important;
   }
+  html,
   body {
     background: #fff;
   }
@@ -306,6 +307,27 @@
      nächsten (zu lange werden trotzdem umbrochen). Folien stehen zu zweit untereinander. */
   .protocol-page {
     break-inside: avoid;
+  }
+  /* Als Block statt Raster: Raster bricht der Browser beim Drucken fehlerhaft um – Notizen lagen
+     über Karten, Seiten blieben leer. Abstände ersetzen `gap`. */
+  .protocol,
+  .protocol-page {
+    display: block;
+  }
+  .protocol-page > * + * {
+    margin-top: 18px;
+  }
+  .protocol-page.is-slide > * + * {
+    margin-top: 12px;
+  }
+  .protocol-page-head,
+  .protocol-column h3,
+  .protocol-lane {
+    break-after: avoid;
+  }
+  /* Hohe Spalten dürfen zwischen ihren Karten umbrechen */
+  .protocol-column {
+    break-inside: auto;
   }
   .protocol-page + .protocol-page {
     margin-top: 10mm;
