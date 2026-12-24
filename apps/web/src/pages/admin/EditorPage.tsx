@@ -592,6 +592,7 @@ export default function EditorPage() {
             presentationId={id}
             running={pres.data.rehearsalRun}
             disabled={slides.length === 0 || start.isPending}
+            empty={slides.length === 0}
             busy={start.isPending && typeof start.variables === 'object' && start.variables.rehearsal}
             onStart={(arg) => start.mutate({ ...arg, slideId: selectedId ?? undefined })}
             label
@@ -604,7 +605,13 @@ export default function EditorPage() {
         ) : (
           <button
             className="btn btn-primary"
-            title={selectedId !== null && selected ? `Ab Folie ${slides.indexOf(selected) + 1} starten` : undefined}
+            title={
+              slides.length === 0
+                ? 'Erst eine Folie hinzufügen'
+                : selectedId !== null && selected
+                  ? `Ab Folie ${slides.indexOf(selected) + 1} starten`
+                  : undefined
+            }
             onClick={() => start.mutate({ presentationId: id, rehearsal: false, slideId: selectedId ?? undefined })}
             disabled={slides.length === 0 || start.isPending}
           >
@@ -759,6 +766,7 @@ export default function EditorPage() {
             <h2>Wie möchtest du anfangen?</h2>
             {canEdit ? (
               <>
+                {canHost && <p className="muted">Sobald es eine Folie gibt, kannst du live starten oder einen Probelauf machen.</p>}
                 <div className="start-options">
                   <button className="start-option" onClick={() => openInsert(null)}>
                     <Plus />
@@ -783,7 +791,7 @@ export default function EditorPage() {
                   <button className="start-option" onClick={() => setShowPowerPoint(true)}>
                     <PptIcon />
                     <strong>PowerPoint</strong>
-                    <span className="small muted">Direkt aus PowerPoint schicken oder Datei abgleichen</span>
+                    <span className="small muted">Per Add-in schicken – oder PowerPoint-Datei und das daraus exportierte PDF wählen</span>
                   </button>
                   <button className="start-option" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
                     <BusyIcon busy={loadDemo.isPending}>
@@ -938,7 +946,11 @@ export default function EditorPage() {
               run: () => setShowGoogle(true),
             },
             { label: 'Google-Slides-Seitenleiste einrichten', icon: <Plug />, run: () => setShowAddin('google') },
-            { label: 'PowerPoint-Datei abgleichen', icon: <PptIcon />, run: () => setShowPowerPoint(true) },
+            {
+              label: pres.data.source?.kind === 'file' ? 'PowerPoint-Datei abgleichen' : 'PowerPoint importieren',
+              icon: <PptIcon />,
+              run: () => setShowPowerPoint(true),
+            },
             { label: 'PowerPoint-Add-in verbinden', icon: <Plug />, run: () => setShowAddin('powerpoint') },
             ...(slides.some((s) => s.type === 'image')
               ? [{ label: 'Folienbilder aktualisieren', icon: <RefreshCw />, run: () => setReplacing(true) }]

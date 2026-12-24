@@ -1,3 +1,4 @@
+import { TYPED_NAMES_NOTE } from '../../lib/protocolText.ts';
 import { useMutation } from '@tanstack/react-query';
 import { Copy, ExternalLink, Link2, Search, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
@@ -183,6 +184,7 @@ export function CollectionDialog({
             <input type="checkbox" checked={draft.withoutNames} onChange={(e) => set({ withoutNames: e.target.checked })} />
             <span className="grow">Namen weglassen (Beiträge ohne Namen, Gruppen nur mit Anzahl)</span>
           </label>
+          {draft.withoutNames && <p className="small muted">{TYPED_NAMES_NOTE}</p>}
           <label className="row small">
             <input type="checkbox" checked={draft.slides} onChange={(e) => set({ slides: e.target.checked })} />
             Folien einschließen

@@ -592,6 +592,22 @@
 .cluster-group.is-unsorted .cluster-cards {
   overflow: auto;
 }
+/* Steuerpult: volle Felder und Gruppen scrollen, statt Karten abzuschneiden. Leiste sichtbar halten;
+   mit dem Finger senkrecht scrollen, seitlich ziehen ordnet um */
+.cluster-cards[data-scroll] {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.cluster-cards[data-scroll] .board-card {
+  touch-action: pan-y;
+}
+.cluster-cards[data-scroll]::-webkit-scrollbar {
+  width: 6px;
+}
+.cluster-cards[data-scroll]::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--border-strong);
+}
 .mindmap-node {
   max-height: 40%;
 }

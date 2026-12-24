@@ -1,3 +1,4 @@
+import { TYPED_NAMES_NOTE } from '../../lib/protocolText.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   canOpenInBrowser,
@@ -1669,7 +1670,7 @@ function EndRunDialog({ ending, onClose, onEnd }: { ending: boolean; onClose: ()
             Fotoprotokoll mit den Teilnehmenden teilen
             <span className="faint" style={{ display: 'block' }}>
               Alle Folien, Ergebnisse, Beiträge und freigegebenen Dateien – ohne Namen. Die Teilnehmenden sehen nach dem Ende einen Link;
-              zurückziehen im Archiv.
+              zurückziehen im Archiv. {TYPED_NAMES_NOTE}
             </span>
           </span>
         </label>

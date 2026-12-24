@@ -429,7 +429,7 @@ function Scale({ view, slide, token }: Props<'scale'>) {
   };
   return (
     <div className="stack">
-      <Question hint={`Skala 1–${max}`} text={slide.config.question} />
+      <Question hint={`Skala 1–${max}`} text={slide.config.question} task={slideTask(slide)} />
       {own && !editing ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong> <span className="muted">Deine Bewertung: {own.value}</span>
@@ -473,7 +473,7 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
   };
   return (
     <div className="stack">
-      <Question hint={n === 1 ? 'Ein Begriff' : `Bis zu ${n} Begriffe`} text={slide.config.question} />
+      <Question hint={n === 1 ? 'Ein Begriff' : `Bis zu ${n} Begriffe`} text={slide.config.question} task={slideTask(slide)} />
       {own && !editing ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong> <span className="muted">{own.words.join(', ')}</span>
@@ -583,7 +583,7 @@ function Quiz({ view, slide, token }: Props<'quiz'>) {
   return (
     <NameGate view={view} token={token} reason="Dein Name erscheint in der Rangliste.">
       <div className="stack">
-        <Question fallback="Quizfrage" text={slide.config.question} task={slideTask(slide)} />
+        <Question hint="Eine Antwort – der erste Tipp zählt" text={slide.config.question} task={slideTask(slide)} />
         {quiz.phase === 'ready' && <Info icon={<Hourglass size={20} />}>Gleich geht’s los.</Info>}
         {quiz.phase === 'open' && remaining !== null && (
           <div className="countdown" aria-live="off">

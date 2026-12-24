@@ -127,7 +127,7 @@ export function PowerPointSourceDialog({
         onDrop={onDrop}
       >
         <div className="row-between">
-          <h2 id="powerpoint-title">PowerPoint-Datei abgleichen</h2>
+          <h2 id="powerpoint-title">{linked ? 'PowerPoint-Datei abgleichen' : 'PowerPoint importieren'}</h2>
           <button className="icon-btn" onClick={onClose} disabled={busy} aria-label="Schließen" autoFocus>
             <X />
           </button>
@@ -200,7 +200,7 @@ export function PowerPointSourceDialog({
             <BusyIcon busy={busy}>
               <RefreshCw />
             </BusyIcon>{' '}
-            {busy ? 'Gleiche ab …' : 'Abgleichen'}
+            {linked ? (busy ? 'Gleiche ab …' : 'Abgleichen') : busy ? 'Importiere …' : 'Importieren'}
           </button>
         </div>
       </div>

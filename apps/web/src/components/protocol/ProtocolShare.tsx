@@ -1,3 +1,4 @@
+import { TYPED_NAMES_NOTE } from '../../lib/protocolText.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarPlus, Copy, ExternalLink, Link2, Link2Off } from 'lucide-react';
 import { useState } from 'react';
@@ -108,6 +109,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
         />
         Namen weglassen (Beiträge ohne Namen, Gruppen nur mit Anzahl)
       </label>
+      {withoutNames && <p className="small muted">{TYPED_NAMES_NOTE}</p>}
       <label className="row small">
         <input
           type="checkbox"

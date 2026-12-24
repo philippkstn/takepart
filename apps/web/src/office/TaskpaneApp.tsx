@@ -493,8 +493,8 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
           {error.pdf && (
             <>
               {' '}
-              Exportiere die Präsentation stattdessen selbst als PDF (Datei → Exportieren) und gleiche im TakePart-Editor unter „Importieren
-              → PowerPoint-Datei abgleichen …“ mit PPTX und PDF ab.
+              Exportiere die Präsentation stattdessen selbst als PDF (Datei → Exportieren) und wähle beides – PowerPoint-Datei und PDF – im
+              TakePart-Editor unter „Importieren“ im PowerPoint-Eintrag.
             </>
           )}
         </div>

@@ -422,7 +422,12 @@ function PresentationList() {
                     Live · {formatCode(p.liveRun.code)}
                   </Link>
                 ) : (
-                  <button className="btn" onClick={() => start.mutate(p.id)} disabled={start.isPending || p.slides === 0}>
+                  <button
+                    className="btn"
+                    title={p.slides === 0 ? 'Erst eine Folie hinzufügen' : undefined}
+                    onClick={() => start.mutate(p.id)}
+                    disabled={start.isPending || p.slides === 0}
+                  >
                     <BusyIcon busy={start.isPending && start.variables === p.id}>
                       <Play />
                     </BusyIcon>{' '}
@@ -541,6 +546,7 @@ export function RehearsalButton({
   presentationId,
   running,
   disabled,
+  empty = false,
   busy = false,
   onStart,
   label = false,
@@ -548,6 +554,8 @@ export function RehearsalButton({
   presentationId: number;
   running: { id: number } | null;
   disabled: boolean;
+  /** Noch keine Folien – der Tooltip nennt den Grund */
+  empty?: boolean;
   /** Dieser Probelauf wird gerade gestartet (legt Testteilnehmende an – dauert spürbar) */
   busy?: boolean;
   onStart: (arg: { presentationId: number; rehearsal: boolean }) => void;
@@ -570,7 +578,7 @@ export function RehearsalButton({
       onClick={() => onStart({ presentationId, rehearsal: true })}
       disabled={disabled}
       aria-label="Probelauf starten"
-      title="Probelauf starten – mit Testteilnehmenden, wird nicht archiviert"
+      title={empty ? 'Erst eine Folie hinzufügen' : 'Probelauf starten – mit Testteilnehmenden, wird nicht archiviert'}
     >
       <BusyIcon busy={busy}>
         <FlaskConical />

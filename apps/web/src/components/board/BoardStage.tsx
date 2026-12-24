@@ -255,21 +255,32 @@ function Zone({
   );
 }
 
+/** So klein werden die Karten höchstens, wenn die Liste ohnehin scrollt */
+const SCROLL_SCALE = 0.75;
+
 /**
  * Kartenliste, die sich selbst verkleinert, bis alle Karten in ihr Feld passen
  * (bis höchstens auf die Hälfte) – so bleibt auch ein volles Feld lesbar.
+ * Mit `scroll` (Steuerpult) scrollt sie, wenn auch das nicht reicht: Jede Karte bleibt erreichbar.
  */
-function FitList({ children }: { children: ReactNode }) {
+function FitList({ children, scroll = false }: { children: ReactNode; scroll?: boolean }) {
   const ref = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
+      const top = el.scrollTop;
       let scale = 1;
+      el.removeAttribute('data-scroll');
       el.style.fontSize = '1em';
       while (el.scrollHeight > el.clientHeight + 1 && scale > 0.5) {
         scale -= 0.05;
         el.style.fontSize = `${scale}em`;
+      }
+      if (scroll && el.scrollHeight > el.clientHeight + 1) {
+        el.setAttribute('data-scroll', '');
+        el.style.fontSize = `${SCROLL_SCALE}em`;
+        el.scrollTop = top;
       }
     };
     fit();
@@ -278,9 +289,9 @@ function FitList({ children }: { children: ReactNode }) {
     return () => observer.disconnect();
   });
   return (
-    <ul ref={ref} className="cluster-cards">
+    <motion.ul ref={ref} layoutScroll className="cluster-cards">
       {children}
-    </ul>
+    </motion.ul>
   );
 }
 
@@ -478,7 +489,7 @@ function Collect({ ctx }: { ctx: Ctx }) {
           breakout={breakout}
           posts={posts}
           renderCards={(list) => (
-            <FitList>
+            <FitList scroll={!!ctx.onBoard}>
               {list.map((p) => (
                 <Card key={p.id} post={p} ctx={ctx} />
               ))}
@@ -528,7 +539,7 @@ function ClusterWall({ ctx }: { ctx: Ctx }) {
             Ablage <span className="faint tabular">{unsorted.length}</span>
             {onBoard && !ctx.config.showUnsorted && <span className="board-hint">nur im Steuerpult</span>}
           </h2>
-          <FitList>
+          <FitList scroll={!!ctx.onBoard}>
             {unsorted.map((p) => (
               <Card key={p.id} post={p} ctx={ctx} />
             ))}
@@ -540,7 +551,7 @@ function ClusterWall({ ctx }: { ctx: Ctx }) {
           <h2 className="cluster-name">
             {g.name} <span className="faint tabular">{g.cards}</span> <TagChips board={board} itemKey={groupKey(g.id)} />
           </h2>
-          <FitList>
+          <FitList scroll={!!ctx.onBoard}>
             {(groups.get(g.id) ?? []).map((p) => (
               <Card key={p.id} post={p} ctx={ctx} />
             ))}
@@ -602,7 +613,7 @@ function Mindmap({ ctx }: { ctx: Ctx }) {
                 <h2 className="cluster-name">
                   {g.name} <span className="faint tabular">{g.cards}</span> <TagChips board={board} itemKey={groupKey(g.id)} />
                 </h2>
-                <FitList>
+                <FitList scroll={!!ctx.onBoard}>
                   {cards.slice(0, maxCards).map((p) => (
                     <Card key={p.id} post={p} ctx={ctx} tag={false} />
                   ))}
@@ -668,7 +679,7 @@ function Place({ ctx }: { ctx: Ctx }) {
                     <span className="place-cell-title">
                       {cell} {items.length > 0 && <span className="faint tabular">{items.length}</span>}
                     </span>
-                    <FitList>
+                    <FitList scroll={!!ctx.onBoard}>
                       {items.map((key) => (
                         <Item key={key} itemKey={key} ctx={ctx} />
                       ))}
