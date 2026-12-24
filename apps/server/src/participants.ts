@@ -168,7 +168,7 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
     // Parkplatz und Q&A mit „jederzeit“ nehmen auch Beiträge an, wenn sie nicht gezeigt werden.
     const anytime = !!slide && isAnytimeSlide(slide);
     if (state.slideId !== slideId && !anytime) return { error: 'Diese Folie ist nicht mehr aktiv' } as const;
-    if (state.locked.includes(slideId)) return { error: 'Die Abstimmung ist geschlossen' } as const;
+    if (state.locked.includes(slideId)) return { error: 'Antworten sind gerade geschlossen' } as const;
     if (!slide) return { error: 'Folie nicht gefunden' } as const;
     return { state, slide, slides } as const;
   }

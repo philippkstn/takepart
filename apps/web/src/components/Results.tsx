@@ -130,7 +130,7 @@ function ScaleColumn({ n, top, label, index }: { n: number; top: number; label: 
   return (
     <div
       className={`column ${entering ? 'is-entering' : ''} ${bump}`}
-      title={`${label}: ${n} Stimmen`}
+      title={`${label}: ${n} ${n === 1 ? 'Stimme' : 'Stimmen'}`}
       style={{ ['--i' as string]: index }}
     >
       {/* Zahl sitzt direkt auf der Säule; oben bleibt Platz für sie (--column-value) */}

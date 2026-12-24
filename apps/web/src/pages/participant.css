@@ -598,7 +598,8 @@
   animation: rise 280ms var(--ease);
 }
 .post.is-answered {
-  opacity: 0.6;
+  background: var(--surface-2);
+  color: var(--ink-3);
 }
 .post.is-pending {
   border-style: dashed;

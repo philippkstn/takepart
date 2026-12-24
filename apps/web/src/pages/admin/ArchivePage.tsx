@@ -22,6 +22,7 @@ import { SlideResultsView } from '../../components/Results.tsx';
 import { SlideIcon } from '../../components/slideIcons.tsx';
 import { BusyIcon, FullScreenSpinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
+import { attendees, counted } from '../../lib/plural.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 interface ArchiveSlide {
@@ -91,7 +92,7 @@ export default function ArchivePage() {
           <div>
             <h1>{run.title}</h1>
             <p className="muted small">
-              {new Date(run.startedAt).toLocaleDateString('de-DE', { dateStyle: 'full' })} · {run.participants} Teilnehmende
+              {new Date(run.startedAt).toLocaleDateString('de-DE', { dateStyle: 'full' })} · {attendees(run.participants)}
             </p>
             {run.endedAt ? (
               <div className="muted small">
@@ -144,7 +145,7 @@ export default function ArchivePage() {
           )}
           {/* Hauptaktion rechts: nach dem Ende das Fotoprotokoll, sonst zurück ins Steuerpult */}
           <Link className={run.endedAt ? 'btn btn-primary' : 'btn'} to={`/admin/runs/${run.id}/protokoll`}>
-            <FileText /> Fotoprotokoll (PDF)
+            <FileText /> Fotoprotokoll
           </Link>
           {!run.endedAt && (
             <Link className="btn btn-primary" to={`/admin/live/${run.id}`}>
@@ -163,7 +164,7 @@ export default function ArchivePage() {
             <SlideIcon type={s.type} />
             <span className="label">{s.typeLabel}</span>
             <span className="grow" />
-            {isInteractive(s.type) && <span className="pill tabular">{s.responses} Antworten</span>}
+            {isInteractive(s.type) && <span className="pill tabular">{counted(s.responses, 'Antwort', 'Antworten')}</span>}
           </div>
           {s.headline && <h2>{s.headline}</h2>}
           {s.sentence && <p className="sentence-preview">{s.sentence}</p>}

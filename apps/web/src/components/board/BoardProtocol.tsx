@@ -8,6 +8,7 @@ import {
   type SlideResults,
 } from '@slides/shared';
 import { cardsByGroup, finalRatingScore, finalRatingText, itemsByCell, labelOf, voteCounts } from '../../lib/board.ts';
+import { counted } from '../../lib/plural.ts';
 
 /**
  * Protokoll einer Kartenwand fürs Archiv: Gruppen mit ihren Karten, Felder,
@@ -32,7 +33,7 @@ export function BoardProtocol({ config, summary, results }: { config: BoardConfi
           {view.groups.map((g) => (
             <section key={g.id} className="protocol-group">
               <h3>
-                {g.name} <span className="faint tabular">· {g.cards} Karten</span>
+                {g.name} <span className="faint tabular">· {counted(g.cards, 'Karte', 'Karten')}</span>
                 {dist(`g${g.id}`) && <span className="faint tabular"> · {dist(`g${g.id}`)}</span>}
               </h3>
               <ul>

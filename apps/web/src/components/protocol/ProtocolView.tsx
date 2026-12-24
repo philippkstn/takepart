@@ -77,7 +77,7 @@ export function hasContent(s: ProtocolSlide): boolean {
     const { view, cards } = s.board;
     switch ((s.config as BoardConfig).mode) {
       case 'collect':
-        return cards.length > 0;
+        return cards.some((c) => c.status === 'visible');
       case 'cluster':
         return view.groups.length > 0;
       case 'place':
@@ -92,8 +92,16 @@ export function hasContent(s: ProtocolSlide): boolean {
         return view.rows.length > 0;
     }
   }
-  return s.responses > 0;
+  // Satz-Spiel: der gebaute Satz
+  if (s.type === 'sentence') return s.responses > 0;
+  // Wie `SlideBody`: Ausgeblendetes und nicht Freigegebenes erscheint nicht – sonst stünde dort eine leere Übung
+  return (s.results?.voters ?? 0) > 0 || s.posts.some(isShown);
 }
+
+const isShown = (p: ProtocolSlide['posts'][number]) => p.status !== 'hidden' && p.status !== 'pending';
+
+/** Bis zu so viele Einträge ohne Klebepunkte nennt das Protokoll beim Namen, darüber nur ihre Anzahl */
+const NAMED_WITHOUT_DOTS = 8;
 
 /** Folienbild einer importierten Folie – fehlt im geteilten Link ohne „Folien einschließen“ */
 function slideImage(s: ProtocolSlide): SlideConfigs['image'] | null {
@@ -313,7 +321,7 @@ function SlideBody({ slide: s, index }: { slide: ProtocolSlide; index: number })
     s.results && s.results.voters > 0 ? (
       <SlideResultsView slide={{ id: s.id, type: s.type, position: index, config: s.config } as PublicSlide} results={s.results} />
     ) : null;
-  const visible = s.posts.filter((p) => p.status !== 'hidden' && p.status !== 'pending');
+  const visible = s.posts.filter(isShown);
   if (visible.length === 0) return results;
   if (s.type === 'pinboard' && 'columns' in s.config) {
     const columns = s.config.columns;
@@ -492,12 +500,22 @@ function Board({ config, summary, results }: { config: BoardConfig; summary: Boa
     }
     case 'dots': {
       const items = view.targets.map((k, i) => ({ k, i, n: board?.dots[k] ?? 0 })).sort((a, b) => b.n - a.n || a.i - b.i);
+      // Einträge ohne Punkte füllten sonst ganze Seiten mit leeren Balken
+      const chosen = items.filter((e) => e.n > 0);
+      const rest = items.filter((e) => e.n === 0);
       return (
-        <div className="protocol-bars">
+        <div className="protocol-bars stack-s">
           <BarList
-            max={Math.max(1, ...items.map((e) => e.n))}
-            items={items.map((e) => ({ key: e.k, label: label(e.k), value: e.n, display: `${e.n} ${e.n === 1 ? 'Punkt' : 'Punkte'}` }))}
+            max={Math.max(1, ...chosen.map((e) => e.n))}
+            items={chosen.map((e) => ({ key: e.k, label: label(e.k), value: e.n, display: `${e.n} ${e.n === 1 ? 'Punkt' : 'Punkte'}` }))}
           />
+          {rest.length > 0 && (
+            <p className="small faint">
+              {rest.length <= NAMED_WITHOUT_DOTS
+                ? `Ohne Punkte: ${rest.map((e) => `„${label(e.k)}“`).join(', ')}`
+                : `+ ${rest.length} weitere ohne Punkte`}
+            </p>
+          )}
         </div>
       );
     }

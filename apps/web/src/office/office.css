@@ -53,7 +53,7 @@ body {
 
 .taskpane-connected {
   gap: 4px;
-  color: var(--good);
+  color: var(--good-ink);
   font-weight: 600;
 }
 .taskpane-connected svg {

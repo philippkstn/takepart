@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Blocks, Plus, Trash2, X } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
+import { useDialog } from '../../lib/useDialog.ts';
 import { BusyIcon, useToast } from '../ui.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
@@ -278,6 +279,8 @@ export function SaveBlockDialog({
     onError: (err) => toast(errorMessage(err), 'error'),
   });
 
+  const dialog = useDialog(save.isPending ? null : onClose);
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (name.trim() && usable.length > 0 && usable.length <= MAX_BATCH_SLIDES) save.mutate();
@@ -285,7 +288,7 @@ export function SaveBlockDialog({
   const clamp = (v: number) => Math.max(1, Math.min(slides.length, Math.round(v) || 1));
 
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="save-block-title" onClick={onClose}>
+    <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="save-block-title" onClick={onClose}>
       <form className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <div className="row-between">
           <h2 id="save-block-title">Als Baustein speichern</h2>

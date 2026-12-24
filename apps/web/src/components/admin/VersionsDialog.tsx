@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { History, RotateCcw, Save, X } from 'lucide-react';
 import { useState } from 'react';
 import { api, ApiError, errorMessage } from '../../lib/api.ts';
-import { useEscape } from '../../lib/useEscape.ts';
+import { useDialog } from '../../lib/useDialog.ts';
 import { SlideIcon } from '../slideIcons.tsx';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
@@ -169,7 +169,6 @@ export function VersionsDialog({
   const [open, setOpen] = useState<number | 'current' | null>(null);
   const [label, setLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
-  useEscape(onClose);
   const detail = useQuery({
     queryKey: ['version', presentationId, open],
     queryFn: () => api<VersionDetail>(`/api/presentations/${presentationId}/versions/${open}`),
@@ -205,7 +204,7 @@ export function VersionsDialog({
         const plan = err instanceof ApiError && err.status === 409 ? (err.data as { plan?: RestorePlan } | null)?.plan : undefined;
         if (!plan) throw err;
         const lost = plan.removed.filter((s) => s.results > 0);
-        const items = lost.map((s) => `• ${s.title || SLIDE_TYPE_LABELS[s.type]} (${s.results} Einträge)`).join('\n');
+        const items = lost.map((s) => `• ${s.title || SLIDE_TYPE_LABELS[s.type]} (${count(s.results, 'Eintrag', 'Einträge')})`).join('\n');
         const ok = await confirm({
           title: 'Trotzdem wiederherstellen?',
           text: `Diese Folien gibt es in der Version nicht. Ihre Ergebnisse aus früheren Durchführungen gingen verloren:\n\n${items}`,
@@ -228,6 +227,7 @@ export function VersionsDialog({
 
   const versions = list.data?.versions ?? [];
   const busy = restore.isPending || restoreSlide.isPending;
+  const dialog = useDialog(busy || save.isPending ? null : onClose);
 
   const changesBlock = (d: VersionDetail, isCurrent: boolean) => (
     <>
@@ -270,7 +270,7 @@ export function VersionsDialog({
   );
 
   return (
-    <div className="dialog-backdrop is-top" role="dialog" aria-modal="true" aria-labelledby="versions-title" onClick={onClose}>
+    <div ref={dialog} className="dialog-backdrop is-top" role="dialog" aria-modal="true" aria-labelledby="versions-title" onClick={onClose}>
       <div className="dialog dialog-wide card card-pad stack" onClick={(e) => e.stopPropagation()}>
         <div className="row-between">
           <h2 id="versions-title" className="row">

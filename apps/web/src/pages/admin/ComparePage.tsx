@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { FullScreenSpinner } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
+import { attendees } from '../../lib/plural.ts';
 import './protocol.css';
 import './compare.css';
 
@@ -81,7 +82,7 @@ export default function ComparePage() {
               <label key={r.id} className="row small">
                 <input type="checkbox" checked={!excluded.has(r.id)} onChange={() => toggle(r.id)} />
                 {new Date(r.startedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}
-                <span className="faint">· {r.participants} Teilnehmende</span>
+                <span className="faint">· {attendees(r.participants)}</span>
               </label>
             ))}
           </fieldset>

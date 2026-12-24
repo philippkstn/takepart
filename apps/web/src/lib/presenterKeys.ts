@@ -12,8 +12,8 @@ export const PRESENTER_KEYS: { keys: string[]; label: string }[] = [
   { keys: ['←', '↑', 'P'], label: 'Zurück' },
   { keys: ['Pos1', 'Ende'], label: 'Erste / letzte Folie' },
   { keys: ['Nummer', 'Enter'], label: 'Zu Folie springen' },
-  { keys: ['B', '.'], label: 'Schwarzbild' },
-  { keys: ['W', ','], label: 'Weißbild' },
+  { keys: ['B', '.'], label: 'Schwarzbild an / aus („Weiter“ beendet es und blättert)' },
+  { keys: ['W', ','], label: 'Weißbild an / aus („Weiter“ beendet es und blättert)' },
   { keys: ['Z'], label: 'Pause starten (Dauer abfragen, vorgeschlagen 10 Minuten) / beenden' },
   { keys: ['T'], label: 'Countdown der Folie starten' },
   { keys: ['+'], label: 'Laufenden Countdown um 1 Minute verlängern' },
@@ -25,7 +25,7 @@ export const PRESENTER_KEYS: { keys: string[]; label: string }[] = [
   { keys: ['L'], label: 'Reihenfolge (reihum) groß zeigen / ausblenden' },
   { keys: ['D'], label: 'Runde reihum starten (ohne Reihenfolge: nach Beitritt anlegen) – „Weiter“ ruft dann die Nächsten auf' },
   { keys: ['G'], label: 'Gruppen einteilen (auf der Gruppen-Folie, mit ihrer Voreinstellung)' },
-  { keys: ['Esc'], label: 'Oberste Einblendung schließen (Schwarzbild, großer Beitrag, Name, Liste, Rangliste, Beitritt)' },
+  { keys: ['Esc'], label: 'Oberste Einblendung schließen (Schwarz-/Weißbild, großer Beitrag, Name, Liste, Rangliste, Beitritt)' },
   { keys: ['?', 'H'], label: 'Diese Übersicht' },
 ];
 
@@ -127,7 +127,8 @@ export function usePresenterKeys(
       }
       if (!send || !view) return;
       // Esc schließt zuerst offene Menüs/Dialoge im Steuerpult – dann nichts auf dem Beamer
-      if (e.key === 'Escape' && (e.defaultPrevented || document.querySelector('[role="menu"], [role="dialog"], [aria-modal="true"]'))) return;
+      if (e.key === 'Escape' && (e.defaultPrevented || document.querySelector('[role="menu"], [role="dialog"], [aria-modal="true"]')))
+        return;
 
       const run = (cmd: HostCommand) => {
         e.preventDefault();
@@ -184,7 +185,11 @@ export function usePresenterKeys(
         void (async () => {
           if (
             (view.teams?.groups.length ?? 0) > 0 &&
-            !(await confirm({ title: 'Gruppen neu mischen?', text: 'Die bisherige Einteilung geht verloren.', confirmLabel: 'Neu mischen' }))
+            !(await confirm({
+              title: 'Gruppen neu mischen?',
+              text: 'Die bisherige Einteilung geht verloren.',
+              confirmLabel: 'Neu mischen',
+            }))
           )
             return;
           void send(teamsCommand(slide.id, slide.config));

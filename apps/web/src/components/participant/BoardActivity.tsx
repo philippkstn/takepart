@@ -768,7 +768,7 @@ function Dots({ view, slide, token }: { view: ParticipantView; slide: BoardSlide
       </div>
     );
   }
-  if (view.locked) return <Note icon={<Lock size={20} />}>Die Abstimmung ist geschlossen.</Note>;
+  if (view.locked) return <Note icon={<Lock size={20} />}>Die Punkteabfrage ist geschlossen.</Note>;
   return (
     <>
       <div className="board-budget" aria-live="polite">

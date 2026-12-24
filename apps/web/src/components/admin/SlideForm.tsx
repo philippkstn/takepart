@@ -31,6 +31,7 @@ import { Check, Download, FileText, GripVertical, Link2, Plus, TimerOff, Upload,
 import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from '../../lib/api.ts';
 import { uploadFile } from '../../lib/uploadPage.ts';
+import { counted } from '../../lib/plural.ts';
 import { BusyIcon } from '../ui.tsx';
 import { MoreOptions, type SummaryPart } from './MoreOptions.tsx';
 
@@ -333,7 +334,7 @@ function JoinForm({ value, onChange, more }: FormProps<'join'>) {
         </div>
         <span className="small faint">
           {value.style === 'welcome'
-            ? 'Code und QR-Code groß, unten springt für jede Person, die beitritt, ein Punkt auf.'
+            ? 'Code und QR-Code groß, unten erscheint jede Person, die beitritt – mit Namen, sobald sie einen eingegeben hat.'
             : 'Titel und Text links, QR-Code und Code im Kasten rechts.'}
         </span>
       </div>
@@ -1365,8 +1366,9 @@ function ImageForm({ value, onChange, more }: FormProps<'image'>) {
           <span>
             Animationen abspielen
             <span className="faint" style={{ display: 'block' }}>
-              {value.builds.regions.length} Elemente, {value.builds.steps === 0 ? 'ohne Klick' : `${value.builds.steps} Klicks`}. Bleibt
-              beim Aufdecken eine falsche Fläche stehen (überlappende Elemente), hier abschalten.
+              {counted(value.builds.regions.length, 'Element', 'Elemente')},{' '}
+              {value.builds.steps === 0 ? 'ohne Klick' : counted(value.builds.steps, 'Klick', 'Klicks')}. Bleibt beim Aufdecken eine falsche
+              Fläche stehen (überlappende Elemente), hier abschalten.
             </span>
           </span>
         </label>

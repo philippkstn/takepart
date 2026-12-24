@@ -10,6 +10,7 @@
  * für Teilnehmende.
  */
 
+import { FileError, loadLibrary, pdfError, pptxError, readFile } from './fileErrors.ts';
 import { slideContentHashes } from './pptxHash.ts';
 import {
   fitBuildBox,
@@ -83,7 +84,7 @@ function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob>
       (webp) => {
         // Safari kann (je nach Version) kein WebP kodieren und liefert dann PNG – lieber JPEG.
         if (webp && webp.type === 'image/webp') return resolve(webp);
-        canvas.toBlob((jpeg) => (jpeg ? resolve(jpeg) : reject(new Error('Bild konnte nicht erzeugt werden'))), 'image/jpeg', quality);
+        canvas.toBlob((jpeg) => (jpeg ? resolve(jpeg) : reject(new FileError('Bild konnte nicht erzeugt werden'))), 'image/jpeg', quality);
       },
       'image/webp',
       quality,
@@ -92,11 +93,14 @@ function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob>
 }
 
 async function openPdf(file: File) {
-  const pdfjs = await import('pdfjs-dist');
-  const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  const pdfjs = await loadLibrary(async () => {
+    const lib = await import('pdfjs-dist');
+    const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+    lib.GlobalWorkerOptions.workerSrc = worker.default;
+    return lib;
+  });
   return pdfjs.getDocument({
-    data: new Uint8Array(await file.arrayBuffer()),
+    data: new Uint8Array(await readFile(file)),
     cMapUrl: '/pdfjs/cmaps/',
     cMapPacked: true,
     standardFontDataUrl: '/pdfjs/standard_fonts/',
@@ -127,6 +131,8 @@ export async function pdfPageScan(file: File): Promise<{ titles: string[]; place
       page.cleanup();
     }
     return { titles, placeholders };
+  } catch (err) {
+    throw pdfError(err);
   } finally {
     await task.destroy();
   }
@@ -164,6 +170,18 @@ export async function* renderPdfPages(
   file: File,
   select: (total: number) => (index: number) => boolean = () => () => true,
   regionsFor: (index: number) => PageRegion[] = () => [],
+): AsyncGenerator<RenderedPage> {
+  try {
+    yield* renderPages(file, select, regionsFor);
+  } catch (err) {
+    throw pdfError(err);
+  }
+}
+
+async function* renderPages(
+  file: File,
+  select: (total: number) => (index: number) => boolean,
+  regionsFor: (index: number) => PageRegion[],
 ): AsyncGenerator<RenderedPage> {
   const task = await openPdf(file);
   const doc = await task.promise;
@@ -483,8 +501,16 @@ async function pageTitle(page: { getTextContent: () => Promise<{ items: unknown[
  * (PowerPoint: nein, Google Slides: ja); die Zuordnung macht `planNotes`.
  */
 export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
-  const JSZip = (await import('jszip')).default;
-  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  try {
+    return await readPptx(file);
+  } catch (err) {
+    throw pptxError(err);
+  }
+}
+
+async function readPptx(file: File): Promise<PptxSlideInfo[]> {
+  const JSZip = (await loadLibrary(() => import('jszip'))).default;
+  const zip = await JSZip.loadAsync(await readFile(file));
   const xml = async (path: string) => {
     const text = await zip.file(path)?.async('string');
     return text ? new DOMParser().parseFromString(text, 'application/xml') : null;
@@ -507,7 +533,7 @@ export async function extractPptxNotes(file: File): Promise<PptxSlideInfo[]> {
   };
 
   const presentation = await xml('ppt/presentation.xml');
-  if (!presentation) throw new Error('Keine gültige PowerPoint-Datei');
+  if (!presentation) throw new FileError('Keine gültige PowerPoint-Datei');
   const size = presentation.getElementsByTagNameNS('*', 'sldSz')[0];
   const slideW = Number(size?.getAttribute('cx') ?? 9144000);
   const slideH = Number(size?.getAttribute('cy') ?? 5143500);

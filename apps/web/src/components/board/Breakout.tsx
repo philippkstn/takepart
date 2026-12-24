@@ -10,6 +10,7 @@ import {
 import { Check, Megaphone, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { counted } from '../../lib/plural.ts';
 import './breakout.css';
 
 /**
@@ -124,7 +125,7 @@ export function BreakoutPanel({ view, breakout, command }: { view: HostView; bre
             <details>
               <summary className="row-between">
                 <strong>Ohne Gruppe</strong>
-                <span className="small muted tabular">{loose.length} Karten</span>
+                <span className="small muted tabular">{counted(loose.length, 'Karte', 'Karten')}</span>
               </summary>
               <ul className="breakout-cards">
                 {loose.map((p) => (

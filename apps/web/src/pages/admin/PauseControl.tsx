@@ -2,6 +2,7 @@ import type { HostCommand, HostView } from '@slides/shared';
 import { Coffee, Square } from 'lucide-react';
 import { CountdownBadge } from '../../components/Countdown.tsx';
 import { isBoolean, usePref } from '../../lib/prefs.ts';
+import { counted } from '../../lib/plural.ts';
 import '../../components/pause.css';
 import { askMinutes, usePrompt } from '../../components/ConfirmDialog.tsx';
 
@@ -38,7 +39,7 @@ export function PauseControl({ view, offset, command }: { view: HostView; offset
             aria-label={
               stats.energyAverage === null
                 ? 'Energie: noch keine Antworten'
-                : `Energie im Schnitt ${formatAverage(stats.energyAverage)} von 5, ${answers} Antworten`
+                : `Energie im Schnitt ${formatAverage(stats.energyAverage)} von 5, ${counted(answers, 'Antwort', 'Antworten')}`
             }
           >
             Energie{' '}
@@ -84,7 +85,7 @@ export function PauseControl({ view, offset, command }: { view: HostView; offset
             } else if (v) start(Number(v));
           }}
         >
-          <option value="">Pause starten …</option>
+          <option value="">Pause starten</option>
           {DURATIONS.map((m) => (
             <option key={m} value={m}>
               {m} Minuten

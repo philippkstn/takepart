@@ -25,6 +25,7 @@ import { axisPosition, cardSections, cardsByGroup, itemsByCell, labelOf, shortNa
 import { startDrag, useDropZone } from '../../lib/dnd.ts';
 import { ScrollingResults } from '../../lib/autoScroll.tsx';
 import { moveTransition } from '../../lib/liveMotion.tsx';
+import { counted } from '../../lib/plural.ts';
 import { BarList } from '../Results.tsx';
 import { BreakoutWall, doneSummary } from './Breakout.tsx';
 import { TagChips, TieMark, tiedSet, topTieText } from './BoardMarks.tsx';
@@ -341,7 +342,7 @@ function Item({ itemKey, ctx, extra }: { itemKey: string; ctx: Ctx; extra?: Reac
       {...dragProps(itemKey, labelOf(itemKey, ctx.view.posts, ctx.board), !!ctx.onBoard)}
     >
       <span className="board-card-text">{labelOf(itemKey, ctx.view.posts, ctx.board)}</span>
-      {group && <span className="board-tag tabular">{group.cards} Karten</span>}
+      {group && <span className="board-tag tabular">{counted(group.cards, 'Karte', 'Karten')}</span>}
       <TagChips board={ctx.board} itemKey={itemKey} />
       {ctx.tied.has(itemKey) && <TieMark />}
       {extra}

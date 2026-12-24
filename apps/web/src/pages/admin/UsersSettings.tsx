@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { BusyIcon, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
 import { MIN_PASSWORD_LENGTH } from '../../lib/passkey.ts';
+import { counted } from '../../lib/plural.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 interface UserItem {
@@ -91,7 +92,8 @@ export function UsersSettings({ ownId }: { ownId: number }) {
                   <strong>{u.username}</strong>
                   {u.id === ownId && <span className="faint"> (du)</span>}
                   <div className="small faint">
-                    {u.presentations} Präsentationen · {u.passkeys} Passkeys{u.hasPassword && ' · Passwort'}
+                    {counted(u.presentations, 'Präsentation', 'Präsentationen')} · {counted(u.passkeys, 'Passkey', 'Passkeys')}
+                    {u.hasPassword && ' · Passwort'}
                     {u.lastLoginAt
                       ? ` · zuletzt angemeldet ${new Date(u.lastLoginAt).toLocaleDateString('de-DE')}`
                       : ' · noch nie angemeldet'}
@@ -129,7 +131,10 @@ export function UsersSettings({ ownId }: { ownId: number }) {
                       onClick={async () =>
                         (await confirm({
                           title: `Konto „${u.username}“ löschen?`,
-                          text: `Die ${u.presentations} Präsentationen des Kontos mit allen Durchführungen und Ergebnissen werden ebenfalls gelöscht.`,
+                          text:
+                            u.presentations === 0
+                              ? 'Das Konto hat keine Präsentationen.'
+                              : `${u.presentations === 1 ? 'Die Präsentation' : `Alle ${u.presentations} Präsentationen`} des Kontos mit allen Durchführungen und Ergebnissen ${u.presentations === 1 ? 'wird' : 'werden'} ebenfalls gelöscht.`,
                           confirmLabel: 'Löschen',
                           danger: true,
                         })) && remove.mutate(u.id)

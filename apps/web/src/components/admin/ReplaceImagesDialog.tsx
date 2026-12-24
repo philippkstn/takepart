@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
 import { extractPptxNotes, pageBuilds, pdfPageScan, renderPdfPages } from '../../lib/importDeck.ts';
 import { uploadPage, uploadStartImage } from '../../lib/uploadPage.ts';
+import { useDialog } from '../../lib/useDialog.ts';
+import { counted } from '../../lib/plural.ts';
 
 interface Props {
   presentationId: number;
@@ -29,6 +31,7 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
   const [phase, setPhase] = useState<Phase>({ step: 'idle' });
   const [error, setError] = useState<string | null>(null);
   const busy = phase.step !== 'idle';
+  const dialog = useDialog(busy ? null : onClose);
 
   const start = async () => {
     if (!pdf) return;
@@ -66,7 +69,7 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
       }
       if (!match) {
         throw new Error(
-          `Das PDF hat ${pages.length} Seiten, die Präsentation ${imageSlides.length} Bildfolien, und nicht jede Folie hat eine Seite mit ` +
+          `Das PDF hat ${counted(pages.length, 'Seite', 'Seiten')}, die Präsentation ${counted(imageSlides.length, 'Bildfolie', 'Bildfolien')}, und nicht jede Folie hat eine Seite mit ` +
             'derselben Überschrift. Bitte denselben Foliensatz exportieren – sonst ließen sich die Bilder nicht sicher zuordnen.',
         );
       }
@@ -95,7 +98,7 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
   const progress = phase.step === 'pages' && phase.total > 0 ? phase.done / phase.total : null;
 
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="replace-title">
+    <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="replace-title">
       <div className="dialog card card-pad stack">
         <div className="row-between">
           <h2 id="replace-title">Folienbilder aktualisieren</h2>
@@ -120,6 +123,7 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
           </span>
           <input
             type="file"
+            autoFocus
             accept="application/pdf,.pdf"
             className="visually-hidden"
             disabled={busy}

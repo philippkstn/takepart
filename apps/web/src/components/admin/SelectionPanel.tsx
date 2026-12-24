@@ -67,7 +67,7 @@ export function SelectionPanel({
               {duplicating ? 'Dupliziere …' : 'Duplizieren'} <kbd className="menu-hint">{modKey}+D</kbd>
             </button>
             <button className="btn" onClick={onSaveBlock}>
-              <Blocks /> Als Baustein speichern …
+              <Blocks /> Als Baustein speichern
             </button>
             {onStartSection && (
               <button className="btn" onClick={onStartSection}>

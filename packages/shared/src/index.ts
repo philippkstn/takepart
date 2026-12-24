@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { zodMessage } from './zodMessages.ts';
 
-// Validierungsmeldungen auf Deutsch – sie erscheinen direkt in der Oberfläche.
-z.config(z.locales.de());
+// Validierungsmeldungen verständlich und auf Deutsch – sie erscheinen direkt in der Oberfläche.
+z.config({ localeError: zodMessage });
 
 export * from './slides.ts';
 export * from './responses.ts';

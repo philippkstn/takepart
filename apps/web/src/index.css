@@ -22,7 +22,8 @@
   --border-strong: #cfcfcb;
   --ink: #18181a;
   --ink-2: #505157;
-  --ink-3: #7a7b81;
+  /* Leise Schrift: 4.5:1 auf allen vier Flächen (knappster Fall --surface-3) */
+  --ink-3: #66676d;
   --accent: #c0401e;
   --accent-hover: #a8371a;
   --accent-ink: #ffffff;
@@ -39,6 +40,10 @@
   --warn-soft: #fbf1db;
   --danger: #c93636;
   --danger-soft: #f9e3e3;
+  /* Als Schrift (auch auf den -soft-Flächen): 4.5:1. Für Flächen, Rahmen, Symbole und Balken die Töne oben */
+  --good-ink: #087808;
+  --warn-ink: #8f5d00;
+  --danger-ink: #c13030;
   --shadow-1: 0 1px 2px rgb(24 24 26 / 5%);
   --shadow-2: 0 2px 6px rgb(24 24 26 / 6%), 0 12px 32px rgb(24 24 26 / 7%);
   --radius-s: 8px;
@@ -59,7 +64,7 @@
   --primary-ink: #ffffff;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
     --bg: #131315;
@@ -70,7 +75,7 @@
     --border-strong: #44444a;
     --ink: #f2f2f0;
     --ink-2: #b8b8bc;
-    --ink-3: #8a8a90;
+    --ink-3: #94949a;
     --accent: #f0794f;
     --accent-hover: #f48a63;
     --accent-ink: #18181a;
@@ -86,6 +91,9 @@
     --warn-soft: #33290f;
     --danger: #e66767;
     --danger-soft: #3a1d1d;
+    --good-ink: var(--good);
+    --warn-ink: var(--warn);
+    --danger-ink: var(--danger);
     --shadow-1: 0 1px 2px rgb(0 0 0 / 30%);
     --shadow-2: 0 8px 30px rgb(0 0 0 / 40%);
   }
@@ -159,6 +167,19 @@ select {
 }
 .faint {
   color: var(--ink-3);
+}
+/* Auf getönten Flächen reicht der leise Ton nicht (dunkel 4.3:1) – dort der nächstkräftigere */
+.control-slide.is-current,
+.task-steps li.is-current,
+.leaderboard li.is-first,
+.mod-item.is-spot,
+.file-drop:is(.is-over, .has-file) {
+  --ink-3: var(--ink-2);
+}
+/* Ohne eigene Angabe nimmt der Browser ein festes Grau, das dunkel unter 4.5:1 liegt */
+::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
 }
 .small {
   font-size: 0.875rem;
@@ -249,6 +270,7 @@ select {
 .btn-danger:hover:where(:not(:disabled)) {
   background: var(--danger-soft);
   border-color: var(--danger);
+  color: var(--danger-ink);
 }
 .btn-small {
   min-height: 34px;
@@ -487,12 +509,12 @@ a.pill:hover {
 .pill-good {
   background: var(--good-soft);
   border-color: color-mix(in srgb, var(--good) 30%, transparent);
-  color: var(--good);
+  color: var(--good-ink);
 }
 .pill-warn {
   background: var(--warn-soft);
   border-color: color-mix(in srgb, var(--warn) 30%, transparent);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 .dot {
   width: 8px;
@@ -554,7 +576,7 @@ a.pill:hover {
   border-radius: var(--radius-s);
   background: var(--danger-soft);
   border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
-  color: var(--danger);
+  color: var(--danger-ink);
   font-size: 0.9rem;
   font-weight: 550;
 }
@@ -642,6 +664,29 @@ a.pill:hover {
   width: min(1100px, 100%);
   margin: 0 auto;
   padding: 28px 20px 80px;
+}
+
+/* Sehr schmale Handys: Knöpfe enger, ein langer Kontoname wird gekürzt statt die Seite zu verbreitern */
+@media (max-width: 400px) {
+  .topbar {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .topbar > :is(.brand, .icon-btn) {
+    flex: none;
+  }
+  .topbar-user {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* Vom Kontonamen bliebe nur ein Buchstabe – er steht auch in den Einstellungen */
+@media (max-width: 350px) {
+  .topbar-user {
+    display: none;
+  }
 }
 
 /* ───────────── Animationen ───────────── */

@@ -11,7 +11,8 @@ import {
   type CollectionDraft,
   type PickableRun,
 } from '../../lib/protocolCollections.ts';
-import { useEscape } from '../../lib/useEscape.ts';
+import { useDialog } from '../../lib/useDialog.ts';
+import { attendees } from '../../lib/plural.ts';
 import { BusyIcon, useToast } from '../ui.tsx';
 import '../protocol/protocol-extra.css';
 
@@ -41,7 +42,6 @@ export function CollectionDialog({
   const toast = useToast();
   const [draft, setDraft] = useState(initial);
   const [search, setSearch] = useState('');
-  useEscape(onClose);
   const selected = new Set(draft.runIds);
   const set = (patch: Partial<CollectionDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -89,6 +89,9 @@ export function CollectionDialog({
     onError: (err) => toast(errorMessage(err), 'error'),
   });
 
+  // Während des Speicherns nicht mit Escape: Danach folgt noch der Dialog mit dem Link
+  const dialog = useDialog(save.isPending ? null : onClose);
+
   const valid = draft.title.trim().length > 0 && draft.runIds.length > 0 && (!draft.expiry || draft.expiry >= dateInput(new Date()));
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -96,7 +99,7 @@ export function CollectionDialog({
   };
 
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="collection-title" onClick={onClose}>
+    <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="collection-title" onClick={onClose}>
       <form className="dialog dialog-wide card card-pad stack collection-dialog" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <div className="row-between">
           <h2 id="collection-title">{id === null ? 'Neuer Sammel-Link' : 'Sammel-Link bearbeiten'}</h2>
@@ -161,7 +164,7 @@ export function CollectionDialog({
                         <label key={r.id} className="row small collection-run">
                           <input type="checkbox" checked={selected.has(r.id)} onChange={(e) => toggle([r.id], e.target.checked)} />
                           <span className="grow">{runDate(r.startedAt)}</span>
-                          <span className="faint tabular">{r.participants} Teilnehmende</span>
+                          <span className="faint tabular">{attendees(r.participants)}</span>
                         </label>
                       ))}
                     </fieldset>
@@ -234,7 +237,7 @@ export function CollectionDialog({
 /** Fertiger Link zum Kopieren – nach „Teilen“ in der Präsentationsliste */
 export function CollectionLinkDialog({ collection, onClose }: { collection: Collection; onClose: () => void }) {
   const toast = useToast();
-  useEscape(onClose);
+  const dialog = useDialog(onClose);
   const url = `${location.origin}${collection.url}`;
   const copy = async () => {
     try {
@@ -246,7 +249,7 @@ export function CollectionLinkDialog({ collection, onClose }: { collection: Coll
     }
   };
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="collection-link-title" onClick={onClose}>
+    <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="collection-link-title" onClick={onClose}>
       <div className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
         <div className="row-between">
           <h2 id="collection-link-title">Link zum Fotoprotokoll</h2>

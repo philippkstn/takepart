@@ -18,6 +18,7 @@ import { api, ApiError, errorMessage } from '../../lib/api.ts';
 import { AdoptToken } from '../../lib/join.ts';
 import { useCountdown, type InkState } from '../../lib/live.ts';
 import { useDecodedSlide } from '../../lib/slideImage.ts';
+import { attendees } from '../../lib/plural.ts';
 import { BuildLayer } from '../BuildLayer.tsx';
 import { InkOverlay } from '../Ink.tsx';
 import { usePageVisible } from '../Stage.tsx';
@@ -120,8 +121,22 @@ function Question({
   );
 }
 
-function LockedNote() {
-  return <Info icon={<Lock size={20} />}>Die Abstimmung ist geschlossen.</Info>;
+/** Text je Folienart, wenn die Moderation die Antworten geschlossen hat (Kartenwand: `BoardActivity`) */
+const LOCKED_TEXT = {
+  choice: 'Die Abstimmung ist geschlossen.',
+  ranking: 'Die Abstimmung ist geschlossen.',
+  scale: 'Die Bewertung ist geschlossen.',
+  wordcloud: 'Die Wortwolke ist geschlossen.',
+  feedback: 'Das Feedback ist geschlossen.',
+  sentence: 'Gerade werden keine Wörter angenommen.',
+  open: 'Antworten sind gerade geschlossen.',
+  brainstorm: 'Das Brainstorming ist geschlossen.',
+  pinboard: 'Die Pinnwand ist geschlossen.',
+  qa: 'Fragen sind gerade geschlossen.',
+} satisfies Partial<Record<PublicSlide['type'], string>>;
+
+function LockedNote({ type }: { type: keyof typeof LOCKED_TEXT }) {
+  return <Info icon={<Lock size={20} />}>{LOCKED_TEXT[type]}</Info>;
 }
 
 /** Fragt einmalig den Namen ab (für Q&A und Quiz) – meist schon beim Beitritt erledigt (Welcome). */
@@ -293,7 +308,7 @@ function Choice({ view, slide, token }: Props<'choice'>) {
           <div className="small muted">{own.choices.map((i) => options[i]).join(', ')}</div>
         </Done>
       ) : view.locked ? (
-        <LockedNote />
+        <LockedNote type={slide.type} />
       ) : (
         <>
           <div className="options" role={multiple ? 'group' : 'radiogroup'}>
@@ -435,7 +450,7 @@ function Scale({ view, slide, token }: Props<'scale'>) {
           <strong>Danke!</strong> <span className="muted">Deine Bewertung: {own.value}</span>
         </Done>
       ) : view.locked ? (
-        <LockedNote />
+        <LockedNote type={slide.type} />
       ) : (
         <>
           <div className="scale-buttons" style={{ gridTemplateColumns: `repeat(${max <= 5 ? max : Math.ceil(max / 2)}, 1fr)` }}>
@@ -479,7 +494,7 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
           <strong>Danke!</strong> <span className="muted">{own.words.join(', ')}</span>
         </Done>
       ) : view.locked ? (
-        <LockedNote />
+        <LockedNote type={slide.type} />
       ) : (
         <form className="compose" onSubmit={submit}>
           {words.map((w, i) => (
@@ -536,7 +551,7 @@ function Ranking({ view, slide, token }: Props<'ranking'>) {
           </ol>
         </Done>
       ) : view.locked ? (
-        <LockedNote />
+        <LockedNote type={slide.type} />
       ) : (
         <>
           <div className="options">
@@ -652,7 +667,7 @@ function Feedback({ view, slide, token }: Props<'feedback'>) {
           <strong>Danke für dein Feedback!</strong>
         </Done>
       ) : view.locked ? (
-        <LockedNote />
+        <LockedNote type={slide.type} />
       ) : (
         <>
           <div className="star-input" role="radiogroup" aria-label="Bewertung">
@@ -727,7 +742,7 @@ function Sentence({ view, slide, token }: Props<'sentence'>) {
       ) : s.revealed ? (
         <Info icon={<Hourglass size={20} />}>Die Runde wird gerade ausgewertet – gleich kommt das nächste Wort.</Info>
       ) : view.locked ? (
-        <LockedNote />
+        <LockedNote type={slide.type} />
       ) : (
         <form className="compose" onSubmit={submit}>
           <input
@@ -854,7 +869,7 @@ function Open({ view, slide, token }: Props<'open'>) {
     <div className="stack">
       <Question fallback="Offene Frage" text={slide.config.question} task={slideTask(slide)} />
       {view.locked ? (
-        <LockedNote />
+        <LockedNote type={slide.type} />
       ) : (
         <Compose slideId={slide.id} token={token} placeholder="Schreib hier …" maxLength={slide.config.maxLength} cta="Abschicken" />
       )}
@@ -877,7 +892,7 @@ function Brainstorm({ view, slide, token }: Props<'brainstorm'>) {
     <div className="stack">
       <Question hint="So viele Ideen, wie du magst" text={slide.config.question} task={slideTask(slide)} />
       {view.locked ? (
-        <LockedNote />
+        <LockedNote type={slide.type} />
       ) : (
         <Compose slideId={slide.id} token={token} placeholder="Deine Idee …" maxLength={280} cta="Idee teilen" />
       )}
@@ -899,7 +914,7 @@ function Pinboard({ view, slide, token }: Props<'pinboard'>) {
     <div className="stack pinboard">
       <Question fallback="Pinnwand" text={slide.config.title} task={slideTask(slide)} />
       {view.locked ? (
-        <LockedNote />
+        <LockedNote type={slide.type} />
       ) : (
         <Compose slideId={slide.id} token={token} placeholder="Deine Notiz …" maxLength={280} columns={columns} cta="Anpinnen" />
       )}
@@ -932,7 +947,7 @@ function Qa({ view, slide, token }: Props<'qa'>) {
       <div className="stack">
         <Question fallback="Fragen an die Vortragenden" text={slide.config.title} task={slideTask(slide)} />
         {view.locked ? (
-          <LockedNote />
+          <LockedNote type={slide.type} />
         ) : (
           <Compose
             slideId={slide.id}
@@ -944,7 +959,7 @@ function Qa({ view, slide, token }: Props<'qa'>) {
           />
         )}
         {view.posts.length === 0 ? (
-          <Info icon={<MessageCircleQuestion size={20} />}>Noch keine Fragen. Trau dich!</Info>
+          <Info icon={<MessageCircleQuestion size={20} />}>Noch keine Fragen.{!view.locked && ' Trau dich!'}</Info>
         ) : (
           <ul className="post-list">
             {view.posts.map((p) => (
@@ -966,7 +981,7 @@ function Leaderboard({ view }: { view: ParticipantView }) {
         <>
           <span className="num tabular">Platz {view.rank.rank}</span>
           <span className="muted">
-            {view.rank.points.toLocaleString('de-DE')} Punkte · {view.rank.of} Teilnehmende
+            {view.rank.points.toLocaleString('de-DE')} {view.rank.points === 1 ? 'Punkt' : 'Punkte'} · {attendees(view.rank.of)}
           </span>
         </>
       ) : (
@@ -1002,7 +1017,8 @@ function Podium({ view }: { view: ParticipantView }) {
       <span className="num tabular">Platz {mine.rank}</span>
       <strong>{podiumMessage(mine.rank, mine.of)}</strong>
       <span className="muted">
-        {mine.points.toLocaleString('de-DE')} Punkte · {mine.of} haben mitgespielt
+        {mine.points.toLocaleString('de-DE')} {mine.points === 1 ? 'Punkt' : 'Punkte'} · {mine.of} {mine.of === 1 ? 'hat' : 'haben'}{' '}
+        mitgespielt
       </span>
     </div>
   );

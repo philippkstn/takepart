@@ -5,6 +5,8 @@ import { api, errorMessage } from '../../lib/api.ts';
 import { planNotes, type BuildsConfig, type NotesPlan, type PptxSlideInfo, type RawBuildRegion } from '@slides/shared';
 import { extractPptxNotes, pageBuilds, pdfPageScan, renderPdfPages } from '../../lib/importDeck.ts';
 import { uploadPage, uploadStartImage } from '../../lib/uploadPage.ts';
+import { useDialog } from '../../lib/useDialog.ts';
+import { counted } from '../../lib/plural.ts';
 
 interface Props {
   presentationId: number;
@@ -36,6 +38,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
   const [includeHidden, setIncludeHidden] = useState(true);
   const [withBuilds, setWithBuilds] = useState(true);
   const busy = phase.step !== 'idle';
+  const dialog = useDialog(busy ? null : onClose);
 
   const start = async () => {
     if (!pdf) return;
@@ -97,11 +100,15 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
       if (done && slides) {
         const visible = slides.filter((x) => !x.hidden).length;
         if (done.mode === 'mismatch') {
-          note = `Die PowerPoint hat ${slides.length} Folien (${visible} sichtbar), das PDF ${done.pages.length} Seiten. Die Notizen wurden der Reihe nach zugeordnet – bitte kurz prüfen.`;
+          note = `Die PowerPoint hat ${counted(slides.length, 'Folie', 'Folien')} (${visible} sichtbar), das PDF ${counted(done.pages.length, 'Seite', 'Seiten')}. Die Notizen wurden der Reihe nach zugeordnet – bitte kurz prüfen.`;
         } else if (done.skippedHidden > 0) {
-          note = `${done.skippedHidden} ausgeblendete Folien wurden übersprungen.`;
+          note =
+            done.skippedHidden === 1
+              ? 'Eine ausgeblendete Folie wurde übersprungen.'
+              : `${done.skippedHidden} ausgeblendete Folien wurden übersprungen.`;
         } else if (items.some((it) => it.skipped)) {
-          note = `${items.filter((it) => it.skipped).length} Folien sind ausgeblendet wie in der Präsentation – „Weiter“ überspringt sie.`;
+          const hidden = items.filter((it) => it.skipped).length;
+          note = `${hidden === 1 ? 'Eine Folie ist' : `${hidden} Folien sind`} ausgeblendet wie in der Präsentation – „Weiter“ überspringt sie.`;
         }
       }
       const skippedPlaceholders = (plan as NotesPlan | null)?.pages.map((_, i) => placeholderAt(i)).filter((r) => r !== null) ?? [];
@@ -118,9 +125,12 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
           .filter(Boolean)
           .join(' ');
       }
-      if (animated > 0) note = [note, `${animated} Folien mit Animationen übernommen.`].filter(Boolean).join(' ');
+      if (animated > 0) note = [note, `${counted(animated, 'Folie', 'Folien')} mit Animationen übernommen.`].filter(Boolean).join(' ');
       if (skippedRegions > 0) {
-        note = [note, `${skippedRegions} Elemente auf Bild- oder Verlaufshintergrund sind ohne Animation sofort sichtbar.`].join(' ');
+        note = [
+          note,
+          `${skippedRegions === 1 ? 'Ein Element' : `${skippedRegions} Elemente`} auf Bild- oder Verlaufshintergrund ${skippedRegions === 1 ? 'ist' : 'sind'} ohne Animation sofort sichtbar.`,
+        ].join(' ');
       }
       setPhase({ step: 'saving' });
       await api(`/api/presentations/${presentationId}/slides/import`, { body: { afterId, items } });
@@ -135,7 +145,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
   const progress = phase.step === 'pages' && phase.total > 0 ? phase.done / phase.total : null;
 
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="import-title">
+    <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="import-title">
       <div className="dialog card card-pad stack">
         <div className="row-between">
           <h2 id="import-title">Folien importieren</h2>
@@ -146,7 +156,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
         <p className="muted small">
           Exportiere deine Präsentation in PowerPoint, Keynote oder Google Slides als <strong>PDF</strong> und lade sie hier hoch. Jede
           Seite wird eine Folie, zwischen die du interaktive Elemente setzen kannst. Lädst du zusätzlich die .pptx hoch, kommen
-          Sprechernotizen und Aufbau-Animationen (Elemente, die nach und nach erscheinen) mit. Videos, Ausgangs- und Bewegungseffekte werden
+          Sprechernotizen und Animationen mit (Elemente, die nach und nach erscheinen oder verschwinden). Videos und Animationspfade werden
           nicht übernommen.
         </p>
 
@@ -160,6 +170,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
           </span>
           <input
             type="file"
+            autoFocus
             accept="application/pdf,.pdf"
             className="visually-hidden"
             disabled={busy}

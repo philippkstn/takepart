@@ -3,6 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, EyeOff, RotateC
 import { useEffect, useState, type FormEvent } from 'react';
 import './turns.css';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
+import { counted } from '../../lib/plural.ts';
 
 type Cmd = (cmd: HostCommand) => Promise<void>;
 
@@ -54,7 +55,7 @@ export function TurnsPanel({ view, command, busy }: { view: HostView; command: C
         <span className="control-group-label">Reihum</span>
         {has && (
           <span className="small faint tabular">
-            {current === null ? `${turns.order.length} Personen` : `${current + 1} von ${turns.order.length}`}
+            {current === null ? counted(turns.order.length, 'Person', 'Personen') : `${current + 1} von ${turns.order.length}`}
           </span>
         )}
       </div>

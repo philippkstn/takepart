@@ -1,4 +1,4 @@
-import type { CreatableSlideType } from './blocks.ts';
+import { BUILTIN_BLOCKS, type CreatableSlideType, type SlideBlock } from './blocks.ts';
 import {
   BOARD_MODE_HINTS,
   BOARD_MODE_LABELS,
@@ -125,8 +125,9 @@ export const ALL_GOAL_ITEMS: GoalItem[] = [
   ...BOARD_MODES.map(b),
 ];
 
-/** Kleinschreibung, Umlaute wie „ue“, damit „pruefen“ auch „prüfen“ findet */
-const normalize = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+/** Kleinschreibung, Umlaute wie „ue“, damit „pruefen“ auch „prüfen“ findet; übrige Akzente entfallen („Café“ → „cafe“) */
+const normalize = (s: string) =>
+  s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/\p{M}/gu, '');
 
 /** Wörter, unter denen Leute einen Typ suchen, auch wenn er bei uns anders heißt */
 const SEARCH_ALIASES: Partial<Record<string, string>> = {
@@ -158,6 +159,17 @@ const haystacks = new Map(
     return [key, normalize(words.join(' '))];
   }),
 );
+
+/** Suche über die mitgelieferten Bausteine: jedes Wort muss in Name, Beschreibung oder Ziel vorkommen */
+export function searchBlocks(query: string): SlideBlock[] {
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return BUILTIN_BLOCKS.filter((block) => {
+    const goals = SLIDE_GOALS.filter((g) => g.blocks.includes(block.id)).map((g) => g.label);
+    const hay = normalize(['Baustein', block.name, block.description, ...goals].join(' '));
+    return words.every((w) => hay.includes(w));
+  });
+}
 
 /** Suche über alle Folientypen: jedes Wort der Eingabe muss in Name, Beschreibung oder Ziel vorkommen */
 export function searchGoalItems(query: string): GoalItem[] {

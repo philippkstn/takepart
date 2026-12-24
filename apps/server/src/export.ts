@@ -6,6 +6,7 @@ import {
   SLIDE_TYPE_LABELS,
   slideHeadline,
   teamLabel,
+  type PostStatus,
   type QuizAnswer,
   type ResponsePayloads,
   type RunState,
@@ -18,10 +19,15 @@ import { computeResults, loadSlides } from './snapshot.ts';
 /**
  * CSV-Export einer Durchführung: eine Zeile pro Antwort bzw. Beitrag.
  * Semikolon und BOM, damit Excel mit deutschen Einstellungen die Datei direkt öffnet.
+ * Zeiten in deutscher Ortszeit, Zahlen mit Komma, Bezeichnungen wie in der Oberfläche.
  * Teilnehmende erscheinen als laufende Nummer, nicht mit ihrem internen Token.
  */
-export async function exportCsv(db: Db, runId: number): Promise<string | null> {
-  const run = await one<{ presentation_id: number; state: string }>(db, 'SELECT presentation_id, state FROM runs WHERE id = ?', [runId]);
+export async function exportCsv(db: Db, runId: number): Promise<{ name: string; csv: string } | null> {
+  const run = await one<{ presentation_id: number; state: string; started_at: Date; title: string }>(
+    db,
+    'SELECT r.presentation_id, r.state, r.started_at, p.title FROM runs r JOIN presentations p ON p.id = r.presentation_id WHERE r.id = ?',
+    [runId],
+  );
   if (!run) return null;
   const slides = await loadSlides(db, run.presentation_id);
   const bySlide = new Map(slides.map((s, i) => [s.id, { slide: s, index: i + 1 }]));
@@ -48,7 +54,7 @@ export async function exportCsv(db: Db, runId: number): Promise<string | null> {
     author_name: string | null;
     text: string;
     column_index: number | null;
-    status: string;
+    status: PostStatus;
     votes: number;
     group_id: number | null;
     team: number | null;
@@ -81,7 +87,7 @@ export async function exportCsv(db: Db, runId: number): Promise<string | null> {
     const s = bySlide.get(r.slide_id);
     if (!s) continue;
     const [answer, details] = describe(s.slide, json(r.payload), label);
-    rows.push([...base(r.slide_id, r.participant_id), String(r.round), answer, details, r.created_at.toISOString()]);
+    rows.push([...base(r.slide_id, r.participant_id), String(r.round), answer, details, localTime(r.created_at)]);
   }
   // Gruppen bilden: je Person eine Zeile mit ihrer Gruppe
   const teams = json<RunState>(run.state).teams ?? {};
@@ -103,14 +109,14 @@ export async function exportCsv(db: Db, runId: number): Promise<string | null> {
         : '',
       p.team !== null ? `Arbeitsgruppe: ${teamLabel(p.team)}` : '',
       p.group_id !== null ? `Gruppe: ${groupNames.get(p.group_id) ?? p.group_id}` : '',
-      p.votes > 0 ? `${p.votes} Stimmen` : '',
-      p.status === 'visible' ? '' : `Status: ${p.status}`,
+      p.votes > 0 ? count(p.votes, 'Stimme', 'Stimmen') : '',
+      p.status === 'visible' ? '' : `Status: ${STATUS_LABELS[p.status]}`,
     ]
       .filter(Boolean)
       .join(', ');
     const row = base(p.slide_id, p.participant_id);
     if (p.author_name) row[4] = p.author_name;
-    rows.push([...row, '', p.text, details, p.created_at.toISOString()]);
+    rows.push([...row, '', p.text, details, localTime(p.created_at)]);
   }
   // Einordnen: Festlegungen der Moderation
   const places = await query<{ slide_id: number; target: string; fields: string | null }>(
@@ -155,10 +161,58 @@ export async function exportCsv(db: Db, runId: number): Promise<string | null> {
   );
   for (const n of notes) {
     if (!bySlide.has(n.slide_id)) continue;
-    rows.push([...base(n.slide_id, null), '', n.text, 'Notiz der Moderation', n.updated_at.toISOString()]);
+    rows.push([...base(n.slide_id, null), '', n.text, 'Notiz der Moderation', localTime(n.updated_at)]);
   }
 
-  return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+  return {
+    name: csvName(run.title, run.started_at),
+    csv: '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n',
+  };
+}
+
+/** Bezeichnungen wie im Steuerpult; sichtbare Beiträge bekommen keinen Status */
+const STATUS_LABELS: Record<PostStatus, string> = {
+  pending: 'wartet auf Freigabe',
+  visible: 'sichtbar',
+  hidden: 'ausgeblendet',
+  answered: 'beantwortet',
+};
+
+const count = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`;
+
+const BERLIN = new Intl.DateTimeFormat('de-DE', {
+  timeZone: 'Europe/Berlin',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+function berlinParts(date: Date): Record<string, string> {
+  return Object.fromEntries(BERLIN.formatToParts(date).map((p) => [p.type, p.value]));
+}
+
+/**
+ * „24.12.2026 14:05:09“ in deutscher Ortszeit, unabhängig von der Zeitzone des Servers. Ohne das
+ * Komma, das `toLocaleString` dazwischensetzt – sonst erkennt Excel kein Datum.
+ */
+export function localTime(date: Date): string {
+  const p = berlinParts(date);
+  return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}:${p.second}`;
+}
+
+/** „Ergebnisse <Titel> 2026-12-24.csv“ (Tag des Beginns) ohne Zeichen, die Betriebssysteme nicht mögen */
+export function csvName(title: string, startedAt: Date): string {
+  const p = berlinParts(startedAt);
+  const safe = title
+    .replace(/[\p{Cc}<>:"/\\|?*]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // Nach Zeichen kürzen, nicht mitten in einem Ersatzpaar
+  return ['Ergebnisse', [...safe].slice(0, 80).join('').trim(), `${p.year}-${p.month}-${p.day}`].filter(Boolean).join(' ') + '.csv';
 }
 
 function describe(slide: Slide, payload: unknown, label: (key: string) => string): [string, string] {
@@ -177,12 +231,12 @@ function describe(slide: Slide, payload: unknown, label: (key: string) => string
       const p = payload as QuizAnswer;
       return [
         slide.config.options[p.choice] ?? `#${p.choice + 1}`,
-        `${p.correct ? 'richtig' : 'falsch'}, ${p.points} Punkte, ${(p.ms / 1000).toFixed(1)} s`,
+        `${p.correct ? 'richtig' : 'falsch'}, ${count(p.points, 'Punkt', 'Punkte')}, ${(p.ms / 1000).toFixed(1).replace('.', ',')} s`,
       ];
     }
     case 'feedback': {
       const p = payload as ResponsePayloads['feedback'];
-      return [`${p.rating} Sterne`, p.comment];
+      return [count(p.rating, 'Stern', 'Sterne'), p.comment];
     }
     case 'sentence':
       return [(payload as ResponsePayloads['sentence']).word, ''];

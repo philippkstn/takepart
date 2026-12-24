@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useDialog } from '../lib/useDialog.ts';
 import './confirm.css';
 
 /**
@@ -85,7 +86,6 @@ export const usePrompt = () => useContext(ConfirmContext).prompt;
 function ConfirmModal({ request, onDone }: { request: Request; onDone: (value: boolean | string | null) => void }) {
   const { options } = request;
   const id = useId();
-  const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const okButton = useRef<HTMLButtonElement>(null);
   const [value, setValue] = useState(request.kind === 'prompt' ? (request.options.value ?? '') : '');
@@ -104,12 +104,13 @@ function ConfirmModal({ request, onDone }: { request: Request; onDone: (value: b
   };
   const latest = useRef({ cancel, submit });
   latest.current = { cancel, submit };
+  // Fokus halten und zurückgeben wie bei jedem Dialog; Escape und Enter behandelt die Rückfrage selbst (siehe unten)
+  const dialog = useDialog(cancel);
 
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
     // Gefährliches nicht vorauswählen: Enter bestätigt trotzdem, aber der Fokus liegt auf „Abbrechen“
     if (request.kind === 'prompt') input.current?.select();
-    else if (options.danger) box.current?.querySelector<HTMLButtonElement>('[data-cancel]')?.focus();
+    else if (options.danger) dialog.current?.querySelector<HTMLButtonElement>('[data-cancel]')?.focus();
     else okButton.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
@@ -124,30 +125,15 @@ function ConfirmModal({ request, onDone }: { request: Request; onDone: (value: b
         if (target instanceof HTMLButtonElement) return;
         e.preventDefault();
         latest.current.submit();
-      } else if (e.key === 'Tab') {
-        // Fokus im Dialog halten
-        const items = box.current?.querySelectorAll<HTMLElement>('button, input');
-        if (!items?.length) return;
-        const first = items[0]!;
-        const last = items[items.length - 1]!;
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
       }
     };
     window.addEventListener('keydown', onKey, true);
-    return () => {
-      window.removeEventListener('keydown', onKey, true);
-      before?.focus?.({ preventScroll: true });
-    };
-  }, [request.kind, options.danger]);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [request.kind, options.danger, dialog]);
 
   return (
     <div
+      ref={dialog}
       className="dialog-backdrop confirm-backdrop"
       role="alertdialog"
       aria-modal="true"
@@ -155,7 +141,7 @@ function ConfirmModal({ request, onDone }: { request: Request; onDone: (value: b
       aria-describedby={options.text ? `${id}-text` : undefined}
       onClick={cancel}
     >
-      <div ref={box} className="dialog confirm-dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
+      <div className="dialog confirm-dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
         <h2 id={`${id}-title`} className="confirm-title">
           {options.title}
         </h2>

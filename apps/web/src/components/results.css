@@ -24,7 +24,11 @@
   color: var(--ink-2);
   white-space: nowrap;
 }
+/* Nur der Balken wird blass, Antwort und Zahl bleiben lesbar */
 .bar-row.is-dim {
+  color: var(--ink-2);
+}
+.bar-row.is-dim .bar-fill {
   opacity: 0.45;
 }
 .bar-label {

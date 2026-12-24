@@ -2,6 +2,7 @@ import type { DisplayPause } from '@slides/shared';
 import { Coffee } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCountdown } from '../lib/live.ts';
+import { attendees } from '../lib/plural.ts';
 import { formatRemaining } from './Countdown.tsx';
 import { formatCode, joinHost, joinUrl, QrCode } from './ui.tsx';
 import './pause.css';
@@ -45,7 +46,7 @@ function PauseContent({ pause, code, offset }: { pause: DisplayPause; code: stri
   const progress = Math.min(1, Math.max(0, remaining / (pause.seconds * 1000)));
   const recap = [
     pause.contributions > 0 && `${pause.contributions} ${pause.contributions === 1 ? 'Beitrag' : 'Beiträge'}`,
-    pause.participants > 0 && `${pause.participants} Teilnehmende`,
+    pause.participants > 0 && attendees(pause.participants),
   ].filter(Boolean);
   return (
     <>

@@ -4,6 +4,7 @@ import {
   goalItemHint,
   goalItemKey,
   goalItemLabel,
+  searchBlocks,
   searchGoalItems,
   SLIDE_GOALS,
   SLIDE_TYPE_LABELS,
@@ -35,7 +36,7 @@ import { TypeSketch } from './TypeSketch.tsx';
  * Auswahl des Folientyps im Einfügen-Dialog: zuerst das Ziel (`SLIDE_GOALS` aus
  * shared), dann die passenden Folientypen mit Mini-Vorschau und darunter die
  * passenden Bausteine. „Alle Folientypen“ zeigt die vollständige Liste, die Suche
- * geht über alle Typen. Tastatur: Pfeiltasten wandern zwischen den Einträgen,
+ * geht über alle Typen und mitgelieferten Bausteine. Tastatur: Pfeiltasten wandern zwischen den Einträgen,
  * Escape führt zurück.
  */
 
@@ -112,7 +113,7 @@ export function TypePicker({
     else items[Math.min(next, items.length - 1)]?.focus();
   };
 
-  const results = query.trim() ? searchGoalItems(query) : null;
+  const results = query.trim() ? { items: searchGoalItems(query), blocks: searchBlocks(query) } : null;
   const goal = view.kind === 'goal' ? SLIDE_GOALS.find((g) => g.id === view.id) : undefined;
 
   return (
@@ -124,18 +125,26 @@ export function TypePicker({
           className="input"
           type="search"
           autoFocus
-          placeholder="Folientyp suchen …"
-          aria-label="Folientyp suchen"
+          placeholder="Folientyp oder Baustein suchen …"
+          aria-label="Folientyp oder Baustein suchen"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
 
       {results ? (
-        results.length > 0 ? (
-          <ItemGrid items={results} disabled={disabled} onPick={pick} />
+        results.items.length + results.blocks.length > 0 ? (
+          <>
+            {results.items.length > 0 && <ItemGrid items={results.items} disabled={disabled} onPick={pick} />}
+            {results.blocks.length > 0 && (
+              <>
+                <span className="label type-picker-label">Bausteine</span>
+                <BuiltinBlockList blocks={results.blocks} slides={slides} disabled={disabled} onInsert={onInsert} />
+              </>
+            )}
+          </>
         ) : (
-          <p className="small muted type-picker-label">Kein Folientyp passt zu „{query.trim()}“.</p>
+          <p className="small muted type-picker-label">Kein Folientyp oder Baustein passt zu „{query.trim()}“.</p>
         )
       ) : view.kind === 'goals' ? (
         <div className="goal-list">

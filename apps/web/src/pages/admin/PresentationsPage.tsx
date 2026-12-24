@@ -479,7 +479,9 @@ function PresentationList() {
                   },
                 ]
               : []),
-            ...(can(menuItem.role, 'edit') ? [{ label: 'Exportieren', icon: <Upload />, run: () => void exportFile(menuItem.id) }] : []),
+            ...(can(menuItem.role, 'edit')
+              ? [{ label: 'Als TakePart-Datei exportieren', icon: <Upload />, run: () => void exportFile(menuItem.id) }]
+              : []),
             menuItem.archived
               ? { label: 'Aus dem Archiv holen', icon: <ArchiveRestore />, run: () => archive.mutate({ item: menuItem, archived: false }) }
               : { label: 'Archivieren', icon: <Archive />, run: () => archive.mutate({ item: menuItem, archived: true }) },

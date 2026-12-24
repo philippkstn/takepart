@@ -3,6 +3,8 @@ import { FlaskConical, Monitor, MonitorOff, Shuffle, Trash2, UserPlus, X } from 
 import { useState } from 'react';
 import { BusyIcon, formatCode, joinHost, joinUrl, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage } from '../../lib/api.ts';
+import { useDialog } from '../../lib/useDialog.ts';
+import { counted } from '../../lib/plural.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 /**
@@ -111,7 +113,7 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
       const parts: string[] = [];
       if (body.simulate === true) parts.push(`Publikum simuliert – ${res.total} Testteilnehmende antworten nach und nach`);
       else if (res.added > 0) parts.push(`${res.added} Testteilnehmende hinzugefügt`);
-      if (body.answer && res.answered > 0) parts.push(`${res.answered} Zufallsantworten`);
+      if (body.answer && res.answered > 0) parts.push(counted(res.answered, 'Zufallsantwort', 'Zufallsantworten'));
       if (res.note) parts.push(res.note);
       else if (body.answer && res.answered === 0) parts.push('Alle Testteilnehmenden haben hier schon geantwortet');
       if (body.simulate === false) parts.push('Simulation angehalten');
@@ -209,8 +211,9 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
 
 /** Probelauf beenden: standardmäßig gleich löschen, auf Wunsch behalten. */
 export function EndRehearsalDialog({ onClose, onEnd }: { onClose: () => void; onEnd: (remove: boolean) => void }) {
+  const dialog = useDialog(onClose);
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="end-rehearsal-title" onClick={onClose}>
+    <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="end-rehearsal-title" onClick={onClose}>
       <div className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
         <div className="row-between">
           <h2 id="end-rehearsal-title">Probelauf beenden</h2>

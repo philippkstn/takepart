@@ -447,7 +447,6 @@ body.is-dragging-slide * {
 }
 .btn-danger .menu-hint {
   color: inherit;
-  opacity: 0.75;
 }
 
 /* Steuerpult: Abschnitte als Zwischenüberschrift in der Folienübersicht */
@@ -703,7 +702,7 @@ body.is-dragging-slide * {
   cursor: default;
 }
 .offline-status.is-warn {
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 .offline-status svg {
   width: 14px;
@@ -849,7 +848,8 @@ body.is-dragging-slide * {
   background: var(--accent-soft);
 }
 .mod-item.is-hidden {
-  opacity: 0.55;
+  background: var(--surface-2);
+  color: var(--ink-3);
 }
 .mod-text {
   display: grid;
@@ -917,11 +917,13 @@ body.is-dragging-slide * {
 }
 .brand-sample {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 12px;
 }
 .sample-bar {
-  width: 120px;
+  flex: 0 1 120px;
+  min-width: 0;
   height: 12px;
   border-radius: 0 4px 4px 0;
   background: var(--chart);
@@ -1299,17 +1301,17 @@ fieldset.schedule-fields {
 }
 .change-badge.is-added {
   background: var(--good-soft);
-  color: var(--good);
+  color: var(--good-ink);
   border-color: transparent;
 }
 .change-badge.is-changed {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
   border-color: transparent;
 }
 .change-badge.is-removed {
   background: var(--danger-soft);
-  color: var(--danger);
+  color: var(--danger-ink);
   border-color: transparent;
 }
 .change-list {
@@ -1462,7 +1464,7 @@ fieldset.schedule-fields {
 .presenter-clock.is-over .clock-timer {
   border-color: var(--warn);
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 .clock-now {
   color: var(--ink-2);
@@ -1952,6 +1954,12 @@ fieldset.schedule-fields {
   min-width: 0;
   min-height: 38px;
 }
+/* Sehr schmale Handys: lange Knöpfe („Raum oder Link für Gruppe hinzufügen“) brechen um, statt das Formular zu verbreitern */
+@media (max-width: 380px) {
+  .slide-form .btn {
+    white-space: normal;
+  }
+}
 /* Schmales Formular: Text in voller Breite, Zeit und Knöpfe darunter – sonst blieben vom Text nur wenige Zeichen */
 @container (max-width: 480px) {
   .phase-edit li {
@@ -2377,20 +2385,22 @@ ol.addin-howto {
 }
 
 /* Ausgeblendete Folien (beim Blättern übersprungen): blass, mit Symbol – Steuerpult und Editor */
-.control-slide.is-skipped:not(.is-current) .slide-thumb,
-.control-slide.is-skipped:not(.is-current) .control-slide-title,
-.control-slide.is-skipped:not(.is-current) .slide-num {
+.control-slide.is-skipped:not(.is-current) .slide-thumb {
   opacity: 0.45;
+}
+.control-slide.is-skipped:not(.is-current) .control-slide-title {
+  color: var(--ink-3);
 }
 .control-slide-skipped {
   flex: none;
   color: var(--ink-3);
 }
 .slide-list li.is-skipped .slide-thumb,
-.slide-list li.is-skipped .slide-type-icon,
-.slide-list li.is-skipped .slide-item-text,
-.slide-list li.is-skipped .slide-num {
+.slide-list li.is-skipped .slide-type-icon {
   opacity: 0.45;
+}
+.slide-list li.is-skipped .slide-item-text {
+  color: var(--ink-3);
 }
 .slide-skipped {
   display: inline-flex;
@@ -2503,7 +2513,7 @@ input.download-edit-name:focus {
   height: 13px;
 }
 .download-state.is-released {
-  color: var(--good);
+  color: var(--good-ink);
   border-color: color-mix(in srgb, var(--good) 40%, var(--border));
 }
 .download-opened {

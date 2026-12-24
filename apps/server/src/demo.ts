@@ -56,7 +56,8 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
   {
     type: 'join',
     config: { title: 'Willkommen bei TakePart', body: 'Mach mit – auf dem Handy oder im Browser. Kein Konto nötig.', style: 'welcome' },
-    notes: 'Unten springt für jede Person, die beitritt, ein Punkt auf. Gestaltung „Schlicht“ im Editor wählbar.',
+    notes:
+      'Unten erscheint jede Person, die beitritt – mit Namen, sobald sie einen eingegeben hat. Gestaltung „Schlicht“ im Editor wählbar.',
   },
   { type: 'choice', config: { question: 'Wie bist du heute dabei?', options: ['Am Laptop', 'Am Handy', 'Am Tablet', 'Vor Ort im Raum'] } },
   {
@@ -115,7 +116,7 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
   {
     type: 'board',
     config: { board: 'Parkplatz', mode: 'collect', prompt: 'Parkplatz: Lösungsideen für später', maxCards: 10, anytime: true },
-    notes: 'Jederzeit offen: Teilnehmende parken Ideen von jeder Folie aus über den Knopf unten auf ihrem Gerät.',
+    notes: 'Jederzeit offen: Teilnehmende parken Ideen von jeder Folie aus über den Knopf oben auf ihrem Gerät.',
   },
   {
     type: 'board',
@@ -200,7 +201,7 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
   {
     type: 'board',
     config: { board: 'Hindernisse', mode: 'table', prompt: 'Unsere Top 3' },
-    notes: 'Im Steuerpult „Top 3 nach Punkten übernehmen“ und die Felder gemeinsam ausfüllen.',
+    notes: 'Im Steuerpult „Nach Punkten übernehmen“ und die Felder gemeinsam ausfüllen.',
   },
   {
     type: 'board',
@@ -236,7 +237,7 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
       tags: ['Vertrieb', 'Marketing', 'Technik', 'Sonstiges'],
     },
     notes:
-      'Alle geben ihren Namen und ihren Bereich an. Im Steuerpult Anzahl oder Größe der Gruppen wählen, „nach Bereich mischen“ und „Gruppen bilden“. Jede Person sieht ihre Gruppe auf ihrem Gerät.',
+      'Alle geben ihren Namen und ihren Bereich an. Im Steuerpult Anzahl oder Größe der Gruppen wählen, dazu „Gemischt“ (Bereiche verteilen), dann „Gruppen bilden“. Jede Person sieht ihre Gruppe auf ihrem Gerät.',
   },
   {
     type: 'tasks',
@@ -253,7 +254,7 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
       places: ['Tisch am Fenster', 'Besprechungsraum 2', 'Foyer'],
     },
     notes:
-      'Gruppen kommen von der Folie davor. Im Steuerpult „Phasen starten“ – Beamer und Teilnehmende sehen die laufende Unteraufgabe hervor, jede Gruppe sieht ihre eigene Aufgabe, ihren Treffpunkt und wer welche Rolle hat. Nach dem Ende steht alles im Fotoprotokoll.',
+      'Gruppen kommen von der Folie davor. Im Steuerpult „Phasen starten“ – auf dem Beamer und bei den Teilnehmenden ist die laufende Unteraufgabe hervorgehoben, jede Gruppe sieht ihre eigene Aufgabe, ihren Treffpunkt und wer welche Rolle hat. Nach dem Ende steht alles im Fotoprotokoll.',
   },
   {
     type: 'pause',

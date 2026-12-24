@@ -4,7 +4,7 @@ import { FileText, Plug, Presentation as PptIcon, RefreshCw, Unlink, X } from 'l
 import { useState, type DragEvent } from 'react';
 import { api, ApiError, errorMessage } from '../../lib/api.ts';
 import { syncWithPowerPoint, type SyncProgress, type SyncResult } from '../../lib/sourceSync.ts';
-import { useEscape } from '../../lib/useEscape.ts';
+import { useDialog } from '../../lib/useDialog.ts';
 import { useConfirm } from '../ConfirmDialog.tsx';
 import { confirmRemoval, SyncProgressBar, type SourceInfo } from './GoogleSource.tsx';
 import { isPdf, isPptx } from './ImportDialog.tsx';
@@ -47,7 +47,7 @@ export function PowerPointSourceDialog({
     await queryClient.invalidateQueries({ queryKey: ['presentation', presentationId] });
     await queryClient.invalidateQueries({ queryKey: ['versions', presentationId] });
   };
-  useEscape(busy ? null : onClose);
+  const dialog = useDialog(busy ? null : onClose);
 
   const takeFiles = (files: File[]) => {
     const p = files.find(isPdf);
@@ -110,6 +110,7 @@ export function PowerPointSourceDialog({
 
   return (
     <div
+      ref={dialog}
       className="dialog-backdrop is-top"
       role="dialog"
       aria-modal="true"

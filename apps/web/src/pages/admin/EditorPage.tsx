@@ -54,7 +54,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { InsertPicker, SaveBlockDialog } from '../../components/admin/BlockPicker.tsx';
 import { TypePicker } from '../../components/admin/TypePicker.tsx';
@@ -93,8 +93,10 @@ import { onParkedConflict, useSyncedField } from '../../lib/syncedField.ts';
 import { ApiError } from '../../lib/api.ts';
 import { useEditorUndo } from '../../lib/useEditorUndo.ts';
 import { readSlideClip, useSlideClipboardKeys, writeSlideClip, type SlideClip } from '../../lib/slideClipboard.ts';
+import { useDialog } from '../../lib/useDialog.ts';
 import { track } from '../../lib/working.ts';
 import { authQuery } from '../../lib/passkey.ts';
+import { attendees, counted } from '../../lib/plural.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 interface Presentation {
@@ -849,7 +851,7 @@ export default function EditorPage() {
                 <li key={r.id}>
                   <span className="grow">
                     <strong>{new Date(r.startedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</strong>
-                    <span className="small faint"> · {r.participants} Teilnehmende</span>
+                    <span className="small faint"> · {attendees(r.participants)}</span>
                   </span>
                   {r.endedAt ? (
                     <Link className="btn btn-small" to={`/admin/runs/${r.id}`}>
@@ -959,32 +961,26 @@ export default function EditorPage() {
         />
       )}
       {inserting && (
-        <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="insert-title" onClick={() => setInserting(false)}>
-          <div className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
-            <div className="row-between">
-              <h2 id="insert-title">
-                {insertAfter === null ? 'Folie hinzufügen' : `Nach Folie ${slides.findIndex((s) => s.id === insertAfter) + 1} einfügen`}
-              </h2>
-              <button className="icon-btn" onClick={() => setInserting(false)} aria-label="Schließen">
-                <X />
-              </button>
-            </div>
-            <InsertPicker
-              slides={slides}
-              disabled={addSlide.isPending || addBatch.isPending}
-              onInsert={(batch) => addBatch.mutate({ slides: batch, afterId: insertAfter })}
-              typePicker={
-                <TypePicker
-                  disabled={addSlide.isPending || addBatch.isPending}
-                  slides={slides}
-                  onInsert={(batch) => addBatch.mutate({ slides: batch, afterId: insertAfter })}
-                  board={lastBoard(slides, slides.find((s) => s.id === insertAfter) ?? null)}
-                  onPick={(type, config) => addSlide.mutate({ type, config, afterId: insertAfter })}
-                />
-              }
-            />
-          </div>
-        </div>
+        <InsertDialog
+          title={insertAfter === null ? 'Folie hinzufügen' : `Nach Folie ${slides.findIndex((s) => s.id === insertAfter) + 1} einfügen`}
+          busy={addSlide.isPending || addBatch.isPending}
+          onClose={() => setInserting(false)}
+        >
+          <InsertPicker
+            slides={slides}
+            disabled={addSlide.isPending || addBatch.isPending}
+            onInsert={(batch) => addBatch.mutate({ slides: batch, afterId: insertAfter })}
+            typePicker={
+              <TypePicker
+                disabled={addSlide.isPending || addBatch.isPending}
+                slides={slides}
+                onInsert={(batch) => addBatch.mutate({ slides: batch, afterId: insertAfter })}
+                board={lastBoard(slides, slides.find((s) => s.id === insertAfter) ?? null)}
+                onPick={(type, config) => addSlide.mutate({ type, config, afterId: insertAfter })}
+              />
+            }
+          />
+        </InsertDialog>
       )}
       {savingBlock !== null && (
         <SaveBlockDialog
@@ -1063,7 +1059,7 @@ export default function EditorPage() {
           onClose={() => setReplacing(false)}
           onDone={async (count) => {
             setReplacing(false);
-            toast(`${count} Folienbilder aktualisiert`);
+            toast(`${counted(count, 'Folienbild', 'Folienbilder')} aktualisiert`);
             await refresh();
           }}
         />
@@ -1088,6 +1084,24 @@ export default function EditorPage() {
 
 /** Anzeige der Befehlstaste in Tastenhinweisen */
 const modKey = typeof navigator !== 'undefined' && /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘' : 'Strg';
+
+/** Rahmen des Einfügen-Dialogs; Escape führt darin erst zurück (`TypePicker`), dann hinaus */
+function InsertDialog({ title, busy, onClose, children }: { title: string; busy: boolean; onClose: () => void; children: ReactNode }) {
+  const dialog = useDialog(busy ? null : onClose);
+  return (
+    <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="insert-title" onClick={onClose}>
+      <div className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
+        <div className="row-between">
+          <h2 id="insert-title">{title}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="Schließen">
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 /** Wer außer mir gerade in diesem Editor ist */
 function EditorsBar({ editors }: { editors: string[] }) {

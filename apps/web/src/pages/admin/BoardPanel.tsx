@@ -450,7 +450,7 @@ function TableControls({ view, op, busy }: { view: HostView; op: (o: BoardOp) =>
           aria-label="Zeile hinzufügen"
           onChange={(e) => e.target.value && op({ op: 'row-add', key: e.target.value })}
         >
-          <option value="">Zeile hinzufügen …</option>
+          <option value="">Zeile hinzufügen</option>
           {candidates.map((k) => (
             <option key={k} value={k}>
               {labelOf(k, view.posts, board).slice(0, 80)}

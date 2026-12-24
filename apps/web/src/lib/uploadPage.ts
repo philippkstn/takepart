@@ -1,12 +1,17 @@
-import { authRequest } from './api.ts';
+import { authRequest, NO_CONNECTION, statusMessage } from './api.ts';
 import type { RenderedPage } from './importDeck.ts';
 
 async function send(path: string, body: Blob | string, method: string, type: string) {
   // Im PowerPoint-Add-in mit Token statt Cookie
-  const res = await fetch(path, { method, ...authRequest({ 'Content-Type': type }), body });
+  let res: Response;
+  try {
+    res = await fetch(path, { method, ...authRequest({ 'Content-Type': type }), body });
+  } catch {
+    throw new Error(NO_CONNECTION);
+  }
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error ?? `Upload fehlgeschlagen (${res.status})`);
+    throw new Error(data?.error ?? statusMessage(res.status));
   }
   return res.json() as Promise<unknown>;
 }

@@ -11,9 +11,10 @@ import {
   type RawBuildRegion,
   type Slide,
 } from '@slides/shared';
-import { api, ApiError, authRequest } from './api.ts';
+import { api, ApiError, authRequest, NO_CONNECTION, statusMessage } from './api.ts';
 import { extractPptxNotes, pageBuilds, pdfPageScan, pdfPageTitles, renderPdfPages } from './importDeck.ts';
 import { uploadPage, uploadStartImage } from './uploadPage.ts';
+import { counted } from './plural.ts';
 
 /**
  * Abgleich mit einer verknüpften Quelle – im Browser, weil nur hier gerendert wird.
@@ -62,11 +63,11 @@ async function download(presentationId: number, format: 'pdf' | 'pptx'): Promise
     // Mit Add-in-Token (Google-Seitenleiste) statt Cookie
     res = await fetch(`/api/presentations/${presentationId}/source/file/${format}`, authRequest());
   } catch {
-    throw new ApiError(0, 'Keine Verbindung – bitte gleich noch einmal versuchen');
+    throw new ApiError(0, NO_CONNECTION);
   }
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new ApiError(res.status, data?.error ?? `Fehler ${res.status}`, data);
+    throw new ApiError(res.status, data?.error ?? statusMessage(res.status), data);
   }
   const blob = await res.blob();
   return { file: new File([blob], `google.${format}`, { type: blob.type }), hash: res.headers.get('X-Source-Hash') };
@@ -289,7 +290,7 @@ export async function checkDeckFiles(pdf: File, pptx: File): Promise<void> {
 
 function mismatchError(pages: number, info: PptxSlideInfo[]): Error {
   return new Error(
-    `Das PDF hat ${pages} Seiten, die PowerPoint-Datei ${info.length} Folien (${info.filter((s) => !s.hidden).length} sichtbar). ` +
+    `Das PDF hat ${counted(pages, 'Seite', 'Seiten')}, die PowerPoint-Datei ${counted(info.length, 'Folie', 'Folien')} (${info.filter((s) => !s.hidden).length} sichtbar). ` +
       'Bitte das PDF aus genau dieser Datei exportieren (Datei → Exportieren → PDF) – es wurde nichts geändert.',
   );
 }

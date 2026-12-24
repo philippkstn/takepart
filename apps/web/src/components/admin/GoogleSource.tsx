@@ -3,7 +3,7 @@ import { BusyIcon } from '../ui.tsx';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link2, RefreshCw, Unlink, X } from 'lucide-react';
 import { useState } from 'react';
-import { useEscape } from '../../lib/useEscape.ts';
+import { useDialog } from '../../lib/useDialog.ts';
 import { api, ApiError, errorMessage } from '../../lib/api.ts';
 import { syncFromGoogle, type SyncProgress, type SyncResult } from '../../lib/sourceSync.ts';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
@@ -43,7 +43,8 @@ export function syncSummary(r: SyncResult, kind: SourceInfo['kind'] = 'google', 
   const overridden = r.overridden?.length ?? 0;
   return [
     text,
-    r.kept > 0 && `${r.kept} in ${label} gelöschte Folien bleiben, weil sie Ergebnisse haben – bitte selbst prüfen.`,
+    r.kept > 0 &&
+      `${r.kept === 1 ? `Eine in ${label} gelöschte Folie bleibt, weil sie Ergebnisse hat` : `${r.kept} in ${label} gelöschte Folien bleiben, weil sie Ergebnisse haben`} – bitte selbst prüfen.`,
     review > 0 &&
       `${review === 1 ? 'Eine Folie behält ihre' : `${review} Folien behalten ihre`} eigenen Animationen auf dem neuen Bild – bitte prüfen („Animationen nachbessern“).`,
     overridden > 0 &&
@@ -99,7 +100,7 @@ export function useGoogleSync(
 export const confirmRemoval = (confirm: ReturnType<typeof useConfirm>, label: string, count: number, total: number) =>
   confirm({
     title: `${count} von ${total} Folien entfernen?`,
-    text: `In ${label} fehlen ${count} von ${total} Folien. Folien mit Ergebnissen bleiben hier erhalten.`,
+    text: `In ${label} ${count === 1 ? 'fehlt' : 'fehlen'} ${count} von ${total} Folien. Folien mit Ergebnissen bleiben hier erhalten.`,
     confirmLabel: 'Entfernen',
     danger: true,
   });
@@ -149,7 +150,6 @@ export function GoogleSourceDialog({
   const [autoSync, setAutoSync] = useState(source?.autoSync ?? true);
   const [error, setError] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['presentation', presentationId] });
-  useEscape(sync.progress ? null : onClose);
 
   const link = useMutation({
     mutationFn: () => api<SourceInfo>(`/api/presentations/${presentationId}/source`, { method: 'PUT', body: { url, autoSync } }),
@@ -175,8 +175,10 @@ export function GoogleSourceDialog({
   });
 
   const busy = !!sync.progress;
+  const dialog = useDialog(busy || link.isPending || unlink.isPending ? null : onClose);
   return (
     <div
+      ref={dialog}
       className="dialog-backdrop is-top"
       role="dialog"
       aria-modal="true"

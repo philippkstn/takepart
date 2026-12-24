@@ -28,6 +28,19 @@ export function setApiToken(token: string | null) {
   bearer = token;
 }
 
+/** Meldung, wenn eine Anfrage den Server gar nicht erreicht hat */
+export const NO_CONNECTION = 'Keine Verbindung – bitte gleich noch einmal versuchen';
+
+/** Meldung zu einem Fehler ohne eigenen Text (z. B. vom Proxy davor, der nur eine HTML-Seite schickt) */
+export function statusMessage(status: number): string {
+  if (status === 404) return 'Nicht gefunden';
+  if (status === 413) return 'Die Daten sind zu groß';
+  if (status === 429) return 'Zu viele Anfragen – bitte kurz warten und noch einmal versuchen';
+  if (status >= 502) return 'Der Server ist gerade nicht erreichbar – bitte gleich noch einmal versuchen';
+  if (status >= 500) return 'Da ist etwas schiefgegangen – bitte noch einmal versuchen';
+  return `Das hat nicht geklappt (Fehler ${status})`;
+}
+
 /** Header und `credentials` für eigene `fetch`-Aufrufe an die API (Cookie oder Add-in-Token) */
 export function authRequest(headers: Record<string, string> = {}): { headers: Record<string, string>; credentials: RequestCredentials } {
   return bearer
@@ -57,12 +70,12 @@ export async function api<T = unknown>(
       signal: options.timeout ? AbortSignal.timeout(options.timeout) : undefined,
     });
   } catch {
-    throw new ApiError(0, 'Keine Verbindung – bitte gleich noch einmal versuchen');
+    throw new ApiError(0, NO_CONNECTION);
   }
   const text = await res.text();
   const data = text ? safeJson(text) : null;
   if (!res.ok) {
-    const message = (data as { error?: string } | null)?.error ?? `Fehler ${res.status}`;
+    const message = (data as { error?: string } | null)?.error ?? statusMessage(res.status);
     throw new ApiError(res.status, message, data);
   }
   return data as T;

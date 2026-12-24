@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { errorMessage } from '../../lib/api.ts';
+import { errorMessage, NO_CONNECTION, statusMessage } from '../../lib/api.ts';
 import { BusyIcon, useToast } from '../ui.tsx';
 
 /** Dateiname aus `Content-Disposition` (`filename*` mit UTF-8 vor `filename`) */
@@ -18,10 +18,15 @@ function fileNameOf(header: string | null, fallback: string): string {
 
 /** Datei per fetch laden und unter dem Namen des Servers speichern (wirft bei Fehlern) */
 export async function downloadFile(href: string, fallbackName: string): Promise<void> {
-  const res = await fetch(href, { credentials: 'same-origin' });
+  let res: Response;
+  try {
+    res = await fetch(href, { credentials: 'same-origin' });
+  } catch {
+    throw new Error(NO_CONNECTION);
+  }
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error ?? `Fehler ${res.status}`);
+    throw new Error(data?.error ?? statusMessage(res.status));
   }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);

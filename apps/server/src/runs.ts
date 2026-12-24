@@ -10,6 +10,7 @@ import {
   type BoardSummary,
   type HandoutBoardEntry,
   assetUrl,
+  contentDisposition,
   buildSteps,
   slideStep,
   teamsCommand,
@@ -752,10 +753,10 @@ export function runRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
 
   app.get('/api/runs/:id/export.csv', ownRun, async (request, reply) => {
     const { id } = idParam.parse(request.params);
-    const csv = await exportCsv(db, id);
-    if (csv === null) return reply.code(404).send({ error: 'Durchführung nicht gefunden' });
-    reply.header('Content-Type', 'text/csv; charset=utf-8').header('Content-Disposition', `attachment; filename="ergebnisse-${id}.csv"`);
-    return csv;
+    const file = await exportCsv(db, id);
+    if (!file) return reply.code(404).send({ error: 'Durchführung nicht gefunden' });
+    reply.header('Content-Type', 'text/csv; charset=utf-8').header('Content-Disposition', contentDisposition(file.name));
+    return file.csv;
   });
 }
 

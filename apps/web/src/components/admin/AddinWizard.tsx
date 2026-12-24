@@ -4,7 +4,7 @@ import { Check, Copy, Download, Plus, RefreshCw, Unlink, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
 import { googleAppsScript } from '../../lib/googleScript.ts';
-import { useEscape } from '../../lib/useEscape.ts';
+import { useDialog } from '../../lib/useDialog.ts';
 import { useConfirm } from '../ConfirmDialog.tsx';
 import { Spinner, useToast } from '../ui.tsx';
 
@@ -155,7 +155,7 @@ export function AddinWizard({
     }
     onClose();
   };
-  useEscape(close);
+  const dialog = useDialog(close);
 
   const disconnect = async (link: AddinLink) => {
     const ok = await confirm({
@@ -191,7 +191,7 @@ export function AddinWizard({
   const index = STEPS.findIndex((s) => s.key === step);
 
   return (
-    <div className="dialog-backdrop is-top" role="dialog" aria-modal="true" aria-labelledby="addin-title" onClick={close}>
+    <div ref={dialog} className="dialog-backdrop is-top" role="dialog" aria-modal="true" aria-labelledby="addin-title" onClick={close}>
       <div className="dialog card card-pad stack addin-wizard" onClick={(e) => e.stopPropagation()}>
         <div className="row-between">
           <h2 id="addin-title">{google ? 'Google-Slides-Seitenleiste einrichten' : 'PowerPoint-Add-in verbinden'}</h2>

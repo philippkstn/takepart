@@ -1,7 +1,7 @@
 import type { BrandView, RejoinHint } from '@slides/shared';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useEscape } from '../../lib/useEscape.ts';
+import { useDialog } from '../../lib/useDialog.ts';
 
 export interface PresentationSettings {
   brandId: number | null;
@@ -73,15 +73,15 @@ export function PresentationSettingsDialog({
   const sent = useRef(settings.targetMinutes);
   const saveMinutes = () => flushMinutes(latest.current, sent);
   useEffect(() => () => flushMinutes(latest.current, sent), []);
-  useEscape(onClose);
+  const dialog = useDialog(onClose);
   const rejoin = settings.rejoinHint;
 
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={onClose}>
+    <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={onClose}>
       <div className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
         <div className="row-between">
           <h2 id="settings-title">Einstellungen</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Schließen">
+          <button className="icon-btn" onClick={onClose} aria-label="Schließen" autoFocus>
             <X />
           </button>
         </div>
@@ -136,8 +136,8 @@ export function PresentationSettingsDialog({
           <span>
             Anonym auf dem Beamer
             <span className="small faint" style={{ display: 'block' }}>
-              Keine Teilnehmerzahl und keine Namen – Beiträge ohne Autor, statt Namen „Person 1“, „Person 2“ … (Rangliste, Reihum,
-              Zufall, Gruppen). Im Steuerpult für eine Durchführung umschaltbar.
+              Keine Teilnehmerzahl und keine Namen – Beiträge ohne Autor, statt Namen „Person 1“, „Person 2“ … (Rangliste, Reihum, Zufall,
+              Gruppen). Im Steuerpult für eine Durchführung umschaltbar.
             </span>
           </span>
         </label>

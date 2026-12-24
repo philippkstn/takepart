@@ -86,7 +86,7 @@ export function validateResponse<T extends ResponseSlideType>(
         words.push(r.word);
       }
       if (words.length === 0) return { ok: false, error: 'Bitte einen Begriff eingeben' };
-      if (words.length > c.maxWords) return { ok: false, error: `Höchstens ${c.maxWords} Begriffe` };
+      if (words.length > c.maxWords) return { ok: false, error: `Höchstens ${c.maxWords} ${c.maxWords === 1 ? 'Begriff' : 'Begriffe'}` };
       return { ok: true, value: { words } as ResponsePayloads[T] };
     }
     case 'ranking': {
@@ -121,7 +121,7 @@ export function validateResponse<T extends ResponseSlideType>(
         const dots = Object.fromEntries(Object.entries(v.dots ?? {}).filter(([, n]) => n > 0));
         const sum = Object.values(dots).reduce((a, b) => a + b, 0);
         if (sum === 0) return { ok: false, error: 'Bitte mindestens einen Punkt vergeben' };
-        if (sum > c.dots) return { ok: false, error: `Höchstens ${c.dots} Punkte` };
+        if (sum > c.dots) return { ok: false, error: `Höchstens ${c.dots} ${c.dots === 1 ? 'Punkt' : 'Punkte'}` };
         if (!c.stack && Object.values(dots).some((n) => n > 1)) return { ok: false, error: 'Höchstens ein Punkt pro Eintrag' };
         return { ok: true, value: { dots } as ResponsePayloads[T] };
       }

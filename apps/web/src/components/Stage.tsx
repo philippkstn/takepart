@@ -23,6 +23,7 @@ import { useDecodedSlide, useSlideSrc } from '../lib/slideImage.ts';
 import { BoardStage } from './board/BoardStage.tsx';
 import { StageCallback } from './board/Breakout.tsx';
 import { ScrollingResults } from '../lib/autoScroll.tsx';
+import { counted } from '../lib/plural.ts';
 import { BuildLayer } from './BuildLayer.tsx';
 import { CountdownBadge } from './Countdown.tsx';
 import { PauseScreen } from './PauseScreen.tsx';
@@ -643,7 +644,9 @@ function SlideStage({
             ) : (
               <h1 className="stage-title stage-title-xl">{slide.config.title || 'Pause'}</h1>
             )}
-            <p className="stage-body">{view.pause ? '' : `${slide.config.minutes} Minuten – gleich geht es weiter.`}</p>
+            <p className="stage-body">
+              {view.pause ? '' : `${counted(slide.config.minutes, 'Minute', 'Minuten')} – gleich geht es weiter.`}
+            </p>
           </div>
         </div>
       );

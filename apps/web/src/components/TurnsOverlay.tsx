@@ -1,5 +1,6 @@
 import { turnsWindow, type TurnsDisplayView } from '@slides/shared';
 import { AnimatePresence, motion } from 'motion/react';
+import { counted } from '../lib/plural.ts';
 import './turns-stage.css';
 
 /**
@@ -38,7 +39,7 @@ export function TurnsOverlay({ turns }: { turns: TurnsDisplayView | null | undef
                 {windowed && (
                   <span className="turns-stage-count tabular">
                     {' · '}
-                    {current === null ? `${names.length} Personen` : `${current + 1} von ${names.length}`}
+                    {current === null ? counted(names.length, 'Person', 'Personen') : `${current + 1} von ${names.length}`}
                   </span>
                 )}
               </span>

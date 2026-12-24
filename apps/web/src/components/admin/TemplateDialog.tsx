@@ -1,7 +1,7 @@
 import { templateMinutes, TEMPLATES, type PresentationTemplate } from '@slides/shared';
 import { X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useEscape } from '../../lib/useEscape.ts';
+import { useDialog } from '../../lib/useDialog.ts';
 
 /**
  * „Vorlage auswählen“ in der Startansicht einer leeren Präsentation: Vorlagen nach
@@ -39,9 +39,7 @@ export function TemplateDialog({
   busy: boolean;
 }) {
   const [chosen, setChosen] = useState<string | null>(null);
-  useEscape(() => {
-    if (!busy) onClose();
-  });
+  const dialog = useDialog(busy ? null : onClose);
   const template = TEMPLATES.find((t) => t.id === chosen);
 
   const submit = (e: FormEvent) => {
@@ -51,6 +49,7 @@ export function TemplateDialog({
 
   return (
     <div
+      ref={dialog}
       className="dialog-backdrop is-top"
       role="dialog"
       aria-modal="true"
@@ -65,13 +64,19 @@ export function TemplateDialog({
           </button>
         </div>
         <p className="small muted">Ein fertiger Ablauf mit Notizen und Zeitplan – danach lässt sich alles ändern.</p>
-        {GROUPED.map((group) => (
+        {GROUPED.map((group, g) => (
           <fieldset key={group.title} className="template-list">
             <legend className="label">{group.title}</legend>
             <div className="template-options">
-              {group.templates.map(({ template: t, minutes }) => (
+              {group.templates.map(({ template: t, minutes }, i) => (
                 <label key={t.id} className={`template-option${chosen === t.id ? ' is-selected' : ''}`}>
-                  <input type="radio" name="template" checked={chosen === t.id} onChange={() => setChosen(t.id)} />
+                  <input
+                    type="radio"
+                    name="template"
+                    autoFocus={g === 0 && i === 0}
+                    checked={chosen === t.id}
+                    onChange={() => setChosen(t.id)}
+                  />
                   <span className="template-option-text">
                     <span className="template-name">{t.name}</span>
                     <span className="small">Passt für {t.audience}</span>

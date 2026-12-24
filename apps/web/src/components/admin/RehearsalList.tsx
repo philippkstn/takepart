@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, FlaskConical, Radio, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { BusyIcon } from '../ui.tsx';
+import { attendees } from '../../lib/plural.ts';
 
 interface RehearsalItem {
   id: number;
@@ -44,7 +45,7 @@ export function RehearsalList({
             <li key={r.id}>
               <span className="grow">
                 <strong>{new Date(r.startedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</strong>
-                <span className="small faint"> · Probelauf · {r.participants} Teilnehmende</span>
+                <span className="small faint"> · Probelauf · {attendees(r.participants)}</span>
               </span>
               {r.endedAt ? (
                 <Link className="btn btn-small" to={`/admin/runs/${r.id}`}>

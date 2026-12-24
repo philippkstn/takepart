@@ -1,3 +1,5 @@
+import { counted } from '../../lib/plural.ts';
+import { useDialog } from '../../lib/useDialog.ts';
 import { TYPED_NAMES_NOTE } from '../../lib/protocolText.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -175,6 +177,7 @@ export default function ControlPage() {
   const [slidesOpen, setSlidesOpen] = usePref('control-slides', true, isBoolean);
   const [drawer, setDrawer] = useState(false);
   const narrow = useMediaQuery('(max-width: 1199px)');
+  const touch = useMediaQuery('(hover: none)');
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [tab, setTab] = usePref<ControlTab>('control-tab', 'beamer', (v): v is ControlTab => CONTROL_TABS.some((t) => t.id === v));
   const [panelWidth, setPanelWidth] = usePref('panel-width', 380, (v): v is number => isNumber(v) && v >= PANEL_MIN && v <= PANEL_MAX);
@@ -284,6 +287,9 @@ export default function ControlPage() {
   const quizLabel = nextStep ? STEP_LABELS[nextStep] : null;
   const roundBack = !!round && round.current! > 0;
   const blank = view.display.blank;
+  // Schwarz-/Weißbild: Was „Weiter“ dann tut (blättert sofort, ohne die Folie vorher wieder zu zeigen)
+  const blankName = blank === 'black' ? 'Schwarzbild' : 'Weißbild';
+  const blankNext = build < builds ? 'zur nächsten Animation' : canStep(view, 1) ? 'zur nächsten Folie' : null;
   const ended = view.run.ended;
 
   /** Probelauf: beenden und standardmäßig gleich löschen (Rückfrage im Dialog) */
@@ -552,7 +558,26 @@ export default function ControlPage() {
                   <InkInput tool={tool} send={sendInk} />
                   {blank && (
                     <button className={`blank-badge is-${blank}`} onClick={() => command({ action: 'blank', mode: null })}>
-                      {blank === 'black' ? 'Beamer schwarz' : 'Beamer weiß'} · zurück mit B, W oder Weiter
+                      {/* Eigener Grund, damit der Hinweis über der durchscheinenden Folie lesbar bleibt */}
+                      <span
+                        style={{
+                          padding: '10px 16px',
+                          borderRadius: 'var(--radius-s)',
+                          background: blank === 'black' ? '#000' : '#fff',
+                        }}
+                      >
+                        {blank === 'black' ? 'Beamer schwarz' : 'Beamer weiß'}
+                        <br />
+                        <span className="small">
+                          Folie wieder zeigen: {touch ? 'hier tippen' : `hier klicken, Taste ${blank === 'black' ? 'B' : 'W'} oder Esc`}
+                          {blankNext && (
+                            <>
+                              <br />
+                              „Weiter“ geht {blankNext}
+                            </>
+                          )}
+                        </span>
+                      </span>
                     </button>
                   )}
                   {view.rejoin && !blank && (
@@ -560,7 +585,7 @@ export default function ControlPage() {
                     <button
                       className="rejoin-hide"
                       onClick={() => command({ action: 'rejoin-hint', enabled: false })}
-                      title={`${view.rejoinHint?.lost ?? 0} Personen haben die Verbindung verloren – der Beamer zeigt den QR-Code zum Wiedereinstieg. Wieder einschalten im Reiter Beamer.`}
+                      title={`${view.rejoinHint?.lost === 1 ? '1 Person hat' : `${view.rejoinHint?.lost ?? 0} Personen haben`} die Verbindung verloren – der Beamer zeigt den QR-Code zum Wiedereinstieg. Wieder einschalten im Reiter Beamer.`}
                     >
                       <EyeOff /> QR-Code ausblenden
                     </button>
@@ -605,7 +630,9 @@ export default function ControlPage() {
                   ? 'Runde reihum läuft – Weiter (auch Presenter und Pfeiltasten) ruft die nächste Person auf'
                   : quizLabel
                     ? 'Weiter (auch Presenter und Pfeiltasten) führt erst durch die Folie, dann zur nächsten'
-                    : undefined
+                    : blank && blankNext
+                      ? `Beendet das ${blankName} und geht ${blankNext}`
+                      : undefined
               }
             >
               {round ? (
@@ -685,14 +712,14 @@ export default function ControlPage() {
                     <button
                       aria-pressed={blank === 'black'}
                       onClick={() => command({ action: 'blank', mode: blank === 'black' ? null : 'black' })}
-                      title="Schwarzbild (Taste B oder .)"
+                      title={blank === 'black' ? 'Folie wieder zeigen (Taste B oder Esc)' : 'Schwarzbild (Taste B oder .)'}
                     >
                       <Square size={15} fill="currentColor" /> Schwarz
                     </button>
                     <button
                       aria-pressed={blank === 'white'}
                       onClick={() => command({ action: 'blank', mode: blank === 'white' ? null : 'white' })}
-                      title="Weißbild (Taste W oder ,)"
+                      title={blank === 'white' ? 'Folie wieder zeigen (Taste W oder Esc)' : 'Weißbild (Taste W oder ,)'}
                     >
                       <Square size={15} /> Weiß
                     </button>
@@ -871,7 +898,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
         <div className="stack">
           <div className="row-between">
             <h3>Runde {s.round}</h3>
-            <span className="pill tabular">{view.answers} Wörter</span>
+            <span className="pill tabular">{counted(view.answers, 'Wort', 'Wörter')}</span>
           </div>
           <p className="sentence-preview">{s.text}</p>
           {s.done ? (
@@ -958,7 +985,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
         <div className="stack">
           <div className="row-between">
             <h3>Quiz</h3>
-            <span className="pill tabular">{view.answers} Antworten</span>
+            <span className="pill tabular">{counted(view.answers, 'Antwort', 'Antworten')}</span>
           </div>
           <div className="row">
             {q.phase === 'ready' && (
@@ -1044,7 +1071,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
           <p className="small muted">
             {view.state.pause
               ? 'Läuft – verlängern oder beenden unten bei „Pause“. Weiterblättern beendet sie ebenfalls.'
-              : `Beendet. Neu starten mit ${slide.config.minutes} Minuten:`}
+              : `Beendet. Neu starten mit ${counted(slide.config.minutes, 'Minute', 'Minuten')}:`}
           </p>
           {!view.state.pause && (
             <button
@@ -1062,7 +1089,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
         <div className="stack">
           <div className="row-between">
             <h3>Ergebnisse</h3>
-            <span className="pill tabular">{view.answers} Antworten</span>
+            <span className="pill tabular">{counted(view.answers, 'Antwort', 'Antworten')}</span>
           </div>
           {view.results && view.answers > 0 ? (
             <SlideResultsView slide={slide} results={view.results} />
@@ -1630,7 +1657,7 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
             } else if (v) start(Number(v) * 60);
           }}
         >
-          <option value="">Countdown starten …</option>
+          <option value="">Countdown starten</option>
           {[1, 2, 3, 5, 10, 15, 20, 30, 45].map((m) => (
             <option key={m} value={m}>
               {m} Minuten
@@ -1654,13 +1681,9 @@ function trackHeadHeight(head: HTMLElement | null) {
 /** Durchführung beenden – mit der Möglichkeit, Folien und Ergebnisse gleich freizugeben */
 function EndRunDialog({ ending, onClose, onEnd }: { ending: boolean; onClose: () => void; onEnd: (protocol: boolean) => void }) {
   const [protocol, setProtocol] = useState(true);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
+  const dialog = useDialog(ending ? null : onClose);
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="end-run-title" onClick={onClose}>
+    <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="end-run-title" onClick={onClose}>
       <div className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
         <h2 id="end-run-title">Durchführung beenden?</h2>
         <p className="muted">Teilnehmende können danach nicht mehr antworten. Die Ergebnisse bleiben gespeichert.</p>
