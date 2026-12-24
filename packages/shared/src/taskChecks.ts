@@ -1,6 +1,6 @@
 import { teamLabel, type TeamAssignment } from './breakout.ts';
 import type { SlideConfigs } from './slides.ts';
-import { usesGroups, type TaskOpenPerson, type TaskProgress } from './tasks.ts';
+import { latestFirst, usesGroups, type TaskOpenPerson, type TaskProgress } from './tasks.ts';
 
 /**
  * Aufgaben-Folie: Abhaken (abschaltbar), Fertig je Gruppe und „Wir brauchen Hilfe“.
@@ -17,7 +17,8 @@ import { usesGroups, type TaskOpenPerson, type TaskProgress } from './tasks.ts';
  */
 
 type TasksConfig = SlideConfigs['tasks'];
-type Row = { participantId: number; payload: unknown };
+/** `at`: letzte Änderung der Haken (ms) – nur live, bestimmt die Reihenfolge der Fertigen */
+type Row = { participantId: number; payload: unknown; at?: number };
 
 /** Abhaken an (Standard, auch für ältere Folien ohne das Feld) */
 export const isCheckable = (config: Pick<TasksConfig, 'checkable'>) => config.checkable !== false;
@@ -72,6 +73,8 @@ interface Unit {
   name: string | null;
   done: number[];
   group: boolean;
+  /** Letzter Haken (bei Gruppen: irgendeines Mitglieds) */
+  at?: number;
 }
 
 /** Gruppen der Einteilung und alle, die keiner Gruppe angehören (zählen für sich) */
@@ -82,12 +85,17 @@ function units(
   names: ReadonlyMap<number, string>,
 ): Unit[] {
   const grouped = new Set(teams.flat());
-  const out: Unit[] = teams.map((ids, i) => ({ name: teamLabel(i), done: groupChecks(config, ids, rows), group: true }));
+  const out: Unit[] = teams.map((ids, i) => ({
+    name: teamLabel(i),
+    done: groupChecks(config, ids, rows),
+    group: true,
+    at: Math.max(0, ...rows.filter((r) => ids.includes(r.participantId)).map((r) => r.at ?? 0)),
+  }));
   const seen = new Set<number>();
   for (const r of rows) {
     if (grouped.has(r.participantId)) continue;
     seen.add(r.participantId);
-    out.push({ name: names.get(r.participantId) ?? null, done: checksOf(config, r.payload), group: false });
+    out.push({ name: names.get(r.participantId) ?? null, done: checksOf(config, r.payload), group: false, at: r.at });
   }
   // Mit Namen, aber ohne Gruppe und ohne Haken – wie bei „jede Person“ auch offen
   for (const [id, name] of names) if (!grouped.has(id) && !seen.has(id)) out.push({ name, done: [], group: false });
@@ -103,17 +111,17 @@ export function groupTaskProgress(
 ): TaskProgress {
   const count = config.steps.length;
   const steps = Array.from({ length: count }, () => 0);
-  const finished: string[] = [];
+  const finished: { name: string; at?: number }[] = [];
   let finishedUnnamed = 0;
   let working = 0;
   for (const u of units(config, teams, rows, names)) {
     for (const i of u.done) steps[i]!++;
     if (u.done.length === count) {
       if (u.name === null) finishedUnnamed++;
-      else finished.push(u.name);
+      else finished.push({ name: u.name, at: u.at });
     } else if (u.done.length > 0) working++;
   }
-  return { steps, finished, finishedUnnamed, working };
+  return { steps, finished: finished.sort(latestFirst).map((f) => f.name), finishedUnnamed, working };
 }
 
 /** Noch nicht fertig: Gruppen (auch ohne Haken), dann Personen ohne Gruppe mit Namen; wer weiter ist, zuerst */

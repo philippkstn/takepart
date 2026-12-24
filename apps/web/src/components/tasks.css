@@ -92,6 +92,10 @@
 .tasks-stage-side > .task-finished {
   animation: task-finished-in 400ms var(--ease) 200ms both;
 }
+/* Viele Fertige: Namen kleiner statt scrollen (--cloud-scale aus useStageFit) */
+.tasks-stage-side .task-finished-names {
+  font-size: calc(1em * var(--cloud-scale, 1));
+}
 @keyframes task-finished-in {
   from {
     opacity: 0;
@@ -312,8 +316,16 @@
   background: var(--good-soft);
   color: var(--ink);
   font-size: 0.85em;
+  max-width: 100%;
+}
+.task-finished-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .task-finished-names svg {
+  flex: none;
   width: 0.9em;
   height: 0.9em;
   color: var(--good);

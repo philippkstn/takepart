@@ -165,6 +165,18 @@ describe('taskProgress – wer ist fertig', () => {
     expect(p.working).toBe(1);
   });
 
+  it('mit Zeitpunkt: zuletzt fertig geworden steht vorn, unabhängig von Beitritt und Alphabet', () => {
+    const all = { done: [0, 1, 2] };
+    const rows = [
+      { participantId: 1, payload: all, at: 2000 },
+      { participantId: 2, payload: all, at: 3000 },
+      { participantId: 3, payload: all, at: 1000 },
+    ];
+    expect(taskProgress(c, rows, names).finished).toEqual(['Ben', 'Anna', 'Cem']);
+    // Wer einen Haken zurücknimmt und neu setzt, ist wieder der Letzte
+    expect(taskProgress(c, [rows[0]!, rows[1]!, { ...rows[2]!, at: 4000 }], names).finished).toEqual(['Cem', 'Ben', 'Anna']);
+  });
+
   it('zählt Haken auf inzwischen gelöschten Unteraufgaben nicht als fertig', () => {
     const shorter = config(tasks(1, { steps: [{ label: 'Nur noch eine', minutes: 5 }] }));
     const p = taskProgress(shorter, [{ participantId: 1, payload: { done: [1, 2] } }], names);

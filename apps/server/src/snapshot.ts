@@ -82,7 +82,7 @@ export interface Snapshot {
   current: Slide | null;
   index: number;
   /** Antworten auf die aktuelle Folie (beim Satz-Spiel: aktuelle Runde) */
-  responses: { participantId: number; payload: unknown }[];
+  responses: { participantId: number; payload: unknown; /** letzte Änderung (ms) */ at?: number }[];
   posts: SnapshotPost[];
   /** Kartenwand der aktuellen Folie */
   board: BoardData | null;
@@ -241,12 +241,12 @@ export async function loadSnapshot(db: Conn, runId: number): Promise<Snapshot | 
     }
   } else if (current && current.type !== 'content' && current.type !== 'image') {
     const round = current.type === 'sentence' ? sentenceState(state, current.id).round : 1;
-    const rows = await query<{ participant_id: number; payload: string }>(
+    const rows = await query<{ participant_id: number; payload: string; updated_at: Date }>(
       db,
-      'SELECT participant_id, payload FROM responses WHERE run_id = ? AND slide_id = ? AND round = ? ORDER BY id',
+      'SELECT participant_id, payload, updated_at FROM responses WHERE run_id = ? AND slide_id = ? AND round = ? ORDER BY id',
       [runId, current.id, round],
     );
-    responses = rows.map((r) => ({ participantId: r.participant_id, payload: json(r.payload) }));
+    responses = rows.map((r) => ({ participantId: r.participant_id, payload: json(r.payload), at: r.updated_at.getTime() }));
   }
 
   const nameRows = await query<{ id: number; name: string }>(

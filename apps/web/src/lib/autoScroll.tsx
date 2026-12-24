@@ -68,6 +68,10 @@ const MIN_PILLAR_EM = 4.5;
 const MAX_PILLARS = 6;
 /** Kleinster Maßstab der Wortwolke – darunter wäre sie auf dem Beamer nicht mehr lesbar */
 const MIN_CLOUD_SCALE = 0.2;
+/** Kleinster Maßstab der Namen unter „Fertig“ (Aufgaben) – reicht er nicht, scrollt die Spalte */
+const MIN_NAMES_SCALE = 0.6;
+/** Bereiche, deren Schrift stufenlos schrumpft */
+const SCALED = ':scope > .wordcloud, :scope > .task-finished';
 /**
  * Wortwolke: Müsste sie unter der normalen Überschrift stärker schrumpfen als auf den ersten
  * Wert, macht der Kopf Platz; zurück erst ab dem zweiten – der Maßstab schwankt mit jeder
@@ -89,7 +93,7 @@ interface Fit {
   dense: boolean;
   /** Kopf der Folie macht Platz: Aufgabe weg, Überschrift kleiner (`data-compact`) */
   compact: boolean;
-  /** Maßstab der Wortwolke (`--cloud-scale`) */
+  /** Maßstab der Wortwolke bzw. der Namen unter „Fertig“ (`--cloud-scale`) */
   scale: number;
 }
 const NORMAL: Fit = { columns: false, dense: false, compact: false, scale: 1 };
@@ -120,11 +124,11 @@ function measuring<T>(el: HTMLElement, measure: () => T): T {
 }
 
 /** Größter Maßstab, bei dem nichts übersteht (Intervallschachtelung; die Wortgrößen sind em-relativ) */
-function cloudScale(el: HTMLElement): number {
-  const fits = () => el.scrollHeight - el.clientHeight <= 1 && el.scrollWidth - el.clientWidth <= 1;
+function cloudScale(el: HTMLElement, min = MIN_CLOUD_SCALE, width = true): number {
+  const fits = () => el.scrollHeight - el.clientHeight <= 1 && (!width || el.scrollWidth - el.clientWidth <= 1);
   el.style.removeProperty('--cloud-scale');
   if (fits()) return 1;
-  let lo = MIN_CLOUD_SCALE;
+  let lo = min;
   let hi = 1;
   for (let i = 0; i < 8; i++) {
     const mid = (lo + hi) / 2;
@@ -139,6 +143,7 @@ function cloudScale(el: HTMLElement): number {
  * Passende Darstellung bestimmen – immer vom Normalzustand (samt normalem Kopf) aus, damit
  * die eigene Änderung beim nächsten Messen dasselbe Ergebnis liefert:
  *  - Wortwolke: verkleinern; würde sie zu klein, erst den Kopf kompakt machen.
+ *  - Namen unter „Fertig“: verkleinern.
  *  - Balken: Kopf kompakt; passt die Liste dann noch nicht, Säulen nebeneinander (höchstens
  *    `MAX_PILLARS`, bei genug Breite) – nach Möglichkeit wieder unter dem normalen Kopf.
  *  - Übriges (Karten, Gruppen, Felder, Antworten): dichter setzen (2–5 Spalten nach der echten
@@ -160,6 +165,9 @@ function chooseFit(el: HTMLElement, was: Fit): Fit {
     tryFit({ compact: true });
     return { ...fit, scale: cloudScale(el) };
   }
+  // Namen unter „Fertig“: nur kleiner, der Kopf bleibt (dort steht der Auftrag). Nur die Höhe
+  // zählt – die Spalte schiebt sich gerade erst auf, zu lange Namen kürzt das CSS
+  if (el.querySelector(':scope > .task-finished')) return { ...fit, scale: cloudScale(el, MIN_NAMES_SCALE, false) };
   if (!overflows()) return fit;
 
   const bars = el.querySelector(':scope > .bars')?.children.length ?? 0;
@@ -221,10 +229,10 @@ function useStageFit(ref: RefObject<HTMLElement | null>) {
     if (next.dense !== was.dense || next.compact !== was.compact) animateDenseSwitch(el, () => write(el, next));
     else measuring(el, () => write(el, next));
   }, [ref]);
-  // Wortwolke noch vor dem Zeichnen anpassen: `layout` (motion) misst erst danach und
+  // Wortwolke (und Namen unter „Fertig“) noch vor dem Zeichnen anpassen: `layout` (motion) misst erst danach und
   // gleitet dann gleich zur endgültigen Größe, statt dass die Wolke hinterher springt
   useLayoutEffect(() => {
-    if (ref.current?.querySelector(':scope > .wordcloud')) run();
+    if (ref.current?.querySelector(SCALED)) run();
   });
   useEffect(() => (ref.current ? observeFit(ref.current, run) : undefined), [ref, run]);
 }

@@ -482,7 +482,7 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
                   ))}
                 </ul>
               ) : (
-                progress && <TaskFinished progress={progress} limit={18} />
+                progress && <TaskFinished progress={progress} limit={MAX_FINISHED_NAMES} />
               )}
             </ScrollingResults>
           )}
@@ -491,6 +491,9 @@ function TasksStage({ view, slide, offset }: { view: DisplayView; slide: Extract
     </>
   );
 }
+
+/** „Fertig“ auf dem Beamer: so viele Namen passen verkleinert noch lesbar neben die Unteraufgaben, der Rest wird gezählt */
+const MAX_FINISHED_NAMES = 24;
 
 /** Gruppen bilden: erst die Namen der Beigetretenen, nach dem Einteilen die Gruppen */
 function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicSlide, { type: 'teams' }> }) {

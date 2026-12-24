@@ -47,7 +47,7 @@ export function currentTaskStep(
 export interface TaskProgress {
   /** Personen mit Haken je Unteraufgabe */
   steps: number[];
-  /** Namen derer, die alle Unteraufgaben abgehakt haben (alphabetisch) */
+  /** Namen derer, die alle Unteraufgaben abgehakt haben – zuletzt fertig geworden zuerst (`latestFirst`) */
   finished: string[];
   /** Fertige ohne Namen */
   finishedUnnamed: number;
@@ -55,16 +55,20 @@ export interface TaskProgress {
   working: number;
 }
 
+/** Zuletzt fertig geworden zuerst; ohne Zeitpunkt (Archiv, Protokoll) alphabetisch */
+export const latestFirst = (a: { name: string; at?: number }, b: { name: string; at?: number }) =>
+  (b.at ?? 0) - (a.at ?? 0) || a.name.localeCompare(b.name, 'de');
+
 /** Fortschritt aus den Antworten der Folie (Haken auf nicht mehr vorhandenen Unteraufgaben zählen nicht) */
 export function taskProgress(
   config: Pick<SlideConfigs['tasks'], 'steps'>,
-  rows: readonly { participantId: number; payload: unknown }[],
+  rows: readonly { participantId: number; payload: unknown; at?: number }[],
   names: ReadonlyMap<number, string>,
 ): TaskProgress {
   const count = config.steps.length;
   const steps = Array.from({ length: count }, () => 0);
   // Haken auf gelöschten Unteraufgaben zählen nicht
-  const finished: string[] = [];
+  const finished: { name: string; at?: number }[] = [];
   let finishedUnnamed = 0;
   let working = 0;
   for (const r of rows) {
@@ -75,11 +79,10 @@ export function taskProgress(
     if (done.size === count) {
       const name = names.get(r.participantId);
       if (name === undefined) finishedUnnamed++;
-      else finished.push(name);
+      else finished.push({ name, at: r.at });
     } else if (done.size > 0) working++;
   }
-  finished.sort((a, b) => a.localeCompare(b, 'de'));
-  return { steps, finished, finishedUnnamed, working };
+  return { steps, finished: finished.sort(latestFirst).map((f) => f.name), finishedUnnamed, working };
 }
 
 /** Wer alle Unteraufgaben abgehakt hat (Teilnehmer-IDs) */

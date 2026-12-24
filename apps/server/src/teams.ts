@@ -2,6 +2,7 @@ import {
   assignmentAt,
   currentTaskStep,
   finishedIds,
+  latestFirst,
   groupPlace,
   groupTask,
   roleSeed,
@@ -225,11 +226,12 @@ export function taskGroupsView(snap: Snapshot, host = true): TaskGroupView[] | n
   const assignment = assignmentAt(snap.slides, snap.index, snap.run.state.teams);
   if (!assignment) return null;
   const done = finishedIds(slide.config, snap.responses);
+  const checkedAt = new Map(snap.responses.map((r) => [r.participantId, r.at]));
   const named = (ids: number[]) =>
-    ids
-      .filter((id) => snap.names.has(id))
-      .map((id) => snap.names.get(id)!)
-      .sort((a, b) => a.localeCompare(b, 'de'));
+    namedIds(snap, ids)
+      .map((id) => ({ name: snap.names.get(id)!, at: checkedAt.get(id) }))
+      .sort(latestFirst)
+      .map((p) => p.name);
   const step = currentTaskStep(slide.id, snap.run.state.countdown, snap.now)?.index ?? 0;
   const roles = slide.config.roles ?? [];
   return assignment.teams.map((ids, i) => {

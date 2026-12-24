@@ -143,6 +143,20 @@ describe('Fortschritt je Gruppe (Beamer und Steuerpult)', () => {
     expect(p.finishedUnnamed).toBe(0);
   });
 
+  it('zuletzt fertige Gruppe vorn: es zählt der letzte Haken irgendeines Mitglieds', () => {
+    const p = groupTaskProgress(
+      c,
+      [[3], [1, 2]],
+      [
+        { participantId: 1, payload: { done: [0, 1] }, at: 1000 },
+        { participantId: 2, payload: { done: [2] }, at: 5000 },
+        { participantId: 3, payload: { done: [0, 1, 2] }, at: 3000 },
+      ],
+      names,
+    );
+    expect(p.finished).toEqual(['Gruppe 2', 'Gruppe 1']);
+  });
+
   it('wer keiner Gruppe angehört, zählt für sich', () => {
     const p = groupTaskProgress(c, teams, rows({ 5: [0, 1, 2], 9: [0, 1, 2] }), names);
     expect(p.finished).toEqual(['Emil']);

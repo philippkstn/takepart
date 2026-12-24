@@ -1,6 +1,8 @@
 import { currentTaskStep, type Countdown, type SlideConfigs, type TaskProgress } from '@slides/shared';
 import { Check } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef } from 'react';
+import { EASE } from '../lib/liveMotion.tsx';
 import { useServerNow } from '../lib/serverNow.ts';
 import './tasks.css';
 
@@ -92,11 +94,24 @@ export function TaskSteps({
   );
 }
 
-/** Wer alle Unteraufgaben abgehakt hat – Namen, ohne Namen nur gezählt */
+/**
+ * Wer alle Unteraufgaben abgehakt hat – zuletzt fertig geworden vorn, ohne Namen nur gezählt.
+ * Neue Namen erscheinen an erster Stelle, die übrigen gleiten weiter. Auf dem Beamer
+ * verkleinert `useStageFit` die Namen, wenn es viele werden.
+ */
 export function TaskFinished({ progress, title = 'Fertig', limit }: { progress: TaskProgress; title?: string; limit?: number }) {
   const count = progress.finished.length + progress.finishedUnnamed;
   // Auf dem Beamer nur die ersten Namen – bei 300 Teilnehmenden zählt die Zahl
   const names = limit === undefined ? progress.finished : progress.finished.slice(0, limit);
+  const reduce = useReducedMotion();
+  // Gleiche Namen von hinten durchzählen (die Ältesten zuerst): So behält jeder seine Kennung, wenn vorn jemand dazukommt
+  const seen = new Map<string, number>();
+  const keys = [...progress.finished].reverse().map((name) => {
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    return `${name}#${n}`;
+  });
+  keys.reverse();
   const more = progress.finished.length - names.length + progress.finishedUnnamed;
   return (
     <section className="task-finished" aria-live="polite">
@@ -111,9 +126,15 @@ export function TaskFinished({ progress, title = 'Fertig', limit }: { progress: 
       ) : (
         <ul className="task-finished-names">
           {names.map((name, i) => (
-            <li key={`${name}-${i}`}>
-              <Check aria-hidden /> {name}
-            </li>
+            <motion.li
+              key={keys[i]}
+              layout="position"
+              initial={reduce ? false : { opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: reduce ? 0 : 0.45, ease: EASE }}
+            >
+              <Check aria-hidden /> <span className="task-finished-name">{name}</span>
+            </motion.li>
           ))}
           {more > 0 && <li className="is-more">{names.length > 0 ? `+ ${more} weitere` : `${more} ohne Namen`}</li>}
         </ul>
