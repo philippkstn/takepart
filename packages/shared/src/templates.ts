@@ -665,7 +665,7 @@ export const TEMPLATES: PresentationTemplate[] = [
         type: 'qa',
         config: {
           title: 'Fragen zum Start',
-          task: 'Was du schon immer wissen wolltest – jederzeit, auch anonym.',
+          task: 'Was du schon immer wissen wolltest – frag jederzeit.',
           moderated: true,
           anytime: true,
         },

@@ -6,7 +6,15 @@ import { buildSentence, sentenceStart, type BrandView, type DisplayView, type Sl
  */
 export function staticPreview(
   slide: Slide,
-  opts: { title: string; brand: BrandView | null; index: number; count: number; code?: string | null; buildStep?: number },
+  opts: {
+    title: string;
+    brand: BrandView | null;
+    index: number;
+    count: number;
+    code?: string | null;
+    buildStep?: number;
+    podiumHidden?: boolean;
+  },
 ): DisplayView {
   return {
     kind: 'display',
@@ -43,6 +51,8 @@ export function staticPreview(
     buildStep: opts.buildStep ?? 50,
     blank: null,
     board: null,
+    // Im Steuerpult verdeckte Stufen statt der Beispielnamen des Editors – die sähen dort wie echte Sieger aus
+    podium: opts.podiumHidden ? { places: [null, null, null], rest: [], more: 0, total: 0 } : null,
     countdown: null,
   };
 }

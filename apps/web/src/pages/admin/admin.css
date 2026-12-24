@@ -1928,6 +1928,8 @@ fieldset.schedule-fields {
   flex-wrap: wrap;
 }
 .phase-edit {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1949,6 +1951,16 @@ fieldset.schedule-fields {
   flex: 1;
   min-width: 0;
   min-height: 38px;
+}
+/* Schmales Formular: Text in voller Breite, Zeit und Knöpfe darunter – sonst blieben vom Text nur wenige Zeichen */
+@container (max-width: 480px) {
+  .phase-edit li {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .phase-edit li > .input:not(.minutes-input) {
+    flex: 1 0 calc(100% - 2em);
+  }
 }
 .plan-status {
   white-space: nowrap;
@@ -2392,6 +2404,8 @@ ol.addin-howto {
   background: var(--accent-soft);
 }
 .download-edit-list {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
   list-style: none;
   margin: 0 0 8px;
   padding: 0;
@@ -2461,12 +2475,26 @@ input.download-edit-name:focus {
 }
 .download-link-add {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10em, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(10em, 100%), 1fr));
   gap: 8px;
 }
 .download-link-add .btn {
   grid-column: 1 / -1;
   justify-self: end;
+}
+/* Schmales Formular: Name in voller Breite, Größe, Auswahl und Knöpfe darunter */
+@container (max-width: 480px) {
+  .download-edit-list li {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
+  }
+  .download-edit-list li > .download-edit-name {
+    flex: 1 0 calc(100% - 40px);
+  }
+  .download-edit-list li > span.download-edit-name {
+    flex: 1 1 0;
+  }
 }
 
 /* Datei-Folie im Steuerpult: Status, Freigabe, wer hat geöffnet */

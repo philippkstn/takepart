@@ -71,11 +71,15 @@ function shuffle<T>(items: T[], random: Random): T[] {
   return a;
 }
 
-/** Wie viele Gruppen entstehen. Bei Gruppengröße bleibt niemand allein: Reste verteilen sich (7 à 2 → 3 Gruppen, eine zu dritt). */
+/**
+ * Wie viele Gruppen entstehen. Bei Gruppengröße so viele, dass die Gruppen der gewünschten Größe
+ * am nächsten kommen (7 à 4 → 4 + 3 statt einer zu siebt) – aber niemand bleibt allein (7 à 2 → 3 Gruppen, eine zu dritt).
+ */
 export function teamCount(people: number, { mode, n }: Pick<TeamOptions, 'mode' | 'n'>): number {
   if (people === 0) return 0;
   if (mode === 'count') return Math.min(Math.max(1, n), people);
-  return Math.max(1, Math.floor(people / Math.max(1, n)));
+  if (n <= 1) return people;
+  return Math.max(1, Math.min(Math.round(people / n), Math.floor(people / 2)));
 }
 
 /**

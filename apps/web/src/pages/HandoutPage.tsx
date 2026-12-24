@@ -126,7 +126,8 @@ export default function HandoutPage() {
               <div className="handout-card">
                 <span className="label">
                   Aufgabe
-                  {s.finished !== null && ` · ${s.finished} ${s.finished === 1 ? 'Person' : 'Personen'} fertig`}
+                  {s.finished !== null &&
+                    ` · ${s.finished} ${s.byGroup ? (s.finished === 1 ? 'Gruppe' : 'Gruppen') : s.finished === 1 ? 'Person' : 'Personen'} fertig`}
                 </span>
                 {s.title && <h2>{s.title}</h2>}
                 {s.body && (
@@ -134,7 +135,7 @@ export default function HandoutPage() {
                     {s.body}
                   </p>
                 )}
-                <TaskStepTable steps={s.steps} />
+                <TaskStepTable steps={s.steps} byGroup={s.byGroup} />
               </div>
             )}
             {s.type === 'results' && (

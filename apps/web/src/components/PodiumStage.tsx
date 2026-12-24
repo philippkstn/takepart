@@ -56,7 +56,7 @@ export function PodiumStage({ slide, podium }: { slide: Extract<PublicSlide, { t
           <span className="stage-pill">{example ? 'Beispiel' : `${view.total} ${view.total === 1 ? 'hat' : 'haben'} mitgespielt`}</span>
         )}
       </div>
-      {view.total === 0 ? (
+      {view.places.length === 0 ? (
         <div className="stage-waiting">
           <Trophy /> <span>Noch keine Punkte</span>
         </div>

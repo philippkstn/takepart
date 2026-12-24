@@ -951,6 +951,8 @@ export type HandoutSlide =
       body: string;
       steps: { label: string; minutes: number; done: number | null }[];
       finished: number | null;
+      /** Fertig je Gruppe: `finished` und die Haken zählen Gruppen statt Personen */
+      byGroup: boolean;
     };
 
 /** Zusammengefasster Eintrag einer Kartenwand – Gruppen, nie einzelne Karten */

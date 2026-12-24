@@ -79,6 +79,7 @@ export function PresenterSidebar({
                         count: view.slideCount,
                         code: view.run.code,
                         buildStep: 0,
+                        podiumHidden: true,
                       })
                 }
               />

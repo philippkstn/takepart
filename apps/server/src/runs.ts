@@ -1029,6 +1029,7 @@ export async function handoutData(db: Db, token: string) {
           body: t.body,
           steps: t.steps,
           finished: t.checkable ? t.finished.length + t.finishedUnnamed : null,
+          byGroup: t.byGroup,
         },
       ];
     }
