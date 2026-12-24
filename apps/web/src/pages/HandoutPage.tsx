@@ -51,6 +51,7 @@ export default function HandoutPage() {
           className="btn btn-primary no-print"
           root=".handout"
           sections=":scope > .handout-slides > section"
+          pack={{ alone: '.handout-cover' }}
           title={h.title}
           fileName={pdfFileName('Folien', h.title, h.date)}
           failHint="Das PDF ließ sich in diesem Browser nicht erzeugen – bitte über „Drucken“ im Menü des Browsers als PDF sichern."

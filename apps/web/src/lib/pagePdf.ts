@@ -4,18 +4,19 @@ import { placedImagesToPdf, type PlacedPage } from './imagePdf.ts';
  * Seiten direkt als PDF-Datei – ohne Druckdialog und ohne PDF-Software auf dem Server
  * (Fotoprotokoll, Folien-Freigabe). Jede Seite (`section`, wie beim Drucken je eine Seite) wird
  * im Browser gerendert: Kopie samt aller Stylesheets, Schriften und Bilder als SVG
- * (`foreignObject`) → Canvas → JPEG, daraus ein PDF in A4 quer. Lange Seiten werden dort
+ * (`foreignObject`) → Canvas → JPEG, daraus ein PDF in A4 hoch. Lange Seiten werden dort
  * umbrochen, wo im Mess-Rahmen kein Element kleiner als eine Seite und keine Textzeile liegt;
  * Spalten nebeneinander ohne gemeinsame Lücke bekommen einen Treppenschnitt (`stairCut`).
  * Erst wenn das nicht geht: Textzeilen/Bilder, dann eine gleichfarbige Bildzeile (`quietRow`).
- * Mit `pack` teilen sich kurze Seiten eine PDF-Seite (Fotoprotokoll).
+ * Mit `pack` teilen sich kurze Seiten eine PDF-Seite – so stehen zwei Folien (16:9) untereinander.
+ * Sprungmarken (`a[href^="#"]`, Inhaltsverzeichnis) bleiben als Links im PDF anklickbar.
  * Der Text ist im PDF nicht markierbar – dafür bleibt „Drucken“ als zweiter Weg.
  * Druckregeln der Seite spiegelt sie als `.is-pdf` an der Wurzel (`@media print` greift hier nicht).
  */
 
-/** A4 quer in Punkt, Rand 12 mm wie beim Drucken */
-const PAGE_W = 841.89;
-const PAGE_H = 595.28;
+/** A4 hoch in Punkt, Rand 12 mm wie beim Drucken */
+const PAGE_W = 595.28;
+const PAGE_H = 841.89;
 const MARGIN = 34;
 const CONTENT_W = PAGE_W - 2 * MARGIN;
 const CONTENT_H = PAGE_H - 2 * MARGIN;
@@ -161,13 +162,18 @@ function atomsOf(section: HTMLElement, box: DOMRect, pageH: number): Atom[] {
       // Zu groß für eine Seite (Spalte, Gruppe): nur Ober- und Unterkante samt Innenabstand
       // bleiben ganz – sonst stünde ein Streifen Fläche mit runden Ecken allein auf der Seite
       const css = view.getComputedStyle(el);
-      const head = parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop);
+      // … oben mit dem ersten Kind: Eine Überschrift steht nie getrennt von ihrer Karte
+      const first = el.firstElementChild?.getBoundingClientRect();
+      const lead = first && first.height > 0 && first.height < pageH / 4 ? first.bottom - r.top : 0;
+      const head = Math.max(parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop), lead);
       const foot = parseFloat(css.borderBottomWidth) + parseFloat(css.paddingBottom);
-      if (head > 0) atom(new DOMRect(r.left, r.top, r.width, head), false);
+      if (head > 0 && el !== section) atom(new DOMRect(r.left, r.top, r.width, head), false);
       if (foot > 0) atom(new DOMRect(r.left, r.bottom - foot, r.width, foot), false);
       continue;
     }
     const tag = el.localName;
+    // Lange Absätze (Aufgabe je Gruppe) brechen zwischen ihren Zeilen um – die Zeilen zählen einzeln
+    if (tag === 'p' && r.height > pageH / 4) continue;
     const firm =
       tag === 'img' || tag === 'svg' || tag === 'canvas' || tag === 'video' || tag === 'tr' || tag === 'li' ||
       /avoid/.test(view.getComputedStyle(el).breakInside);
@@ -290,6 +296,29 @@ function stairCut(
   return { end, start, here, next };
 }
 
+/** Sprungmarken eines Abschnitts und ihre möglichen Ziele, in CSS-Pixeln ab seiner linken oberen Ecke */
+interface Marks {
+  links: { target: string; x: number; y: number; w: number; h: number }[];
+  targets: { id: string; y: number }[];
+}
+
+function marksOf(section: HTMLElement, box: DOMRect): Marks {
+  const links = [...section.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')].flatMap((a) =>
+    // Je Zeile eine Fläche, etwas höher als die Schrift – leichter zu treffen
+    [...a.getClientRects()].map((r) => ({
+      target: decodeURIComponent(a.getAttribute('href')!.slice(1)),
+      x: r.left - box.left,
+      y: r.top - box.top - 2,
+      w: r.width,
+      h: r.height + 4,
+    })),
+  );
+  const targets = [section, ...section.querySelectorAll<HTMLElement>('[id]')]
+    .filter((el) => el.id)
+    .map((el) => ({ id: el.id, y: Math.max(0, el.getBoundingClientRect().top - box.top) }));
+  return { links, targets };
+}
+
 async function jpeg(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
   if (!blob) throw new Error('Bild ließ sich nicht erzeugen');
@@ -329,6 +358,10 @@ export async function pagesPdf(
   try {
     const doc = frame.contentDocument;
     if (!doc) throw new Error('Rahmen nicht verfügbar');
+    // Ohne Doctype mäße der Rahmen im Quirks-Modus: andere Zeilenhöhen als im Bild, das Seitenende fehlte
+    doc.open();
+    doc.write('<!doctype html><html><head></head><body></body></html>');
+    doc.close();
     doc.documentElement.dataset.theme = 'light';
     const loads: Promise<unknown>[] = [];
     for (const el of document.querySelectorAll<HTMLElement>('style, link[rel="stylesheet"]')) {
@@ -376,6 +409,11 @@ export async function pagesPdf(
     const serializer = new XMLSerializer();
     const style = serializer.serializeToString(Object.assign(document.createElement('style'), { textContent: css }));
     const pages: PlacedPage[] = [];
+    // Ziele stehen erst fest, wenn alle Seiten verteilt sind – Links deshalb zuletzt auflösen
+    const targets = new Map<string, { page: number; top: number }>();
+    const links: { page: number; target: string; x: number; y: number; w: number; h: number }[] = [];
+    /** CSS-Pixel → Punkt */
+    const toPt = CONTENT_W / CSS_W;
     const fullW = CSS_W * SCALE;
     /** Inhaltshöhe einer PDF-Seite in CSS-Pixeln */
     const pageH = Math.floor((CSS_W * SCALE * CONTENT_H) / CONTENT_W) / SCALE;
@@ -383,7 +421,7 @@ export async function pagesPdf(
     const px = (y: number) => Math.round(y * SCALE) / SCALE;
 
     // Eine PDF-Seite: Ausschnitte (Abschnitt bzw. Teil davon) untereinander, dazwischen PACK_GAP
-    type Piece = { img: HTMLImageElement; top: number; height: number; masks: Mask[] };
+    type Piece = { img: HTMLImageElement; top: number; height: number; masks: Mask[]; marks: Marks };
     let open: { pieces: Piece[]; used: number; packable: boolean } | null = null;
     const flush = async () => {
       if (!open) return;
@@ -411,6 +449,17 @@ export async function pagesPdf(
           const dy = Math.round((y + y0 - piece.top) * SCALE);
           ctx.drawImage(piece.img, m.x0, m.row, m.x1 - m.x0, 1 / SCALE, m.x0 * SCALE, dy, (m.x1 - m.x0) * SCALE, Math.round((y + y1 - piece.top) * SCALE) - dy);
         }
+        const inside = (at: number) => at >= piece.top && at < piece.top + piece.height;
+        const topOf = (at: number) => PAGE_H - MARGIN - (y + at - piece.top) * toPt;
+        for (const t of piece.marks.targets) {
+          if (inside(t.y) && !targets.has(t.id)) targets.set(t.id, { page: pages.length, top: Math.min(PAGE_H, topOf(t.y) + 8) });
+        }
+        for (const l of piece.marks.links) {
+          const mid = l.y + l.h / 2;
+          // Übermaltes steht auf der Nachbarseite (Treppenschnitt)
+          if (!inside(mid) || piece.masks.some((m) => mid >= m.y0 && mid < m.y1 && l.x < m.x1 && l.x + l.w > m.x0)) continue;
+          links.push({ page: pages.length, target: l.target, x: MARGIN + l.x * toPt, y: topOf(l.y + l.h), w: l.w * toPt, h: l.h * toPt });
+        }
         y += piece.height;
       }
       const h = (canvas.height / fullW) * CONTENT_W;
@@ -437,6 +486,7 @@ export async function pagesPdf(
       doc.body.append(wrapper);
       const box = wrapper.getBoundingClientRect();
       const height = px(Math.max(box.height, clone.getBoundingClientRect().bottom - box.top));
+      const marks = marksOf(clone, box);
       const atoms = height > pageH ? atomsOf(clone, box, pageH) : [];
       wrapper.remove();
       const html = serializer.serializeToString(wrapper);
@@ -462,10 +512,16 @@ export async function pagesPdf(
         // 1. gerade Kante, die nichts zerschneidet; 2. Treppe für Spalten nebeneinander;
         // 3. gerade Kante zwischen Textzeilen/Bildern; 4. ruhige Bildzeile; 5. harter Schnitt
         const straight = safeCut(measured.strict, limit, top + pageH * 0.8);
-        const stair = straight === null ? stairCut(measured.atoms, CSS_W, limit, top + pageH * 0.4) : null;
+        const stairMin = top + pageH * 0.4;
+        // Zweiter Versuch ohne große Flächen: Eine fast seitenhohe Spalte darf zwischen ihren Karten enden
+        const stair =
+          straight === null
+            ? (stairCut(measured.atoms, CSS_W, limit, stairMin) ??
+              stairCut(measured.atoms.filter((a) => a.y1 - a.y0 < pageH * 0.4), CSS_W, limit, stairMin))
+            : null;
         if (stair) {
           const start = px(stair.start);
-          pieces.push({ img, top, height: px(stair.end) - top, masks: [...carry, ...stair.here] });
+          pieces.push({ img, top, height: px(stair.end) - top, masks: [...carry, ...stair.here], marks });
           carry = stair.next;
           top = start;
           continue;
@@ -483,11 +539,11 @@ export async function pagesPdf(
           cut = top + quietRow(ctx, fullW, canvas.height) / SCALE;
         }
         cut = Math.min(px(cut), limit);
-        pieces.push({ img, top, height: cut - top, masks: carry });
+        pieces.push({ img, top, height: cut - top, masks: carry, marks });
         carry = [];
         top = cut;
       }
-      pieces.push({ img, top, height: height - top, masks: carry });
+      pieces.push({ img, top, height: height - top, masks: carry, marks });
 
       // Kurze Abschnitte hintereinander auf eine Seite, solange sie ganz passen
       const packable = !!pack && !section.matches(pack.alone);
@@ -503,6 +559,10 @@ export async function pagesPdf(
       }
     }
     await flush();
+    for (const { page, target, ...area } of links) {
+      const to = targets.get(target);
+      if (to) (pages[page]!.links ??= []).push({ ...area, ...to });
+    }
     onProgress?.(sections.length, sections.length);
     return placedImagesToPdf(pages, title);
   } finally {

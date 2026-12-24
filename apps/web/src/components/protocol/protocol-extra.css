@@ -120,10 +120,8 @@
   .print-only {
     display: grid;
   }
-  /* Eine Folie samt Kopfzeile passt auf eine Seite A4 quer (ca. 186 mm Höhe) */
+  /* Volle Breite (186 mm): zwei Folien samt Kopfzeile passen untereinander auf A4 hoch */
   .protocol-slide {
-    width: min(100%, calc(150mm * 16 / 9));
-    margin: 0 auto;
     background: #fff;
   }
   /* Keine leere Seite am Ende */

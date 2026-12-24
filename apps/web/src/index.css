@@ -825,10 +825,13 @@ a.pill:hover {
 /* Protokoll einer Kartenwand (Archiv und Freigabe) */
 .protocol-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
   gap: 12px;
+  align-items: start;
 }
 .protocol-group {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 12px 14px;
   border-radius: var(--radius);
   background: var(--surface-2);

@@ -21,6 +21,17 @@ export interface PlacedPage {
   y: number;
   w: number;
   h: number;
+  links?: PageLink[];
+}
+
+/** Anklickbare Fläche (Punkt, x/y von unten links), springt zur Stelle `top` auf Seite `page` (ab 0) */
+export interface PageLink {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  page: number;
+  top: number;
 }
 
 /** Je Folienbild eine Seite in Bildgröße: 4 Bildpunkte je PDF-Punkt (3840 px → 960 pt, wie ein normaler Folienexport) */
@@ -62,8 +73,15 @@ export function placedImagesToPdf(pages: PlacedPage[], title?: string): Blob {
     const { image } = page;
     const id = pageId(i);
     const content = `q ${pt(page.w)} 0 0 ${pt(page.h)} ${pt(page.x)} ${pt(page.y)} cm /Im0 Do Q`;
+    // Sprungmarken stehen direkt in der Seite – so bleibt es bei drei Objekten je Seite
+    const annots = (page.links ?? [])
+      .map(
+        (l) =>
+          `<< /Type /Annot /Subtype /Link /Rect [${pt(l.x)} ${pt(l.y)} ${pt(l.x + l.w)} ${pt(l.y + l.h)}] /Border [0 0 0] /Dest [${pageId(l.page)} 0 R /XYZ 0 ${pt(l.top)} null] >>`,
+      )
+      .join(' ');
     object(id, [
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(page.width)} ${pt(page.height)}] /Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(page.width)} ${pt(page.height)}] /Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R${annots ? ` /Annots [${annots}]` : ''} >>`,
     ]);
     object(id + 1, [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`]);
     object(id + 2, [

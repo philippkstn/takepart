@@ -133,8 +133,8 @@ export function PrintButton({ className = 'btn' }: { className?: string }) {
 /** Dateiname: „Fotoprotokoll – Titel – 15.12.2026.pdf“ */
 export const protocolFileName = (run: Pick<ProtocolData, 'title' | 'startedAt'>) => pdfFileName('Fotoprotokoll', run.title, run.startedAt);
 
-/** Deckblatt und Seiten mit Folie bleiben im PDF allein, kurze Übungen teilen sich Seiten */
-const PROTOCOL_PACK = { alone: '.protocol-cover, :has(.protocol-slide)' };
+/** Das Deckblatt bleibt im PDF allein; Folien (zwei je Seite) und kurze Übungen teilen sich Seiten */
+const PROTOCOL_PACK = { alone: '.protocol-cover' };
 
 /** PDF des Fotoprotokolls herunterladen (alle `.protocol > section`) */
 export function PdfButton({ run, className }: { run: Pick<ProtocolData, 'title' | 'startedAt'>; className?: string }) {
@@ -358,7 +358,9 @@ function Notes({ items }: { items: { id: number | string; text: string; meta?: s
           <span>{it.text}</span>
           {(it.meta || (it.votes ?? 0) > 0 || it.done) && (
             <span className="protocol-note-meta">
-              {[it.meta, (it.votes ?? 0) > 0 ? `${it.votes} Stimmen` : '', it.done ? 'beantwortet' : ''].filter(Boolean).join(' · ')}
+              {[it.meta, (it.votes ?? 0) > 0 ? `${it.votes} ${it.votes === 1 ? 'Stimme' : 'Stimmen'}` : '', it.done ? 'beantwortet' : '']
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           )}
         </li>

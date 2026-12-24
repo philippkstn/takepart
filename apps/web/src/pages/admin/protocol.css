@@ -1,5 +1,5 @@
 /*
- * Fotoprotokoll: ruhiges Dokument für Bildschirm und Druck (A4 quer). Karten als
+ * Fotoprotokoll: ruhiges Dokument für Bildschirm und Druck (A4 hoch). Karten als
  * Kärtchen mit feinem Rahmen, Gruppen und Felder als Spalten auf --surface-2.
  */
 .protocol {
@@ -31,8 +31,16 @@
 /* Grid-Spalten nie breiter als der Platz: sonst zieht ein langes Wort (z. B. groß in der
    Wortwolke) alle Seiten in die Breite und das Handy zeigt die Seite verkleinert/gezoomt */
 .protocol > *,
-.protocol-page > * {
+.protocol-cover > *,
+.protocol-page > *,
+.protocol-columns > *,
+.protocol-column > * {
   min-width: 0;
+}
+/* Lange Wörter (Titel, Karten) brechen um, statt aus der Seite oder Spalte zu ragen */
+.protocol-cover,
+.protocol-page {
+  overflow-wrap: anywhere;
 }
 .protocol-brand img {
   height: 48px;
@@ -73,10 +81,10 @@
 }
 .protocol-toc {
   margin: 0;
-  padding-left: 1.4em;
+  /* Platz für dreistellige Nummern: Sie stehen links vor dem Text und wären sonst im PDF abgeschnitten */
+  padding-left: 2.4em;
   display: grid;
   gap: 6px;
-  columns: 2;
 }
 .protocol-toc li {
   break-inside: avoid;
@@ -135,12 +143,12 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
   gap: 8px;
 }
 /* Breite Spalten (wenige Gruppen) legen ihre Karten nebeneinander, schmale untereinander */
 .protocol-column .protocol-notes {
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
 }
 .protocol-note {
   display: grid;
@@ -154,7 +162,7 @@
   font-size: 0.9rem;
   line-height: 1.35;
   break-inside: avoid;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .protocol-note-meta {
   font-size: 0.75rem;
@@ -191,11 +199,15 @@
   color: var(--ink-3);
   font-weight: 600;
 }
+/* Spalten bleiben mindestens so breit wie das längste Wort ihrer Überschrift */
+.protocol-table th {
+  overflow-wrap: normal;
+}
 .protocol-table tr {
   break-inside: avoid;
 }
 
-/* Handy: Die Seiten sind für A4 quer gedacht (große Innenabstände, hohes Deckblatt). Schmal
+/* Handy: Die Seiten haben große Innenabstände und ein hohes Deckblatt. Schmal
    bleibt davon nur so viel Rand, dass der Text die Breite nutzt. PDF (Messrahmen in Druckbreite)
    und Druck sind breiter und davon nicht betroffen. */
 @media (max-width: 640px) {
@@ -221,19 +233,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
-  .protocol-toc {
-    columns: 1;
-    padding-left: 1.3em;
-  }
   /* Spalten (auch fest gesetzte, z. B. je Kennzeichnung) untereinander – 3 × 106 px sind zu schmal */
   .protocol-columns,
   .protocol-columns.is-auto,
   .protocol-notes,
   .protocol-column .protocol-notes {
     grid-template-columns: minmax(0, 1fr) !important;
-  }
-  .protocol-note {
-    overflow-wrap: anywhere;
   }
   .protocol-column {
     padding: 10px;
@@ -259,7 +264,7 @@
 
 @media print {
   @page {
-    size: A4 landscape;
+    size: A4 portrait;
     margin: 12mm;
   }
   .no-print,
@@ -275,6 +280,10 @@
     gap: 0;
     font-size: 11pt;
   }
+  /* Hochformat: höchstens vier feste Spalten (Pinnwand, Felder) nebeneinander, weitere darunter */
+  .protocol-columns:not(.is-auto) {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)) !important;
+  }
   .protocol-cover,
   .protocol-page {
     border: 0;
@@ -284,23 +293,22 @@
   .protocol-cover {
     min-height: 0;
     break-after: page;
+    gap: 14px;
+  }
+  .protocol-facts {
+    grid-template-columns: 1.5fr 1.5fr 1fr 0.7fr;
+  }
+  .protocol-toc {
+    gap: 3px;
+    font-size: 0.9rem;
   }
   /* Kurze Übungen teilen sich eine Seite; was nicht mehr ganz passt, beginnt auf der
-     nächsten (zu lange werden trotzdem umbrochen). Folienseiten stehen allein. */
+     nächsten (zu lange werden trotzdem umbrochen). Folien stehen zu zweit untereinander. */
   .protocol-page {
     break-inside: avoid;
   }
   .protocol-page + .protocol-page {
     margin-top: 10mm;
-  }
-  .protocol-page.is-slide,
-  .protocol-page:has(.protocol-slide) {
-    break-before: page;
-    break-after: page;
-    margin-top: 0;
-  }
-  .protocol-page:has(.protocol-slide) + .protocol-page {
-    margin-top: 0;
   }
   /* Flächen und Rahmen auch beim Drucken zeigen */
   .protocol-column,
@@ -322,6 +330,9 @@
   font-size: 11pt;
   background: #fff;
 }
+.protocol.is-pdf .protocol-columns:not(.is-auto) {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)) !important;
+}
 .protocol.is-pdf > .protocol-cover,
 .protocol.is-pdf > .protocol-page {
   border: 0;
@@ -331,12 +342,18 @@
 }
 .protocol.is-pdf > .protocol-cover {
   min-height: 0;
+  gap: 14px;
+}
+.protocol.is-pdf .protocol-facts {
+  grid-template-columns: 1.5fr 1.5fr 1fr 0.7fr;
+}
+.protocol.is-pdf .protocol-toc {
+  gap: 3px;
+  font-size: 0.9rem;
 }
 .protocol.is-pdf .print-only {
   display: grid;
 }
 .protocol.is-pdf .protocol-slide {
-  width: min(100%, calc(150mm * 16 / 9));
-  margin: 0 auto;
   background: #fff;
 }

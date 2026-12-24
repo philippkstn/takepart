@@ -40,14 +40,18 @@
   line-height: 1.35;
 }
 
-/* Drucken / „Als PDF speichern“: eine Folie pro Seite, Querformat */
+/* Drucken / „Als PDF speichern“: A4 hoch, zwei Folien untereinander */
 @media print {
   @page {
-    size: A4 landscape;
+    size: A4 portrait;
     margin: 12mm;
   }
   .no-print {
     display: none !important;
+  }
+  html,
+  body {
+    background: #fff;
   }
   .handout {
     width: 100%;
@@ -55,10 +59,10 @@
   }
   .handout-slide {
     break-inside: avoid;
-    break-after: page;
   }
   .handout-slide img {
-    max-height: 180mm;
+    /* Auch zwei 4:3-Folien passen untereinander */
+    max-height: 118mm;
     width: auto;
     max-width: 100%;
     margin: 0 auto;
@@ -71,7 +75,7 @@
 
 /*
  * PDF-Download (`lib/pagePdf.ts`): dieselben Regeln wie beim Drucken, nur an `.handout.is-pdf`
- * (`@media print` greift dort nicht) – Änderungen oben hier mitziehen. Eine Folie je Seite.
+ * (`@media print` greift dort nicht) – Änderungen oben hier mitziehen. Zwei Folien je Seite.
  */
 .pdf-only {
   display: none;
@@ -91,7 +95,7 @@
   margin-bottom: 8px;
 }
 .handout.is-pdf .handout-slide img {
-  max-height: 680px;
+  max-height: 480px;
   width: auto;
   max-width: 100%;
   margin: 0 auto;
