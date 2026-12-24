@@ -49,7 +49,12 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
 
   const send = async (
     enabled: boolean,
-    { names = !withoutNames, slides = withSlides, files = withFiles, until = expiry }: Partial<{
+    {
+      names = !withoutNames,
+      slides = withSlides,
+      files = withFiles,
+      until = expiry,
+    }: Partial<{
       names: boolean;
       slides: boolean;
       files: boolean;
@@ -86,9 +91,10 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
       </h2>
       <p className="protocol-share-warning">
         Anders als die Freigabe der Folien enthält dieser Link alle Kartentexte, Freitexte, Fragen und Gruppen
-        {withoutNames ? '' : ' sowie die Namen in Gruppeneinteilung und Q&A'}
         {withSlides ? ', dazu alle Folien' : ''}
-        {withFiles ? ' und die freigegebenen Dateien' : ''}. Wer den Link hat, kann alles lesen – nur an Beteiligte weitergeben.
+        {withFiles ? (withSlides ? ' und die freigegebenen Dateien' : ', dazu die freigegebenen Dateien') : ''}
+        {withoutNames ? '' : ' sowie die Namen aller, die einen angegeben haben – an Beiträgen, Fragen, Gruppen und Aufgaben'}. Wer den Link
+        hat, kann alles lesen – nur an Beteiligte weitergeben.
       </p>
       <label className="row small">
         <input
@@ -100,7 +106,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
             if (protocol) void send(true, { names: !e.target.checked });
           }}
         />
-        Namen weglassen (Gruppeneinteilung nur mit Anzahl, Fragen ohne Namen)
+        Namen weglassen (Beiträge ohne Namen, Gruppen nur mit Anzahl)
       </label>
       <label className="row small">
         <input
@@ -200,8 +206,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
         </div>
       )}
       <p className="small muted no-print">
-        Mehrere Durchführungen in einem Link teilen:{' '}
-        <Link to={`/admin/protokolle?neu=${runId}`}>Sammel-Link anlegen</Link>
+        Mehrere Durchführungen in einem Link teilen: <Link to={`/admin/protokolle?neu=${runId}`}>Sammel-Link anlegen</Link>
       </p>
     </section>
   );

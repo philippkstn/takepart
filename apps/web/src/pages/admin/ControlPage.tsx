@@ -344,7 +344,7 @@ export default function ControlPage() {
       {keys.help && <PresenterKeysHelp onClose={keys.closeHelp} />}
       {endingRehearsal && <EndRehearsalDialog onClose={() => setEndingRehearsal(false)} onEnd={endRehearsal} />}
       {endOpen && <EndRunDialog ending={ending} onClose={() => !ending && setEndOpen(false)} onEnd={finish} />}
-      <header className="control-head">
+      <header className="control-head" ref={trackHeadHeight}>
         {/* Zurück in den Editor – mit der gerade gezeigten Folie ausgewählt */}
         <Link
           to={`/admin/p/${view.presentationId}${view.slide ? `?folie=${view.slide.id}` : ''}`}
@@ -1642,6 +1642,14 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
   );
 }
 
+/** Höhe der (umbrechenden) Kopfzeile für die Fenster darin – `--control-head-h` in moderation.css */
+function trackHeadHeight(head: HTMLElement | null) {
+  if (!head) return;
+  const observer = new ResizeObserver(() => head.style.setProperty('--control-head-h', `${head.offsetHeight}px`));
+  observer.observe(head);
+  return () => observer.disconnect();
+}
+
 /** Durchführung beenden – mit der Möglichkeit, Folien und Ergebnisse gleich freizugeben */
 function EndRunDialog({ ending, onClose, onEnd }: { ending: boolean; onClose: () => void; onEnd: (protocol: boolean) => void }) {
   const [protocol, setProtocol] = useState(true);
@@ -1666,10 +1674,10 @@ function EndRunDialog({ ending, onClose, onEnd }: { ending: boolean; onClose: ()
           </span>
         </label>
         <div className="actions">
-          <button className="btn btn-ghost" onClick={onClose} disabled={ending}>
+          <button className="btn btn-ghost" autoFocus onClick={onClose} disabled={ending}>
             Abbrechen
           </button>
-          <button className="btn btn-danger-solid" autoFocus onClick={() => onEnd(protocol)} disabled={ending}>
+          <button className="btn btn-danger-solid" onClick={() => onEnd(protocol)} disabled={ending}>
             <BusyIcon busy={ending}>
               <Square fill="currentColor" />
             </BusyIcon>{' '}

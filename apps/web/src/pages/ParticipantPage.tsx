@@ -1,5 +1,5 @@
 import type { ParticipantView } from '@slides/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LegalLinks } from '../components/LegalLinks.tsx';
 import { Link } from 'react-router';
 import { ParticipantActivity } from '../components/participant/Activities.tsx';
@@ -43,6 +43,24 @@ function mainWidth(view: ParticipantView): string {
 function activityKey(view: ParticipantView): string {
   if (view.slide?.type === 'image' && view.slide.config.asset && !view.leaderboard) return 'image';
   return `${view.slide?.id ?? 'none'}-${view.sentence?.round ?? 0}`;
+}
+
+/**
+ * Beim Wechsel der Folie oben beginnen – wer weit unten war, sähe die neue sonst mittendrin. Nur wenn
+ * sich die Folie wirklich ändert (nicht bei Antworten, Runden, Rangliste, Neuverbinden) und nicht
+ * zwischen Bildfolien: Die Ansicht bleibt dort stehen, das nächste Bild erscheint an derselben Stelle.
+ */
+function useScrollTopOnSlide(view: ParticipantView | null) {
+  const shown = useRef<{ id: number | null; image: boolean } | null>(null);
+  const id = view?.slide?.id ?? null;
+  const image = view ? activityKey(view) === 'image' : false;
+  const ready = !!view;
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const before = shown.current;
+    shown.current = { id, image };
+    if (before && before.id !== id && !(before.image && image)) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [ready, id, image]);
 }
 
 export default function ParticipantPage({ code }: { code: string }) {
@@ -117,6 +135,7 @@ export default function ParticipantPage({ code }: { code: string }) {
   const handoutUrl = ended.handoutUrl ?? view?.handoutUrl ?? null;
   const headerRef = useHeaderFit<HTMLElement>();
   usePreload(view?.preload ?? []);
+  useScrollTopOnSlide(view);
   // Tab-Titel = Präsentation, damit man den Tab unter vielen wiederfindet
   const runTitle = view?.run.title;
   useEffect(() => {

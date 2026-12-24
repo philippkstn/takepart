@@ -20,7 +20,7 @@ import {
 } from '@slides/shared';
 import { EyeOff, Plus } from 'lucide-react';
 import { LayoutGroup, motion } from 'motion/react';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { axisPosition, cardSections, cardsByGroup, itemsByCell, labelOf, shortName } from '../../lib/board.ts';
 import { startDrag, useDropZone } from '../../lib/dnd.ts';
 import { ScrollingResults } from '../../lib/autoScroll.tsx';
@@ -338,6 +338,114 @@ function Item({ itemKey, ctx, extra }: { itemKey: string; ctx: Ctx; extra?: Reac
   );
 }
 
+/** So viele Karten misst die Ablage auf der Bühne höchstens – mehr passen nie in eine Zeile */
+const TRAY_PROBE = 40;
+
+/**
+ * Ablage als einzeilige Leiste unter Feldern und Mindmap. Auf der Bühne stehen nur ganze Karten,
+ * der Rest als „+ n weitere“; im Steuerpult lassen sich alle erreichen (die Leiste scrollt).
+ */
+function Tray<T>({
+  ctx,
+  items,
+  render,
+  onDrop,
+  hint,
+  children,
+}: {
+  ctx: Ctx;
+  items: T[];
+  render: (item: T, ctx: Ctx) => ReactNode;
+  onDrop?: (key: string) => void;
+  hint?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <Zone className="board-tray" onDrop={onDrop} label="Ablage">
+      <span className="board-tray-label">
+        Ablage <span className="tabular">{items.length}</span>
+        {hint}
+      </span>
+      {ctx.onBoard ? (
+        <TrayScroll>{items.map((item) => render(item, ctx))}</TrayScroll>
+      ) : (
+        <TrayFit ctx={ctx} items={items} render={render} />
+      )}
+      {children}
+    </Zone>
+  );
+}
+
+/** Steuerpult: alle Karten, waagerecht scrollbar – auch mit einem Mausrad, das nur senkrecht dreht */
+function TrayScroll({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const before = el.scrollLeft;
+      // Firefox meldet Zeilen statt Pixel
+      el.scrollLeft += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      // Am Ende der Leiste scrollt wieder die Seite
+      if (el.scrollLeft !== before) e.preventDefault();
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
+  return (
+    <motion.ul ref={ref} layoutScroll className="board-tray-items is-scroll">
+      {children}
+    </motion.ul>
+  );
+}
+
+/**
+ * Bühne: so viele ganze Karten, wie in die Zeile passen. Gemessen wird an einer unsichtbaren
+ * Probe-Zeile – die übrigen Karten stehen gar nicht erst im Bild und gleiten beim Einordnen
+ * nicht von einem Platz los, den niemand gesehen hat.
+ */
+function TrayFit<T>({ ctx, items, render }: { ctx: Ctx; items: T[]; render: (item: T, ctx: Ctx) => ReactNode }) {
+  const list = useRef<HTMLUListElement>(null);
+  const probe = useRef<HTMLUListElement>(null);
+  const [fits, setFits] = useState(TRAY_PROBE);
+  const total = items.length;
+  useLayoutEffect(() => {
+    const el = list.current;
+    const row = probe.current;
+    if (!el || !row) return;
+    const fit = () => {
+      const width = el.getBoundingClientRect().width;
+      const start = row.getBoundingClientRect().left;
+      const ends = [...row.children].map((c) => c.getBoundingClientRect().right - start);
+      // Letztes Element der Probe ist „+ n weitere“, davor der Abstand der Zeile
+      const last = ends.pop() ?? 0;
+      const more = last - (ends.at(-1) ?? 0);
+      const all = ends.length === total && (ends.at(-1) ?? 0) <= width + 0.5;
+      setFits(all ? total : ends.filter((end) => end + more <= width + 0.5).length);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    observer.observe(row);
+    return () => observer.disconnect();
+  });
+  const shown = Math.min(fits, total);
+  const still: Ctx = { ...ctx, move: false };
+  return (
+    <>
+      <ul ref={list} className="board-tray-items">
+        {items.slice(0, shown).map((item) => render(item, ctx))}
+        {shown < total && <li className="board-more tabular">+ {total - shown} weitere</li>}
+      </ul>
+      <ul ref={probe} className="board-tray-items is-probe" aria-hidden>
+        {items.slice(0, TRAY_PROBE).map((item) => render(item, still))}
+        <li className="board-more tabular">+ {total} weitere</li>
+      </ul>
+    </>
+  );
+}
+
 function Waiting({ children }: { children: ReactNode }) {
   return (
     <div className="stage-waiting">
@@ -506,13 +614,12 @@ function Mindmap({ ctx }: { ctx: Ctx }) {
         })}
       </div>
       {showUnsorted && (unsorted.length > 0 || onBoard) && (
-        <Zone className="board-tray" onDrop={onBoard && assign(null)} label="Ablage">
-          <span className="board-tray-label">Ablage</span>
-          <ul className="board-tray-items">
-            {unsorted.map((p) => (
-              <Card key={p.id} post={p} ctx={ctx} tag={false} />
-            ))}
-          </ul>
+        <Tray
+          ctx={ctx}
+          items={unsorted}
+          render={(p, c) => <Card key={p.id} post={p} ctx={c} tag={false} />}
+          onDrop={onBoard && assign(null)}
+        >
           {onBoard && (
             <Zone
               className="board-tray-new"
@@ -528,7 +635,7 @@ function Mindmap({ ctx }: { ctx: Ctx }) {
               <Plus /> Neue Gruppe
             </Zone>
           )}
-        </Zone>
+        </Tray>
       )}
     </div>
   );
@@ -575,16 +682,13 @@ function Place({ ctx }: { ctx: Ctx }) {
         {config.xLabel && <span className="place-axis-x">{config.xLabel}</span>}
       </div>
       {showUnplaced && (
-        <Zone className="board-tray" onDrop={onBoard && place(null, null)} label="Ablage">
-          <span className="board-tray-label">
-            Ablage {onBoard && !config.showUnsorted && <span className="board-hint">nur im Steuerpult</span>}
-          </span>
-          <ul className="board-tray-items">
-            {unplaced.map((key) => (
-              <Item key={key} itemKey={key} ctx={ctx} />
-            ))}
-          </ul>
-        </Zone>
+        <Tray
+          ctx={ctx}
+          items={unplaced}
+          render={(key, c) => <Item key={key} itemKey={key} ctx={c} />}
+          onDrop={onBoard && place(null, null)}
+          hint={onBoard && !config.showUnsorted && <span className="board-hint">nur im Steuerpult</span>}
+        />
       )}
     </div>
   );

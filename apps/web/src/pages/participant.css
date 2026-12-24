@@ -45,6 +45,17 @@
   align-content: start;
   gap: 18px;
 }
+/*
+ * Lange Wörter und Links brechen um, statt die Seite zu verbreitern. `break-word` genügt nicht: Im Grid
+ * zählt dann weiter das ganze Wort als Mindestbreite. Kurze Beschriftungen brechen nie mitten im Wort.
+ */
+.p-main,
+.sheet {
+  overflow-wrap: anywhere;
+}
+.p-main :is(.pill, .scale-buttons, .board-rate-row .segmented) {
+  overflow-wrap: normal;
+}
 /* Hülle der Folien-Ansicht: ohne eigenes Layout, nur zum Verstecken während der Pause */
 .p-activity {
   display: contents;
@@ -342,7 +353,7 @@
 
 .p-question {
   font-size: 1.45rem;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .p-question.is-long {
   font-size: 1.2rem;
@@ -358,7 +369,7 @@
   line-height: 1.45;
   color: var(--ink-2);
   white-space: pre-wrap;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 /* Kennzeile mit kleinem Knopf rechts daneben (Hilfe bei Aufgaben) */
 .p-question-head {
@@ -560,7 +571,8 @@
 }
 .name-taken-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Schmale Handys: untereinander, sonst wäre der zweite Knopf angeschnitten */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   gap: 8px;
 }
 .name-taken-actions > :only-child {
@@ -599,7 +611,7 @@
   gap: 4px;
 }
 .post-text {
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 .post-meta {
@@ -680,7 +692,7 @@
   font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.3;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .sentence-text .gap {
   display: inline-block;
@@ -818,7 +830,7 @@
 .board-group-name {
   flex: 1;
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 button.board-group-name {
   border: 0;
@@ -846,6 +858,12 @@ button.board-group-name:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+/* Gruppennamen als Knöpfe und Pillen dürfen umbrechen */
+.board-targets .btn,
+.post-meta .pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .board-edit {
   flex-wrap: nowrap;
@@ -1023,7 +1041,7 @@ button.board-group-name:hover {
   min-width: 0;
   /* Abstand als Rand, nicht als Innenabstand – sonst schaut beim Kürzen eine halbe Zeile hervor */
   margin: 10px 4px;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .board-place-item {
   flex-wrap: wrap;
@@ -1267,6 +1285,14 @@ button.board-group-name:hover {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
+  }
+  /* Lange Themen umbrechen; die Spalten daneben behalten ganze Wörter */
+  .board-table-desktop {
+    overflow-wrap: break-word;
+  }
+  .board-table-desktop td:nth-child(2) {
+    min-width: 12em;
+    overflow-wrap: anywhere;
   }
   .board-table-desktop th {
     text-align: left;

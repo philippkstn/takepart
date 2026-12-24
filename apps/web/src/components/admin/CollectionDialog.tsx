@@ -174,13 +174,14 @@ export function CollectionDialog({
         <div className="stack-s">
           <p className="protocol-share-warning small">
             Der Link enthält alle Kartentexte, Freitexte, Fragen und Gruppen der gewählten Durchführungen
-            {draft.withoutNames ? '' : ' sowie die Namen in Gruppeneinteilung und Q&A'}
             {draft.slides ? ', dazu alle Folien' : ''}
-            {draft.files ? ' und die freigegebenen Dateien' : ''}. Wer den Link hat, kann alles lesen – nur an Beteiligte weitergeben.
+            {draft.files ? (draft.slides ? ' und die freigegebenen Dateien' : ', dazu die freigegebenen Dateien') : ''}
+            {draft.withoutNames ? '' : ' sowie die Namen aller, die einen angegeben haben – an Beiträgen, Fragen, Gruppen und Aufgaben'}.
+            Wer den Link hat, kann alles lesen – nur an Beteiligte weitergeben.
           </p>
           <label className="row small">
             <input type="checkbox" checked={draft.withoutNames} onChange={(e) => set({ withoutNames: e.target.checked })} />
-            Namen weglassen
+            <span className="grow">Namen weglassen (Beiträge ohne Namen, Gruppen nur mit Anzahl)</span>
           </label>
           <label className="row small">
             <input type="checkbox" checked={draft.slides} onChange={(e) => set({ slides: e.target.checked })} />

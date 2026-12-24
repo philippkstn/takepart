@@ -80,7 +80,7 @@ export function SignalButton({
               </button>
             </div>
             <p className="small muted">
-              Nur die Moderation sieht, wie viele ein Zeichen geben – ohne Namen. Es erlischt nach drei Minuten.
+              Nur die Moderation sieht dein Zeichen – mit Namen, falls du einen angegeben hast. Es erlischt nach drei Minuten.
             </p>
             <div className="signal-list">
               {SIGNAL_KINDS.map((kind) => {

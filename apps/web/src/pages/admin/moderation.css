@@ -58,7 +58,10 @@
   top: calc(100% + 6px);
   z-index: 40;
   width: min(400px, calc(100vw - 32px));
-  max-height: min(70vh, 560px);
+  /* Nie unter den unteren Bildschirmrand: Höhe der Kopfzeile misst ControlPage (--control-head-h) */
+  --panel-room: calc(100dvh - var(--control-head-h, 64px) - 16px);
+  --panel-max: min(70vh, 560px, var(--panel-room));
+  max-height: var(--panel-max);
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: 10px;
@@ -121,7 +124,7 @@
 .presence-panel .participant-list {
   grid-row: 1 / -1;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
-  max-height: calc(min(70vh, 560px) - 24px);
+  max-height: calc(var(--panel-max) - 26px);
 }
 .participant-list:not(.is-compact) .presence-list {
   max-height: 360px;
@@ -201,7 +204,7 @@
 /* Eingang: Parkplatz und jederzeit offene Fragen */
 .inbox-panel {
   width: min(460px, calc(100vw - 32px));
-  max-height: min(75vh, 680px);
+  --panel-max: min(75vh, 680px, var(--panel-room));
   grid-template-rows: auto minmax(0, 1fr);
 }
 .inbox-panel > p:only-child,
@@ -271,4 +274,24 @@
   white-space: nowrap;
   padding-inline: 8px;
   gap: 5px;
+}
+
+/* Bricht die Kopfzeile um, kann der Zähler ganz links stehen – Fenster unter der ganzen Kopfzeile statt am Zähler */
+@media (max-width: 1199px) {
+  .presence-panel {
+    position: fixed;
+    top: calc(var(--control-head-h, 64px) + 6px);
+    right: 16px;
+  }
+}
+/* Handy: volle Breite, unten bleibt die feste Zurück/Weiter-Leiste frei */
+@media (max-width: 760px) {
+  .presence-panel {
+    left: 16px;
+    width: auto;
+    --panel-room: calc(100dvh - var(--control-head-h, 64px) - 92px - env(safe-area-inset-bottom));
+  }
+  .presence-panel .participant-filters {
+    flex-wrap: wrap;
+  }
 }

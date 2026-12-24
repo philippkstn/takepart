@@ -234,6 +234,7 @@
 
 /* Ablage als Leiste unter Mindmap und Zuordnung */
 .board-tray {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.6em;
@@ -262,6 +263,39 @@
 .board-tray-items .board-card {
   max-width: 14em;
   flex-shrink: 0;
+}
+/* Steuerpult: alle Karten erreichbar. Leiste sichtbar halten (macOS blendet sie sonst aus);
+   mit dem Finger seitlich scrollen, nach oben ziehen ordnet ein */
+.board-tray-items.is-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.board-tray-items.is-scroll .board-card {
+  touch-action: pan-x;
+}
+.board-tray-items.is-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.board-tray-items.is-scroll::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background: var(--border-strong) content-box;
+}
+/* Bühne: misst, wie viele Karten in die Zeile passen */
+.board-tray-items.is-probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Auf der ersten Textzeile der Karten daneben (deren Innenabstand und Zeilenhöhe in 0.68em) */
+.board-tray-items .board-more {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding-top: calc(0.3em * 0.68 / 0.75 + 1px);
+  line-height: calc(1.25em * 0.68 / 0.75);
 }
 .board-tray-new {
   display: inline-flex;
@@ -578,13 +612,18 @@
   --clamp: 6;
 }
 .board-tray {
+  /* Keine feste Höhe: Name oder Kennzeichnungen unter dem Text würden sonst unten abgeschnitten */
   --clamp: 2;
-  max-height: 4.4em;
   /* „Ablage“ steht auf der ersten Textzeile der Karten, nicht an ihrer Oberkante */
   align-items: baseline;
 }
 .board-tray .board-card {
   max-width: 13em;
+}
+/* Gruppen breiter: Anzahl und Kennzeichnungen in einer Zeile statt untereinander – die Leiste bleibt
+   flach, die Felder behalten ihren Platz */
+.board-tray .board-card.is-group {
+  max-width: 20em;
 }
 .mindmap-node {
   --clamp: 3;

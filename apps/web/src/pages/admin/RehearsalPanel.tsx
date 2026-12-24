@@ -222,14 +222,14 @@ export function EndRehearsalDialog({ onClose, onEnd }: { onClose: () => void; on
           Probeläufe erscheinen nicht als Durchführung im Archiv. Behältst du ihn, findest du ihn im Editor unter „Probeläufe“.
         </p>
         <div className="actions">
-          <button className="btn btn-ghost actions-start" onClick={onClose}>
+          <button className="btn btn-ghost actions-start" autoFocus onClick={onClose}>
             Abbrechen
           </button>
           {/* Kurz, damit alle drei Knöpfe in eine Zeile passen – „beenden“ steht im Titel */}
           <button className="btn" onClick={() => onEnd(false)}>
             Behalten
           </button>
-          <button className="btn btn-danger-solid" autoFocus onClick={() => onEnd(true)}>
+          <button className="btn btn-danger-solid" onClick={() => onEnd(true)}>
             <Trash2 /> Löschen
           </button>
         </div>
