@@ -27,7 +27,7 @@ const STEPS: { id: GuideSceneId; title: string; text: string }[] = [
   {
     id: 'share',
     title: 'Teile die Ergebnisse',
-    text: 'Nach dem Ende steht das Fotoprotokoll bereit: als Link für deine Teilnehmenden oder als PDF. Du findest es über das Teilen-Symbol neben der Präsentation.',
+    text: 'Nach dem Ende steht das Fotoprotokoll bereit: als Link für deine Teilnehmenden oder als PDF. Du findest es im Menü „…“ neben der Präsentation.',
   },
 ];
 

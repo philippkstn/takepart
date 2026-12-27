@@ -430,17 +430,6 @@ function PresentationList({ accountId }: { accountId: number }) {
                     {start.isPending && start.variables === p.id ? 'Starte …' : 'Live starten'}
                   </button>
                 )}
-                {/* Direkt sichtbar, sobald es etwas zu teilen gibt (die laufende zählt nicht) */}
-                {can(p.role, 'host') && p.runs - (p.liveRun ? 1 : 0) > 0 && (
-                  <button
-                    className="icon-btn"
-                    aria-label={`Fotoprotokoll von „${p.title}“ teilen`}
-                    title="Fotoprotokoll teilen"
-                    onClick={() => setSharing(p.id)}
-                  >
-                    <Share2 />
-                  </button>
-                )}
                 {/* Alles Weitere im „…“-Menü – die Liste bleibt schlank (Probelauf nur im Editor) */}
                 <button
                   className="icon-btn"
