@@ -209,7 +209,7 @@ export function fileRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
     async (request, reply) => {
       const header = request.headers[PARTICIPANT_HEADER];
       const p = await participantByToken(db, typeof header === 'string' ? header : undefined);
-      if (!p) return reply.code(401).send({ error: 'Bitte erneut beitreten – die Sitzung ist abgelaufen' });
+      if (!p) return reply.code(401).send({ error: 'Bitte erneut beitreten, die Sitzung ist abgelaufen' });
       const parsed = z.object({ slideId: z.number().int().positive(), item: z.string().max(40) }).safeParse(request.body);
       if (!parsed.success) return reply.code(400).send({ error: 'Ungültige Meldung' });
       const { slideId, item } = parsed.data;
@@ -272,7 +272,7 @@ export function fileRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
       const used = await one<{ total: number | null }>(db, 'SELECT SUM(size) AS total FROM files WHERE presentation_id = ?', [id]);
       if (Number(used?.total ?? 0) + data.length > MAX_PRESENTATION_FILE_BYTES) {
         return reply.code(413).send({
-          error: `Zusammen höchstens ${mb(MAX_PRESENTATION_FILE_BYTES)} Dateien je Präsentation – bitte nicht mehr benötigte entfernen.`,
+          error: `Zusammen höchstens ${mb(MAX_PRESENTATION_FILE_BYTES)} Dateien je Präsentation, bitte nicht mehr benötigte entfernen.`,
         });
       }
       const publicId = newPublicId();

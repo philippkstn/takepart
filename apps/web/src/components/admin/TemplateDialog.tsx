@@ -63,7 +63,7 @@ export function TemplateDialog({
             <X />
           </button>
         </div>
-        <p className="small muted">Ein fertiger Ablauf mit Notizen und Zeitplan – danach lässt sich alles ändern.</p>
+        <p className="small muted">Ein fertiger Ablauf mit Notizen und Zeitplan. Danach lässt sich alles ändern.</p>
         {GROUPED.map((group, g) => (
           <fieldset key={group.title} className="template-list">
             <legend className="label">{group.title}</legend>

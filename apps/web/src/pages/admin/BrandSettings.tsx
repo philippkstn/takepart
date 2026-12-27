@@ -28,7 +28,7 @@ function colorHints(accent: string, chart: string): string[] {
   if (!valid(accent) || !valid(chart)) return hints;
   if (contrast(chart, '#ffffff') < 3) hints.push('Diagrammfarbe ist auf hellem Hintergrund schwach (Kontrast unter 3:1).');
   if (contrast(chart, '#1b1b1e') < 3) hints.push('Diagrammfarbe ist auf dunklem Hintergrund schwach (Kontrast unter 3:1).');
-  if (isRed(chart)) hints.push('Rot als Diagrammfarbe wirkt schnell wie „schlecht“ – für Balken besser eine Zweitfarbe nehmen.');
+  if (isRed(chart)) hints.push('Rot als Diagrammfarbe wirkt schnell wie „schlecht“. Für Balken besser eine Zweitfarbe nehmen.');
   return hints;
 }
 

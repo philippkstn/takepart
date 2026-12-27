@@ -144,7 +144,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         type: 'wordcloud',
         config: { question: 'Mit welchem Wort kommst du heute an?', maxWords: 1 },
         notes:
-          'Kurz warten, bis die ersten Begriffe da sind, dann zwei oder drei große Wörter aufgreifen – und ruhig auch ein kleines, ungewöhnliches. Nicht bewerten, nur wahrnehmen.',
+          'Kurz warten, bis die ersten Begriffe da sind, dann zwei oder drei große Wörter aufgreifen und ruhig auch ein kleines, ungewöhnliches. Nicht bewerten, nur wahrnehmen.',
         schedule: { plannedMinutes: 3 },
       },
     ],
@@ -152,7 +152,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
   {
     id: 'expectations',
     name: 'Erwartungsrunde',
-    description: 'Kartenwand: Was muss heute passieren? Einordnen, was heute drin ist – die Feedbackrunde zeigt die Karten am Ende wieder',
+    description: 'Kartenwand: Was muss heute passieren? Einordnen, was heute drin ist. Die Feedbackrunde zeigt die Karten am Ende wieder.',
     board: EXPECTATIONS_BOARD,
     slides: (board) => [
       {
@@ -179,7 +179,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           rights: 'host',
         },
         notes:
-          'Die Moderation ordnet die Karten ein und sagt dazu, warum. Ehrlich benennen, was heute nicht drin ist – das entlastet mehr als ein vages „schauen wir mal“.',
+          'Die Moderation ordnet die Karten ein und sagt dazu, warum. Ehrlich benennen, was heute nicht drin ist. Das entlastet mehr als ein vages „schauen wir mal“.',
         schedule: { plannedMinutes: 5 },
       },
     ],
@@ -201,7 +201,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           startHidden: true,
         },
         notes:
-          'Erst still schreiben – die Karten bleiben auf dem Beamer verborgen, damit niemand abschreibt. Dann aufdecken und reihum vorlesen lassen: nur Verständnisfragen, noch keine Lösungen.',
+          'Erst still schreiben. Die Karten bleiben auf dem Beamer verborgen, damit niemand abschreibt. Dann aufdecken und reihum vorlesen lassen: nur Verständnisfragen, noch keine Lösungen.',
         schedule: {
           phases: [
             { label: 'Still schreiben', minutes: 7 },
@@ -221,7 +221,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         type: 'board',
         config: { board, mode: 'dots', prompt: 'Wo wäre der Nutzen am größten, wenn das Hindernis weg wäre?', dots: 3, targets: 'cards' },
         notes:
-          'Drei Klebepunkte pro Person auf einzelne Hindernisse, auch mehrere auf dasselbe. Die Karten stehen nach Themen gruppiert, jedes Thema zeigt die Summe. Im Editor auf „Gruppen“ umstellbar – dann auch Bewerten und Tabelle umstellen.',
+          'Drei Klebepunkte pro Person auf einzelne Hindernisse, auch mehrere auf dasselbe. Die Karten stehen nach Themen gruppiert, jedes Thema zeigt die Summe. Im Editor auf „Gruppen“ umstellbar, dann auch Bewerten und Tabelle umstellen.',
         schedule: { plannedMinutes: 4 },
       },
       {
@@ -262,7 +262,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           groupSize: 2,
         },
         notes:
-          'Rollen im Editor an die Gruppe anpassen. Paare mit gemischten Rollen sind voreingestellt, im Steuerpult nur noch einteilen – bei ungerader Zahl entsteht ein Dreierteam. Die Paare gehen in Breakout-Räume. Der Phasen-Countdown startet erst auf der Sammel-Folie.',
+          'Rollen im Editor an die Gruppe anpassen. Paare mit gemischten Rollen sind voreingestellt, im Steuerpult nur noch einteilen. Bei ungerader Zahl entsteht ein Dreierteam. Die Paare gehen in Breakout-Räume. Der Phasen-Countdown startet erst auf der Sammel-Folie.',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -271,13 +271,13 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           board,
           mode: 'collect',
           prompt: 'Was hindert uns heute?',
-          task: 'Im Zweiergespräch – A fragt, B erzählt:\n• Was hindert uns heute daran, erfolgreicher zu sein?\n• Was hindert dich persönlich in deiner täglichen Arbeit?\n• Und was noch? Was steckt dahinter?\nDanach schreibt B eigene Karten: ein Hindernis pro Karte, Nutzen S–XL wählen.',
+          task: 'Im Zweiergespräch fragt A, B erzählt:\n• Was hindert uns heute daran, erfolgreicher zu sein?\n• Was hindert dich persönlich in deiner täglichen Arbeit?\n• Und was noch? Was steckt dahinter?\nDanach schreibt B eigene Karten: ein Hindernis pro Karte, Nutzen S–XL wählen.',
           maxCards: 5,
           tags: ['S', 'M', 'L', 'XL'],
           startHidden: true,
         },
         notes:
-          'Der Phasen-Countdown (Interview, Karten schreiben, Nutzen schätzen – zwei Runden) startet beim Öffnen dieser Folie und erscheint bei allen Teilnehmenden. Die Ergebnisse bleiben auf dem Beamer verborgen, bis du sie aufdeckst. Wer erzählt, schreibt danach seine eigenen Karten (höchstens fünf, je 300 Zeichen).',
+          'Der Phasen-Countdown (Interview, Karten schreiben, Nutzen schätzen; zwei Runden) startet beim Öffnen dieser Folie und erscheint bei allen Teilnehmenden. Die Ergebnisse bleiben auf dem Beamer verborgen, bis du sie aufdeckst. Wer erzählt, schreibt danach seine eigenen Karten (höchstens fünf, je 300 Zeichen).',
         schedule: { phases: PAIR_INTERVIEW_PHASES, autoCountdown: true },
       },
       {
@@ -290,14 +290,14 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           anytime: true,
         },
         notes:
-          'Der Parkplatz nimmt während des ganzen Workshops Karten an – von jeder Folie aus. Kurz zeigen und am Ende gemeinsam durchgehen.',
+          'Der Parkplatz nimmt während des ganzen Workshops Karten an, von jeder Folie aus. Kurz zeigen und am Ende gemeinsam durchgehen.',
         schedule: { plannedMinutes: 1 },
       },
       {
         type: 'board',
         config: { board, mode: 'cluster', prompt: 'Ähnliche Hindernisse zu Themen bündeln', rights: 'own', showUnsorted: true },
         notes:
-          'Jede Person ordnet ihre eigenen Karten selbst einem Thema zu oder legt ein neues an – reihum, während sie vorliest. Die Moderation hilft und benennt die Themen; im Steuerpult lassen sich die Rechte jederzeit auf „Nur Moderation“ umschalten.',
+          'Jede Person ordnet ihre eigenen Karten selbst einem Thema zu oder legt ein neues an, reihum, während sie vorliest. Die Moderation hilft und benennt die Themen; im Steuerpult lassen sich die Rechte jederzeit auf „Nur Moderation“ umschalten.',
         schedule: { plannedMinutes: 20 },
       },
       {
@@ -359,7 +359,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           perTeam: true,
         },
         notes:
-          'Aufgabe im Editor konkret formulieren. Der Countdown startet beim Öffnen der Folie und erscheint bei allen Teilnehmenden. Fertige Gruppen melden sich selbst; der „Sammelruf“ im Steuerpult holt alle zurück. Danach stellt jede Gruppe ihre Karten vor – die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
+          'Aufgabe im Editor konkret formulieren. Der Countdown startet beim Öffnen der Folie und erscheint bei allen Teilnehmenden. Fertige Gruppen melden sich selbst; der „Sammelruf“ im Steuerpult holt alle zurück. Danach stellt jede Gruppe ihre Karten vor. Die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
         schedule: {
           phases: [
             { label: 'In der Gruppe arbeiten', minutes: 15 },
@@ -395,7 +395,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           ],
         },
         notes:
-          'Beschreibung, Unteraufgaben und ggf. „Aufgabe je Gruppe“ im Editor anpassen, Dateien anhängen. Die Phasen starten beim Öffnen der Folie, die laufende Unteraufgabe ist überall hervorgehoben. Teilnehmende haken auf ihrem Gerät ab – Beamer und Steuerpult zeigen, wer fertig ist.',
+          'Beschreibung, Unteraufgaben und ggf. „Aufgabe je Gruppe“ im Editor anpassen, Dateien anhängen. Die Phasen starten beim Öffnen der Folie, die laufende Unteraufgabe ist überall hervorgehoben. Teilnehmende haken auf ihrem Gerät ab. Beamer und Steuerpult zeigen, wer fertig ist.',
         schedule: { autoCountdown: true },
       },
       {
@@ -408,7 +408,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           maxCards: 6,
           perTeam: true,
         },
-        notes: 'Jede Gruppe stellt ihre Karten vor – die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
+        notes: 'Jede Gruppe stellt ihre Karten vor. Die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
         schedule: { phases: [{ label: 'Ergebnisse vorstellen', minutes: 10 }] },
       },
     ],
@@ -416,19 +416,19 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
   {
     id: 'think-pair-share',
     name: 'Think-Pair-Share',
-    description: 'Erst allein überlegen, dann zu zweit austauschen, dann im Plenum teilen – mit Paaren und Phasen',
+    description: 'Erst allein überlegen, dann zu zweit austauschen, dann im Plenum teilen, mit Paaren und Phasen',
     slides: () => [
       {
         type: 'teams',
         config: { title: 'Paare bilden', groupSize: 2 },
         notes:
-          'Alle geben ihren Namen ein, dann im Steuerpult in Paare einteilen – bei ungerader Zahl entsteht eine Dreiergruppe. Im Raum genügt auch „mit der Nachbarin, dem Nachbarn“.',
+          'Alle geben ihren Namen ein, dann im Steuerpult in Paare einteilen. Bei ungerader Zahl entsteht eine Dreiergruppe. Im Raum genügt auch „mit der Nachbarin, dem Nachbarn“.',
         schedule: { plannedMinutes: 2 },
       },
       {
         type: 'tasks',
         config: {
-          title: 'Think – Pair – Share',
+          title: 'Think-Pair-Share',
           body: 'Wie könnten wir …? Erst jede Person für sich, dann zu zweit, zum Schluss teilen wir im Plenum.',
           steps: [
             { label: 'Think: allein überlegen und Stichpunkte notieren', minutes: 3 },
@@ -438,7 +438,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           checkable: false,
         },
         notes:
-          'Frage in der Beschreibung konkret formulieren. Die Phasen starten beim Öffnen der Folie, Handys vibrieren bei jedem Wechsel. Im Share-Teil nur einige Paare reihum vorstellen lassen – die Zufallsauswahl im Steuerpult hilft.',
+          'Frage in der Beschreibung konkret formulieren. Die Phasen starten beim Öffnen der Folie, Handys vibrieren bei jedem Wechsel. Im Share-Teil nur einige Paare reihum vorstellen lassen. Die Zufallsauswahl im Steuerpult hilft.',
         schedule: { autoCountdown: true },
       },
     ],
@@ -452,7 +452,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
       {
         type: 'teams',
         config: { title: 'Gruppen bilden', groupSize: 4 },
-        notes: 'Alle geben ihren Namen ein, dann im Steuerpult in Vierergruppen einteilen – vier Rollen, vier Personen.',
+        notes: 'Alle geben ihren Namen ein, dann im Steuerpult in Vierergruppen einteilen: vier Rollen, vier Personen.',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -484,7 +484,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           perTeam: true,
         },
         notes:
-          'Danach stellt jede Gruppe ihren Fall und ihre Lösung vor – die Präsentations-Rolle spricht. Die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
+          'Danach stellt jede Gruppe ihren Fall und ihre Lösung vor. Die Präsentations-Rolle spricht. Die Herkunft steht als „G1“, „G2“ … an jeder Karte.',
         schedule: {
           phases: [
             { label: 'Lösung festhalten', minutes: 5 },
@@ -497,14 +497,14 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
   {
     id: 'stations',
     name: 'Stationen / World Café',
-    description: 'Gruppen wandern von Station zu Station, jede Runde eine neue Frage – danach sammeln alle ihre Erkenntnisse',
+    description: 'Gruppen wandern von Station zu Station, jede Runde eine neue Frage, danach sammeln alle ihre Erkenntnisse',
     board: 'Stationen',
     slides: (board) => [
       {
         type: 'teams',
         config: { title: 'Gruppen für die Stationen', splitBy: 'count', groupCount: 3 },
         notes:
-          'Alle geben ihren Namen ein, dann im Steuerpult einteilen – voreingestellt sind drei Gruppen, so viele wie Stationen (im Editor änderbar). Jede Station bekommt einen Tisch oder ein Flipchart, online einen eigenen Breakout-Raum.',
+          'Alle geben ihren Namen ein, dann im Steuerpult einteilen. Voreingestellt sind drei Gruppen, so viele wie Stationen (im Editor änderbar). Jede Station bekommt einen Tisch oder ein Flipchart, online einen eigenen Breakout-Raum.',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -522,7 +522,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           checkable: false,
         },
         notes:
-          'Fragen der Stationen unter „Aufgabe je Gruppe“ anpassen – genauso viele Runden wie Stationen. Jede Gruppe sieht auf ihren Geräten, wo sie gerade dran ist; mit jeder Phase wechselt die Station. Optional bleibt je Station eine Person als Gastgeberin und fasst für die nächste Gruppe zusammen.',
+          'Fragen der Stationen unter „Aufgabe je Gruppe“ anpassen, genauso viele Runden wie Stationen. Jede Gruppe sieht auf ihren Geräten, wo sie gerade dran ist; mit jeder Phase wechselt die Station. Optional bleibt je Station eine Person als Gastgeberin und fasst für die nächste Gruppe zusammen.',
         schedule: { autoCountdown: true },
       },
       {
@@ -542,13 +542,13 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
   {
     id: 'reflection',
     name: 'Einzelreflexion',
-    description: 'Jede Person beantwortet still für sich ein paar Leitfragen und hakt sie ab – ohne Gruppen',
+    description: 'Jede Person beantwortet still für sich ein paar Leitfragen und hakt sie ab, ohne Gruppen',
     slides: () => [
       {
         type: 'tasks',
         config: {
           title: 'Einzelreflexion',
-          body: 'Nimm dir ein paar Minuten für dich und schreib deine Gedanken auf – auf Papier oder in dein Notizbuch. Niemand sammelt sie ein.',
+          body: 'Nimm dir ein paar Minuten für dich und schreib deine Gedanken auf, auf Papier oder in dein Notizbuch. Niemand sammelt sie ein.',
           steps: [
             { label: 'Was habe ich heute gelernt?', minutes: 3 },
             { label: 'Was hat mich überrascht?', minutes: 2 },
@@ -557,7 +557,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           groups: false,
         },
         notes:
-          'Ruhe lassen, nicht kommentieren. Die Antworten bleiben bei den Teilnehmenden – das Abhaken zeigt nur, wer schon durch ist. Danach können zwei, drei Freiwillige einen Gedanken teilen.',
+          'Ruhe lassen, nicht kommentieren. Die Antworten bleiben bei den Teilnehmenden. Das Abhaken zeigt nur, wer schon durch ist. Danach können zwei, drei Freiwillige einen Gedanken teilen.',
         schedule: { autoCountdown: true },
       },
     ],
@@ -565,7 +565,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
   {
     id: 'self-study',
     name: 'Selbstlernphase',
-    description: 'Unterlagen im eigenen Tempo durcharbeiten und abhaken, was erledigt ist – auch als Hausaufgabe',
+    description: 'Unterlagen im eigenen Tempo durcharbeiten und abhaken, was erledigt ist, auch als Hausaufgabe',
     slides: () => [
       {
         type: 'tasks',
@@ -583,7 +583,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           releaseOnShow: true,
         },
         notes:
-          'Dateien oder Links im Editor anhängen – sie werden beim Erreichen der Folie freigegeben. Die letzte Unteraufgabe hat keine feste Zeit: weiterschalten, wenn die meisten fertig sind. Das Steuerpult zeigt, wer noch arbeitet. Als Hausaufgabe: Folie am Ende zeigen, abgehakt wird bis zum nächsten Termin.',
+          'Dateien oder Links im Editor anhängen. Sie werden beim Erreichen der Folie freigegeben. Die letzte Unteraufgabe hat keine feste Zeit: weiterschalten, wenn die meisten fertig sind. Das Steuerpult zeigt, wer noch arbeitet. Als Hausaufgabe: Folie am Ende zeigen, abgehakt wird bis zum nächsten Termin.',
         schedule: { autoCountdown: true },
       },
     ],
@@ -602,7 +602,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           columns: ['Gut', 'Verbessern', 'Ideen'],
         },
         notes:
-          'Den Zeitraum klar benennen, auf den wir zurückblicken. Erst schreiben lassen, dann Spalte für Spalte durchgehen – nur Verständnisfragen, noch keine Lösungen.',
+          'Den Zeitraum klar benennen, auf den wir zurückblicken. Erst schreiben lassen, dann Spalte für Spalte durchgehen: nur Verständnisfragen, noch keine Lösungen.',
         schedule: {
           phases: [
             { label: 'Schreiben', minutes: 5 },
@@ -617,7 +617,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           board,
           mode: 'collect',
           prompt: 'Was wollen wir als Nächstes anders machen?',
-          task: 'Eine konkrete Maßnahme pro Karte – gern mit Blick auf die Pinnwand. Höchstens drei.',
+          task: 'Eine konkrete Maßnahme pro Karte, gern mit Blick auf die Pinnwand. Höchstens drei.',
           maxCards: 3,
         },
         notes: 'Aus „Verbessern“ und „Ideen“ werden Maßnahmen: klein, überprüfbar, im eigenen Einfluss. Kurz vorlesen lassen.',
@@ -633,7 +633,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         type: 'board',
         config: { board, mode: 'table', prompt: 'Unsere Maßnahmen', targets: 'cards', columns: ['Verantwortlich', 'Bis'] },
         notes:
-          'Im Steuerpult „Top 3 nach Punkten übernehmen“. Je Maßnahme genau eine verantwortliche Person – lieber zwei erledigte als fünf offene.',
+          'Im Steuerpult „Top 3 nach Punkten übernehmen“. Je Maßnahme genau eine verantwortliche Person, lieber zwei erledigte als fünf offene.',
         schedule: { plannedMinutes: 10 },
       },
     ],
@@ -650,13 +650,13 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           board,
           mode: 'collect',
           prompt: 'Was sollten wir lassen, was beibehalten, was neu anfangen?',
-          task: 'Eine Sache pro Karte, als Verhalten formuliert. Wähle für jede Karte:\n• Stop – damit hören wir auf\n• Keep – das behalten wir bei\n• Start – damit fangen wir an',
+          task: 'Eine Sache pro Karte, als Verhalten formuliert. Wähle für jede Karte:\n• Stop: damit hören wir auf\n• Keep: das behalten wir bei\n• Start: damit fangen wir an',
           maxCards: 6,
           tags: ['Stop', 'Keep', 'Start'],
           startHidden: true,
         },
         notes:
-          'Anders als die Retro schaut Stop, Keep, Start nach vorn: Es geht um Gewohnheiten und Vereinbarungen, nicht um den Rückblick. Erst still schreiben – die Karten bleiben verborgen. Dann aufdecken und reihum vorlesen, zuerst alle Stop-, dann Keep-, dann Start-Karten.',
+          'Anders als die Retro schaut Stop, Keep, Start nach vorn: Es geht um Gewohnheiten und Vereinbarungen, nicht um den Rückblick. Erst still schreiben. Die Karten bleiben verborgen. Dann aufdecken und reihum vorlesen, zuerst alle Stop-, dann Keep-, dann Start-Karten.',
         schedule: {
           phases: [
             { label: 'Still schreiben', minutes: 7 },
@@ -669,14 +669,14 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         type: 'board',
         config: { board, mode: 'cluster', prompt: 'Ähnliche Karten zu Themen bündeln', rights: 'own', showUnsorted: true },
         notes:
-          'Stop, Keep und Start möglichst nicht im selben Thema mischen – jede Gruppe zeigt, wie sich ihre Karten verteilen. Ein Thema mit Stop und Start zugleich ist ein Konflikt, den es sich zu besprechen lohnt. Jede Karte braucht ein Thema, auch allein – Punkte und Tabelle sehen danach nur noch Themen.',
+          'Stop, Keep und Start möglichst nicht im selben Thema mischen. Jede Gruppe zeigt, wie sich ihre Karten verteilen. Ein Thema mit Stop und Start zugleich ist ein Konflikt, den es sich zu besprechen lohnt. Jede Karte braucht ein Thema, auch allein. Punkte und Tabelle sehen danach nur noch Themen.',
         schedule: { plannedMinutes: 12 },
       },
       {
         type: 'board',
         config: { board, mode: 'dots', prompt: 'Was wollen wir verbindlich vereinbaren?', dots: 3 },
         notes:
-          'Drei Punkte pro Person, auch mehrere auf dasselbe Thema. Keep-Themen ruhig mitnehmen – was gut läuft, verdient eine bewusste Vereinbarung.',
+          'Drei Punkte pro Person, auch mehrere auf dasselbe Thema. Keep-Themen ruhig mitnehmen. Was gut läuft, verdient eine bewusste Vereinbarung.',
         schedule: { plannedMinutes: 4 },
       },
       {
@@ -723,7 +723,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         type: 'board',
         config: { board, mode: 'cluster', prompt: 'Doppelte und ähnliche Maßnahmen zusammenfassen', rights: 'host' },
         notes:
-          'Die Moderation fasst Doppeltes zusammen, die Gruppe bestätigt. Jede Gruppe ist danach eine klar benannte Maßnahme – auch einzelne Karten brauchen eine eigene Gruppe, sonst fehlen sie in der Matrix.',
+          'Die Moderation fasst Doppeltes zusammen, die Gruppe bestätigt. Jede Gruppe ist danach eine klar benannte Maßnahme. Auch einzelne Karten brauchen eine eigene Gruppe, sonst fehlen sie in der Matrix.',
         schedule: { plannedMinutes: 8 },
       },
       {
@@ -742,7 +742,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           showUnsorted: true,
         },
         notes:
-          'Maßnahme für Maßnahme: kurz diskutieren, dann legt die Moderation sie ins Feld. Bei Uneinigkeit nicht lange streiten – Handzeichen „eher links oder eher rechts?“ und weiter. Wer mitschieben soll, schaltet im Steuerpult auf „Alle bearbeiten gemeinsam“.',
+          'Maßnahme für Maßnahme: kurz diskutieren, dann legt die Moderation sie ins Feld. Bei Uneinigkeit nicht lange streiten: Handzeichen „eher links oder eher rechts?“ und weiter. Wer mitschieben soll, schaltet im Steuerpult auf „Alle bearbeiten gemeinsam“.',
         schedule: { plannedMinutes: 20 },
       },
       {
@@ -758,14 +758,14 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     id: 'one-two-four-all',
     name: '1-2-4-All',
     description:
-      'Erst allein, dann zu zweit, dann zu viert nachdenken – jede Vierergruppe hält ihre stärksten Ideen fest, danach alle zusammen',
+      'Erst allein, dann zu zweit, dann zu viert nachdenken, jede Vierergruppe hält ihre stärksten Ideen fest, danach alle zusammen',
     board: 'Ideen 1-2-4',
     slides: (board) => [
       {
         type: 'teams',
         config: { title: 'Vierergruppen bilden', groupSize: 4 },
         notes:
-          'Im Steuerpult in Vierergruppen einteilen – bei Rest entstehen einzelne Dreier- oder Fünfergruppen. In jeder Gruppe finden sich gleich zwei Paare. Online gehen die Gruppen in Breakout-Räume, die Paare bilden sich dort.',
+          'Im Steuerpult in Vierergruppen einteilen. Bei Rest entstehen einzelne Dreier- oder Fünfergruppen. In jeder Gruppe finden sich gleich zwei Paare. Online gehen die Gruppen in Breakout-Räume, die Paare bilden sich dort.',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -774,18 +774,18 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           board,
           mode: 'collect',
           prompt: 'Was könnten wir tun, um …?',
-          task: '1 – Allein: still eigene Gedanken notieren, auf Papier.\n2 – Zu zweit: austauschen und auf den Ideen der anderen Person aufbauen.\n4 – Zu viert: die stärksten Ideen auswählen; jede Person hält eine davon als Karte fest.',
+          task: '1. Allein: still eigene Gedanken notieren, auf Papier.\n2. Zu zweit: austauschen und auf den Ideen der anderen Person aufbauen.\n4. Zu viert: die stärksten Ideen auswählen; jede Person hält eine davon als Karte fest.',
           maxCards: 1,
           perTeam: true,
           startHidden: true,
         },
         notes:
-          'Frage im Editor konkret formulieren. Der Phasen-Countdown startet beim Öffnen der Folie und führt durch alle drei Runden – die Zeiten sind bewusst knapp. Karten schreiben erst die Vierergruppen; jede Gruppe sieht nur ihre eigenen.',
+          'Frage im Editor konkret formulieren. Der Phasen-Countdown startet beim Öffnen der Folie und führt durch alle drei Runden. Die Zeiten sind bewusst knapp. Karten schreiben erst die Vierergruppen; jede Gruppe sieht nur ihre eigenen.',
         schedule: {
           phases: [
-            { label: '1 – Allein nachdenken', minutes: 2 },
-            { label: '2 – Zu zweit', minutes: 4 },
-            { label: '4 – Zu viert, Karten schreiben', minutes: 8 },
+            { label: 'Allein nachdenken', minutes: 2 },
+            { label: 'Zu zweit', minutes: 4 },
+            { label: 'Zu viert, Karten schreiben', minutes: 8 },
           ],
           autoCountdown: true,
         },
@@ -794,7 +794,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         type: 'board',
         config: { board, mode: 'cluster', prompt: 'Alle: Was sticht heraus?', rights: 'host', showUnsorted: true },
         notes:
-          'Reihum stellt jede Gruppe die eine Idee vor, die am meisten heraussticht – nicht alle. Die Herkunft steht als „G1“, „G2“ … an jeder Karte. Die Moderation bündelt Ähnliches; auch einzelne Karten bekommen ein eigenes Thema, sonst fehlen sie bei den Punkten.',
+          'Reihum stellt jede Gruppe die eine Idee vor, die am meisten heraussticht, nicht alle. Die Herkunft steht als „G1“, „G2“ … an jeder Karte. Die Moderation bündelt Ähnliches; auch einzelne Karten bekommen ein eigenes Thema, sonst fehlen sie bei den Punkten.',
         schedule: { plannedMinutes: 15 },
       },
       {
@@ -809,7 +809,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
     id: 'pre-mortem',
     name: 'Pre-Mortem',
     description:
-      'Vorhaben ist gescheitert – warum? Ursachen sammeln, bündeln, nach Auswirkung und Wahrscheinlichkeit einschätzen, Gegenmaßnahmen',
+      'Vorhaben ist gescheitert. Warum? Ursachen sammeln, bündeln, nach Auswirkung und Wahrscheinlichkeit einschätzen, Gegenmaßnahmen',
     board: 'Pre-Mortem',
     slides: (board) => [
       {
@@ -819,7 +819,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           body: 'Es ist ein Jahr später. Alles, was schiefgehen konnte, ist schiefgegangen.\n\nWas ist passiert?',
         },
         notes:
-          'Langsam vorlesen und kurz Stille lassen. Das Scheitern als feststehende Tatsache setzen – so fällt es leichter, Bedenken auszusprechen, die sonst als Schwarzmalerei gelten.',
+          'Langsam vorlesen und kurz Stille lassen. Das Scheitern als feststehende Tatsache setzen. So fällt es leichter, Bedenken auszusprechen, die sonst als Schwarzmalerei gelten.',
         schedule: { plannedMinutes: 2 },
       },
       {
@@ -828,12 +828,12 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           board,
           mode: 'collect',
           prompt: 'Warum ist das Vorhaben gescheitert?',
-          task: 'Ein Grund pro Karte, so konkret wie möglich – auch Unbequemes. Höchstens fünf.',
+          task: 'Ein Grund pro Karte, so konkret wie möglich, auch Unbequemes. Höchstens fünf.',
           maxCards: 5,
           startHidden: true,
         },
         notes:
-          'Erst still schreiben – die Karten bleiben verborgen, damit niemand sich an anderen ausrichtet. Dann aufdecken und reihum vorlesen. Keine Diskussion, ob etwas „wirklich passieren würde“.',
+          'Erst still schreiben. Die Karten bleiben verborgen, damit niemand sich an anderen ausrichtet. Dann aufdecken und reihum vorlesen. Keine Diskussion, ob etwas „wirklich passieren würde“.',
         schedule: {
           phases: [
             { label: 'Still schreiben', minutes: 7 },
@@ -846,7 +846,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         type: 'board',
         config: { board, mode: 'cluster', prompt: 'Ähnliche Ursachen zu Themen bündeln', rights: 'own', showUnsorted: true },
         notes:
-          'Alle ordnen ihre eigenen Karten zu, die Moderation benennt die Themen mit der Gruppe – möglichst als Ursache („Keine klare Zuständigkeit“), nicht als Folge. Jede Karte braucht ein Thema, auch allein – Punkte und Einschätzung sehen danach nur noch Themen.',
+          'Alle ordnen ihre eigenen Karten zu, die Moderation benennt die Themen mit der Gruppe, möglichst als Ursache („Keine klare Zuständigkeit“), nicht als Folge. Jede Karte braucht ein Thema, auch allein. Punkte und Einschätzung sehen danach nur noch Themen.',
         schedule: { plannedMinutes: 12 },
       },
       {
@@ -887,7 +887,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
   {
     id: 'lean-coffee',
     name: 'Lean Coffee',
-    description: 'Themen sammeln, punkten und der Reihe nach in festen Zeitfenstern besprechen – Agenda entsteht im Raum',
+    description: 'Themen sammeln, punkten und der Reihe nach in festen Zeitfenstern besprechen, Agenda entsteht im Raum',
     board: 'Lean Coffee',
     slides: (board) => [
       {
@@ -900,7 +900,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           maxCards: 2,
           askName: true,
         },
-        notes: 'Jede Person stellt ihre Themen danach in einem Satz vor – noch nicht diskutieren. Doppelte im Steuerpult ausblenden.',
+        notes: 'Jede Person stellt ihre Themen danach in einem Satz vor, noch nicht diskutieren. Doppelte im Steuerpult ausblenden.',
         schedule: {
           phases: [
             { label: 'Themen schreiben', minutes: 4 },
@@ -928,7 +928,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           showUnsorted: true,
         },
         notes:
-          'Thema mit den meisten Punkten nach „Im Gespräch“ ziehen und „Phasen starten“ – acht Minuten je Thema. Ist die Zeit um: Daumen hoch heißt weiter („+1 Min.“, gern mehrmals), Daumen runter heißt nächstes Thema („Nächste Phase“). Besprochenes nach rechts.',
+          'Thema mit den meisten Punkten nach „Im Gespräch“ ziehen und „Phasen starten“, acht Minuten je Thema. Ist die Zeit um: Daumen hoch heißt weiter („+1 Min.“, gern mehrmals), Daumen runter heißt nächstes Thema („Nächste Phase“). Besprochenes nach rechts.',
         schedule: { phases: LEAN_COFFEE_PHASES, autoCountdown: false },
       },
       {
@@ -955,28 +955,28 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         type: 'content',
         config: {
           title: 'Der Vorschlag',
-          body: 'Was wir entscheiden – und was nicht\nWas sich dadurch ändert\nAb wann es gilt und wann wir es überprüfen',
+          body: 'Was wir entscheiden und was nicht\nWas sich dadurch ändert\nAb wann es gilt und wann wir es überprüfen',
         },
-        notes: 'Vorschlag im Editor eintragen und vorstellen. Danach nur Verständnisfragen – Meinungen kommen gleich.',
+        notes: 'Vorschlag im Editor eintragen und vorstellen. Danach nur Verständnisfragen. Meinungen kommen gleich.',
         schedule: { plannedMinutes: 5 },
       },
       {
         type: 'choice',
         config: {
           question: 'Kannst du den Vorschlag mittragen?',
-          task: 'Ein schwerwiegender Einwand heißt: Der Vorschlag schadet uns oder unserem Ziel – nicht nur „ich hätte es anders gemacht“.',
+          task: 'Ein schwerwiegender Einwand heißt: Der Vorschlag schadet uns oder unserem Ziel, nicht nur „ich hätte es anders gemacht“.',
           options: CONSENT_OPTIONS,
           startHidden: true,
         },
         notes:
-          'Das Ergebnis bleibt verborgen, bis alle abgestimmt haben – so richtet sich niemand nach den anderen. Gibt es keinen schwerwiegenden Einwand, ist der Vorschlag angenommen; die nächsten beiden Folien dann überspringen.',
+          'Das Ergebnis bleibt verborgen, bis alle abgestimmt haben. So richtet sich niemand nach den anderen. Gibt es keinen schwerwiegenden Einwand, ist der Vorschlag angenommen; die nächsten beiden Folien dann überspringen.',
         schedule: { plannedMinutes: 3 },
       },
       {
         type: 'open',
         config: {
           question: 'Was müsste sich ändern, damit du zustimmen kannst?',
-          task: 'Nenne deinen Einwand oder deine Bedenken – und wie der Vorschlag besser würde.',
+          task: 'Nenne deinen Einwand oder deine Bedenken, und wie der Vorschlag besser würde.',
         },
         notes:
           'Einwände sind Hinweise, keine Blockade. Mit der Gruppe prüfen: Welche Änderung nimmt den Einwand auf, ohne das Ziel zu verfehlen? Den geänderten Vorschlag laut zusammenfassen.',
@@ -990,7 +990,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
       {
         type: 'choice',
         config: {
-          question: 'Und mit den Änderungen – kannst du ihn jetzt mittragen?',
+          question: 'Und mit den Änderungen: Kannst du ihn jetzt mittragen?',
           options: CONSENT_OPTIONS,
           startHidden: true,
         },
@@ -1021,7 +1021,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
         type: 'open',
         config: { question: 'Was würdest du beim nächsten Mal anders machen?' },
         notes:
-          'Mehrere Antworten pro Person sind möglich. Nicht kommentieren oder rechtfertigen – bedanken und in die Vorbereitung des nächsten Termins mitnehmen.',
+          'Mehrere Antworten pro Person sind möglich. Nicht kommentieren oder rechtfertigen, sondern bedanken und in die Vorbereitung des nächsten Termins mitnehmen.',
         schedule: { plannedMinutes: 4 },
       },
     ],
@@ -1041,13 +1041,13 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
       {
         type: 'feedback',
         config: { question: 'Wie hat dir der Termin gefallen?', withComment: true },
-        notes: 'Kurz Zeit geben, die Kommentare nicht vorlesen – sie stehen im Archiv.',
+        notes: 'Kurz Zeit geben, die Kommentare nicht vorlesen. Sie stehen im Archiv.',
         schedule: { plannedMinutes: 3 },
       },
       {
         type: 'content',
         config: { title: 'Danke!', body: 'Schön, dass du dabei warst.' },
-        notes: 'Kurz sagen, wie es weitergeht – Fotoprotokoll, nächster Termin, Ansprechperson.',
+        notes: 'Kurz sagen, wie es weitergeht: Fotoprotokoll, nächster Termin, Ansprechperson.',
         schedule: { plannedMinutes: 1 },
       },
     ],
@@ -1065,7 +1065,7 @@ export const PARKING_BOARD = 'Parkplatz';
 /** Beitritt zu Beginn (Startfolien und Vorlagen): Code, QR-Code und wer schon da ist */
 export const JOIN_SLIDE: BlockSlide = {
   type: 'join',
-  config: { title: 'Gleich geht’s los.', body: 'Mach schon mal mit – auf dem Handy oder im Browser.', style: 'welcome' },
+  config: { title: 'Gleich geht’s los.', body: 'Mach schon mal mit, auf dem Handy oder im Browser.', style: 'welcome' },
   notes:
     'Läuft, während alle ankommen. Unten erscheint für jede Person, die beitritt, ein Kreis. Wer schon dabei ist, ist bei den ersten Fragen gleich mit.',
   schedule: { plannedMinutes: 5 },
@@ -1086,7 +1086,7 @@ export const STARTER_SLIDES: BlockSlide[] = [
       board: PARKING_BOARD,
       mode: 'collect',
       prompt: 'Parkplatz: Fragen und Themen für später',
-      task: 'Was dir zwischendurch einfällt, kannst du jederzeit hier ablegen – auf jeder Folie.',
+      task: 'Was dir zwischendurch einfällt, kannst du jederzeit hier ablegen, auf jeder Folie.',
       maxCards: 10,
       anytime: true,
     },
@@ -1111,7 +1111,7 @@ export const STARTER_SLIDES: BlockSlide[] = [
   {
     type: 'scale',
     config: { question: 'Wie sicher fühlst du dich heute mit dem Thema?', max: 5, minLabel: 'unsicher', maxLabel: 'sehr sicher' },
-    notes: 'Dieselbe Frage kommt am Ende noch einmal – so wird der Unterschied sichtbar.',
+    notes: 'Dieselbe Frage kommt am Ende noch einmal. So wird der Unterschied sichtbar.',
     schedule: { plannedMinutes: 2 },
   },
   {
@@ -1135,7 +1135,7 @@ export const STARTER_SLIDES: BlockSlide[] = [
       prompt: 'Was davon schaffen wir heute?',
       lanes: [{ title: '', cells: ['Heute', 'Später', 'Parkplatz'] }],
     },
-    notes: 'Gemeinsam einordnen – ehrlich sagen, was heute nicht drin ist.',
+    notes: 'Gemeinsam einordnen. Ehrlich sagen, was heute nicht drin ist.',
     schedule: { plannedMinutes: 5 },
   },
   {
@@ -1176,7 +1176,7 @@ export const STARTER_SLIDES: BlockSlide[] = [
   {
     type: 'content',
     config: { title: 'Danke!', body: 'Schön, dass du dabei warst.' },
-    notes: 'Kurz sagen, wie es weitergeht – Fotoprotokoll, nächster Termin.',
+    notes: 'Kurz sagen, wie es weitergeht: Fotoprotokoll, nächster Termin.',
     schedule: { plannedMinutes: 1 },
   },
 ];

@@ -52,7 +52,7 @@ export function HostToasts({ view }: { view: HostView }) {
       const entries = fresh.filter((f) => f.kind === kind).map((f) => f.e);
       if (entries.length === 0) continue;
       const who = entries.length === 1 ? (entries[0]!.name ?? 'ohne Namen') : `${entries.length} neue Handzeichen`;
-      toast(`${SIGNAL_LABELS[kind]} – ${who}`);
+      toast(`${SIGNAL_LABELS[kind]}: ${who}`);
     }
   });
 
@@ -61,7 +61,7 @@ export function HostToasts({ view }: { view: HostView }) {
   useFresh(`qa:${slide?.id ?? ''}`, questions, (fresh) => {
     if (fresh.length > 1) return toast(`${fresh.length} neue Fragen`);
     const p = fresh[0]!.p;
-    toast(`${p.status === 'pending' ? 'Neue Frage zur Freigabe' : 'Neue Frage'} – ${p.authorName ?? 'ohne Namen'}`);
+    toast(`${p.status === 'pending' ? 'Neue Frage zur Freigabe' : 'Neue Frage'} (${p.authorName ?? 'ohne Namen'})`);
   });
 
   // Parkplatz und jederzeit offene Fragen: gleichbleibender Bereich, damit beim Blättern nichts
@@ -73,18 +73,18 @@ export function HostToasts({ view }: { view: HostView }) {
     if (quiet.length > 1) return toast(`${quiet.length} neue Einträge im Eingang`);
     const { box, p } = quiet[0]!;
     const what = box.kind === 'qa' ? (p.status === 'pending' ? 'Neue Frage zur Freigabe' : 'Neue Frage') : 'Neu auf dem Parkplatz';
-    toast(`${what} – ${p.authorName ?? 'ohne Namen'}: ${p.text.length > 60 ? `${p.text.slice(0, 57)} …` : p.text}`);
+    toast(`${what} (${p.authorName ?? 'ohne Namen'}): ${p.text.length > 60 ? `${p.text.slice(0, 57)} …` : p.text}`);
   });
 
   // Aufgaben-Folie: „Wir brauchen Hilfe“ – erneutes Rufen nach „Erledigt“ zählt (neuer Zeitpunkt)
   const help = (view.taskHelp ?? []).map((e) => ({ key: `${e.key}:${e.since}`, e }));
   useFresh(`help:${slide?.id ?? ''}`, help, (fresh) => {
-    toast(fresh.length === 1 ? `Braucht Hilfe – ${fresh[0]!.e.label}` : `${fresh.length} brauchen Hilfe`);
+    toast(fresh.length === 1 ? `Braucht Hilfe: ${fresh[0]!.e.label}` : `${fresh.length} brauchen Hilfe`);
   });
 
   const teams = (view.board?.breakout?.teams ?? []).filter((t) => t.done).map((t) => ({ key: String(t.index), t }));
   useFresh(`teams:${slide?.id ?? ''}`, teams, (fresh) => {
-    toast(fresh.length === 1 ? `Gruppe fertig – ${fresh[0]!.t.name}` : `${fresh.length} Gruppen fertig`);
+    toast(fresh.length === 1 ? `Gruppe fertig: ${fresh[0]!.t.name}` : `${fresh.length} Gruppen fertig`);
   });
   return null;
 }
@@ -156,7 +156,7 @@ function SignalChip({ kind, entries, now, command }: { kind: SignalKind; entries
         className="signal-count is-active"
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={`${label}: ${n} – Klick zeigt, von wem`}
+        title={`${label}: ${n} (Klick zeigt, von wem)`}
         onClick={() => setOpen(!open)}
       >
         <span>{short}</span>
@@ -191,7 +191,7 @@ function SignalChip({ kind, entries, now, command }: { kind: SignalKind; entries
               setOpen(false);
             }}
           >
-            <Check /> {n > 1 ? 'Alle gesehen – zurücksetzen' : 'Gesehen – zurücksetzen'}
+            <Check /> {n > 1 ? 'Alle gesehen, zurücksetzen' : 'Gesehen, zurücksetzen'}
           </button>
         </div>
       )}
@@ -318,7 +318,7 @@ export function ParticipantList({
         />
       )}
       {people.length === 0 ? (
-        <p className="small faint">Noch niemand hat einen Namen eingegeben – Namen erscheinen, sobald eine Folie danach fragt.</p>
+        <p className="small faint">Noch niemand hat einen Namen eingegeben. Namen erscheinen, sobald eine Folie danach fragt.</p>
       ) : (
         <ul className="presence-list">
           {shown.map((p, i) => (
@@ -397,7 +397,7 @@ export function PresenceButton({ view, offset, runId }: { view: HostView; offset
     <span className="presence" ref={ref}>
       <button
         className="pill presence-pill"
-        title="Verbundene Teilnehmende – Klick zeigt, wer da ist"
+        title="Verbundene Teilnehmende (Klick zeigt, wer da ist)"
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen(!open)}
@@ -471,7 +471,7 @@ export function PickerControl({ view, command, busy }: { view: HostView; command
             className="icon-btn"
             onClick={() => command({ action: 'pick-reset' })}
             disabled={busy}
-            title={`Neu starten – ${picker.drawn} bereits gezogen, alle wieder im Topf`}
+            title={`Neu starten: ${picker.drawn} bereits gezogen, alle wieder im Topf`}
             aria-label="Zufallsauswahl neu starten"
           >
             <RotateCcw />
@@ -479,7 +479,7 @@ export function PickerControl({ view, command, busy }: { view: HostView; command
         )}
       </div>
       <span className="small faint tabular">
-        {remaining === 0 && picker.drawn > 0 ? 'Alle gezogen – neu starten' : `noch ${remaining} im Topf`}
+        {remaining === 0 && picker.drawn > 0 ? 'Alle gezogen, neu starten' : `noch ${remaining} im Topf`}
       </span>
     </div>
   );

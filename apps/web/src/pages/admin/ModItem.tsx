@@ -55,7 +55,7 @@ export function ModItem({
         {qa && post.status === 'visible' && (
           <button
             className="btn btn-small"
-            title="Als beantwortet markieren – verschwindet auch aus dem Großformat"
+            title="Als beantwortet markieren, verschwindet auch aus dem Großformat"
             onClick={() => command({ action: 'post-status', postId: post.id, status: 'answered' })}
           >
             <Check /> Beantwortet

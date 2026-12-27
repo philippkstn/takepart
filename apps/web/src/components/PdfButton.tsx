@@ -2,10 +2,10 @@ import { FileDown } from 'lucide-react';
 import { useState } from 'react';
 import { BusyIcon, useToast } from './ui.tsx';
 
-/** Dateiname ohne Zeichen, die Dateisysteme stören: „Fotoprotokoll – Titel – 15.12.2026.pdf“ */
+/** Dateiname ohne Zeichen, die Dateisysteme stören: „Fotoprotokoll Titel (15.12.2026).pdf“ */
 export function pdfFileName(kind: string, title: string, date: string | Date): string {
   const day = new Date(date).toLocaleDateString('de-DE');
-  return `${kind} – ${title} – ${day}`.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 150) + '.pdf';
+  return `${kind} ${title}`.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 130) + ` (${day}).pdf`;
 }
 
 /**
@@ -20,7 +20,7 @@ export function PdfButton({
   title,
   fileName,
   className = 'btn btn-primary',
-  failHint = 'Das PDF ließ sich in diesem Browser nicht erzeugen – bitte „Drucken“ und dort „Als PDF sichern“ wählen.',
+  failHint = 'Das PDF ließ sich in diesem Browser nicht erzeugen. Bitte „Drucken“ und dort „Als PDF sichern“ wählen.',
 }: {
   /** CSS-Selektor der Wurzel, z. B. `.protocol` */
   root: string;

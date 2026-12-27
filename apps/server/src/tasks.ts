@@ -146,7 +146,7 @@ export function taskRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
   async function participantWrite(request: FastifyRequest, reply: FastifyReply, fn: (p: { id: number; runId: number }) => Promise<void>) {
     const header = request.headers[PARTICIPANT_HEADER];
     const p = await participantByToken(db, typeof header === 'string' ? header : undefined);
-    if (!p) return reply.code(401).send({ error: 'Bitte erneut beitreten – die Sitzung ist abgelaufen' });
+    if (!p) return reply.code(401).send({ error: 'Bitte erneut beitreten, die Sitzung ist abgelaufen' });
     try {
       await withRunLock(p.runId, () => fn(p));
     } catch (err) {

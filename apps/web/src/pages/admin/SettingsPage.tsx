@@ -51,7 +51,7 @@ function AccountSettings({ account, hasPasskey }: { account: Account; hasPasskey
   const savePassword = useMutation({
     mutationFn: () => api('/api/account/password', { method: 'PUT', body: { password } }),
     onSuccess: async () => {
-      toast(account.hasPassword ? 'Passwort geändert – andere Sitzungen sind abgemeldet' : 'Passwort angelegt');
+      toast(account.hasPassword ? 'Passwort geändert, andere Sitzungen sind abgemeldet' : 'Passwort angelegt');
       setPassword('');
       await refresh();
     },
@@ -81,7 +81,7 @@ function AccountSettings({ account, hasPasskey }: { account: Account; hasPasskey
       <div className="stack-s">
         <h2>Dein Konto</h2>
         <p className="muted small">
-          Du meldest dich mit einem Passkey oder mit Benutzername und Passwort an – beides geht gleichzeitig.
+          Du meldest dich mit einem Passkey oder mit Benutzername und Passwort an. Beides geht gleichzeitig.
           {account.isAdmin && ' Als Admin verwaltest du außerdem die Konten.'}
         </p>
       </div>
@@ -150,7 +150,7 @@ function AccountSettings({ account, hasPasskey }: { account: Account; hasPasskey
           </button>
         </div>
         {account.hasPassword && !hasPasskey && (
-          <p className="small faint">Entfernen geht erst, wenn ein Passkey hinterlegt ist – sonst könntest du dich nicht mehr anmelden.</p>
+          <p className="small faint">Entfernen geht erst, wenn ein Passkey hinterlegt ist. Sonst könntest du dich nicht mehr anmelden.</p>
         )}
       </form>
     </section>
@@ -188,7 +188,7 @@ function PasskeySettings({ list, loading, hasPassword }: { list: Passkey[] | und
     <section className="card card-pad stack">
       <div className="stack-s">
         <h2>Passkeys</h2>
-        <p className="muted small">Mit jedem dieser Passkeys kannst du dich anmelden – z. B. Laptop und Handy fürs Steuerpult.</p>
+        <p className="muted small">Mit jedem dieser Passkeys kannst du dich anmelden, z. B. Laptop und Handy fürs Steuerpult.</p>
       </div>
       {loading ? (
         <Spinner />

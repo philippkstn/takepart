@@ -78,7 +78,7 @@ export function PowerPointSourceDialog({
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 409 && err.message.includes('schon abgeglichen')
-          ? 'Jemand anderes hat gerade abgeglichen – bitte das Ergebnis prüfen und bei Bedarf erneut abgleichen.'
+          ? 'Jemand anderes hat gerade abgeglichen, bitte das Ergebnis prüfen und bei Bedarf erneut abgleichen.'
           : errorMessage(err),
       );
     } finally {
@@ -134,7 +134,7 @@ export function PowerPointSourceDialog({
           </button>
         </div>
         <p className="muted small">
-          Direkt aus PowerPoint über das Add-in – oder die PowerPoint-Datei und ein daraus exportiertes PDF wählen bzw. hierher ziehen.
+          Direkt aus PowerPoint über das Add-in oder die PowerPoint-Datei und ein daraus exportiertes PDF wählen bzw. hierher ziehen.
           Folien, Notizen und Animationen werden übernommen, eigene Abstimmungen bleiben an ihrem Platz.
         </p>
 
@@ -143,7 +143,7 @@ export function PowerPointSourceDialog({
           <span className="grow">
             <strong>Add-in verbinden</strong>
             <span className="small faint" style={{ display: 'block' }}>
-              Direkt aus PowerPoint schicken – ohne PDF-Export
+              Direkt aus PowerPoint schicken, ohne PDF-Export
             </span>
           </span>
         </button>

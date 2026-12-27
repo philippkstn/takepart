@@ -44,13 +44,13 @@ export function syncSummary(r: SyncResult, kind: SourceInfo['kind'] = 'google', 
   return [
     text,
     r.kept > 0 &&
-      `${r.kept === 1 ? `Eine in ${label} gelöschte Folie bleibt, weil sie Ergebnisse hat` : `${r.kept} in ${label} gelöschte Folien bleiben, weil sie Ergebnisse haben`} – bitte selbst prüfen.`,
+      `${r.kept === 1 ? `Eine in ${label} gelöschte Folie bleibt, weil sie Ergebnisse hat` : `${r.kept} in ${label} gelöschte Folien bleiben, weil sie Ergebnisse haben`}, bitte selbst prüfen.`,
     review > 0 &&
-      `${review === 1 ? 'Eine Folie behält ihre' : `${review} Folien behalten ihre`} eigenen Animationen auf dem neuen Bild – bitte prüfen („Animationen nachbessern“).`,
+      `${review === 1 ? 'Eine Folie behält ihre' : `${review} Folien behalten ihre`} eigenen Animationen auf dem neuen Bild, bitte prüfen („Animationen nachbessern“).`,
     overridden > 0 &&
       `${overridden === 1 ? 'Bei einer Folie haben' : `Bei ${overridden} Folien haben`} die Animationen aus ${label} die eigenen ersetzt.`,
     (r.orphans ?? 0) > 0 &&
-      `${r.orphans === 1 ? 'Ein TakePart-Platzhalter gehört' : `${r.orphans} TakePart-Platzhalter gehören`} zu keiner Folie hier (kopiert oder in TakePart gelöscht) und ${r.orphans === 1 ? 'wurde' : 'wurden'} übergangen – neue Live-Folien bitte über „Einfügen“ anlegen.`,
+      `${r.orphans === 1 ? 'Ein TakePart-Platzhalter gehört' : `${r.orphans} TakePart-Platzhalter gehören`} zu keiner Folie hier (kopiert oder in TakePart gelöscht) und ${r.orphans === 1 ? 'wurde' : 'wurden'} übergangen. Neue Live-Folien bitte über „Einfügen“ anlegen.`,
   ]
     .filter(Boolean)
     .join(' ');
@@ -271,7 +271,7 @@ export function GoogleSourceDialog({
                 className={url.trim() !== source.url ? 'btn' : 'btn btn-primary'}
                 onClick={() => void sync.run(true, true)}
                 disabled={busy || live}
-                title="Alle Folien von Google Slides neu einlesen – Bilder, Notizen und Animationen"
+                title="Alle Folien von Google Slides neu einlesen: Bilder, Notizen und Animationen"
               >
                 <BusyIcon busy={!!sync.progress}>
                   <RefreshCw />

@@ -117,10 +117,10 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
               aria-label="Zusammensetzung"
               onChange={(e) => setStrategy(e.target.value as typeof strategy)}
             >
-              <option value="mix">Gemischt – Kategorien verteilen ({tags.join(', ')})</option>
-              <option value="same">Nach Kategorie getrennt – jede für sich</option>
-              <option value="custom">Eigene Töpfe – Kategorien gezielt zusammenlegen</option>
-              <option value="random">Zufällig – Kategorien egal</option>
+              <option value="mix">Gemischt: Kategorien verteilen ({tags.join(', ')})</option>
+              <option value="same">Nach Kategorie getrennt: jede für sich</option>
+              <option value="custom">Eigene Töpfe: Kategorien gezielt zusammenlegen</option>
+              <option value="random">Zufällig: Kategorien egal</option>
             </select>
             {strategy === 'custom' && (
               <div className="team-pools">
@@ -155,7 +155,7 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
             <Shuffle /> {made ? 'Neu mischen' : 'Gruppen bilden'}
           </button>
         </div>
-        {mode === 'size' && <p className="small faint">Bleibt jemand übrig, wird eine Gruppe größer – niemand bleibt allein.</p>}
+        {mode === 'size' && <p className="small faint">Bleibt jemand übrig, wird eine Gruppe größer. Niemand bleibt allein.</p>}
         {teams.unnamed > 0 && (
           <p className="small faint">
             {teams.unnamed} {teams.unnamed === 1 ? 'Person hat' : 'Personen haben'} noch keinen Namen eingegeben und wird erst danach
@@ -194,7 +194,7 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
             <UserPlus /> Hinzufügen
           </button>
         </div>
-        {made && <p className="small faint">Kommt in die kleinste Gruppe – danach bei Bedarf verschieben.</p>}
+        {made && <p className="small faint">Kommt in die kleinste Gruppe, danach bei Bedarf verschieben.</p>}
       </form>
 
       {teams.groups.map((g, i) => (

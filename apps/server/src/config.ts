@@ -50,7 +50,7 @@ const MISSING_PROXIES = (hops: number) =>
   `TRUST_PROXY_HOPS=${hops}, aber TRUSTED_PROXIES fehlt. Ohne diese Angabe könnte jeder, der den Port direkt erreicht, ` +
   'per X-Forwarded-For eine beliebige IP vortäuschen und so die Sperren bei Anmeldung und Beitrittscodes umgehen. ' +
   'Setze TRUSTED_PROXIES auf die Adressen deines Reverse-Proxys (z. B. 127.0.0.1,::1 oder im Docker-Netz ' +
-  '172.16.0.0/12,192.168.0.0/16) – oder auf *, wenn nur der Proxy den Port erreicht. Ohne Proxy davor: TRUST_PROXY_HOPS=0.';
+  '172.16.0.0/12,192.168.0.0/16) oder auf *, wenn nur der Proxy den Port erreicht. Ohne Proxy davor: TRUST_PROXY_HOPS=0.';
 
 /** `proxies: false` für die Migrationen – sie nehmen keine Anfragen an. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, { proxies = true } = {}): Config {

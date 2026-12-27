@@ -150,7 +150,7 @@ export function PdfButton({ run, className }: { run: Pick<ProtocolData, 'title' 
     <PdfDownload
       root=".protocol"
       pack={PROTOCOL_PACK}
-      title={`Fotoprotokoll – ${run.title}`}
+      title={`Fotoprotokoll: ${run.title}`}
       fileName={protocolFileName(run)}
       className={className}
     />
@@ -182,7 +182,7 @@ export function ProtocolView({
   // Der Dokumenttitel wird zum Dateinamen der PDF
   useEffect(() => {
     const previous = document.title;
-    document.title = `Fotoprotokoll – ${run.title} – ${new Date(run.startedAt).toLocaleDateString('de-DE')}`;
+    document.title = `Fotoprotokoll ${run.title} (${new Date(run.startedAt).toLocaleDateString('de-DE')})`;
     return () => {
       document.title = previous;
     };
@@ -215,7 +215,7 @@ export function ProtocolView({
             <dd>
               {started.toLocaleTimeString('de-DE', { timeStyle: 'short' })}
               {ended &&
-                ` – ${
+                ` bis ${
                   ended.toDateString() === started.toDateString()
                     ? ended.toLocaleTimeString('de-DE', { timeStyle: 'short' })
                     : ended.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })

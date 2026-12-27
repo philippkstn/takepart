@@ -385,7 +385,7 @@ export function assetRoutes(app: FastifyInstance, db: Db) {
     // Miniatur bzw. Druckbild, falls vorhanden – sonst das volle Bild (dann derselbe Eintrag wie dieses)
     const column = variant === 'thumb' && meta.thumb_mime ? 'thumb' : variant === 'hires' && meta.hires_mime ? 'hires' : 'data';
     const acquired = acquireAsset(db, column, meta.public_id);
-    const busy = () => reply.code(503).header('Retry-After', '20').send({ error: 'Gerade sehr viele Abrufe – bitte gleich noch einmal' });
+    const busy = () => reply.code(503).header('Retry-After', '20').send({ error: 'Gerade sehr viele Abrufe, bitte gleich noch einmal' });
     if (!acquired) return busy();
     entry = acquired;
     const asset = await acquired.value;

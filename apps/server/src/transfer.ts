@@ -972,8 +972,8 @@ export function transferRoutes(app: FastifyInstance, db: Db) {
 
   const takeExport = slotHook(
     exportSlots,
-    'Es laufen schon zwei Exporte – bitte warte, bis einer fertig ist',
-    'Gerade laufen viele Exporte – bitte gleich noch einmal versuchen',
+    'Es laufen schon zwei Exporte, bitte warte, bis einer fertig ist',
+    'Gerade laufen viele Exporte, bitte gleich noch einmal versuchen',
   );
 
   // Exportieren darf, wer bearbeiten darf (Entscheidung: auch Mitbearbeitende ohne Moderationsrecht)
@@ -1018,8 +1018,8 @@ export function transferRoutes(app: FastifyInstance, db: Db) {
 
   const takeImport = slotHook(
     importSlots,
-    'Es läuft schon ein Import – bitte warte, bis er fertig ist',
-    'Gerade laufen schon zwei Importe – bitte gleich noch einmal versuchen',
+    'Es läuft schon ein Import, bitte warte, bis er fertig ist',
+    'Gerade laufen schon zwei Importe, bitte gleich noch einmal versuchen',
   );
 
   app.post(

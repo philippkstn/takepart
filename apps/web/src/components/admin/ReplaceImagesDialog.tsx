@@ -70,7 +70,7 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
       if (!match) {
         throw new Error(
           `Das PDF hat ${counted(pages.length, 'Seite', 'Seiten')}, die Präsentation ${counted(imageSlides.length, 'Bildfolie', 'Bildfolien')}, und nicht jede Folie hat eine Seite mit ` +
-            'derselben Überschrift. Bitte denselben Foliensatz exportieren – sonst ließen sich die Bilder nicht sicher zuordnen.',
+            'derselben Überschrift. Bitte denselben Foliensatz exportieren, sonst ließen sich die Bilder nicht sicher zuordnen.',
         );
       }
       // PDF-Seite → Bildfolie
@@ -107,9 +107,9 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
           </button>
         </div>
         <p className="muted small">
-          Lade dieselbe Präsentation erneut als PDF hoch. Die {imageSlides.length} importierten Folien bekommen der Reihe nach das neue Bild
-          – in hoher Auflösung und mit kopierbarem Text fürs Fotoprotokoll. Folien, Notizen und alle Ergebnisse bleiben erhalten; mit der
-          PowerPoint-Datei werden auch die Animationen neu eingelesen. Enthält das PDF zusätzliche Seiten, wird über die Überschriften
+          Lade dieselbe Präsentation erneut als PDF hoch. Die {imageSlides.length} importierten Folien bekommen der Reihe nach das neue
+          Bild, in hoher Auflösung und mit kopierbarem Text fürs Fotoprotokoll. Folien, Notizen und alle Ergebnisse bleiben erhalten; mit
+          der PowerPoint-Datei werden auch die Animationen neu eingelesen. Enthält das PDF zusätzliche Seiten, wird über die Überschriften
           zugeordnet.
         </p>
 
@@ -135,7 +135,7 @@ export function ReplaceImagesDialog({ presentationId, imageSlides, onClose, onDo
           <span className="grow">
             <strong>{pptx ? pptx.name : 'PowerPoint (optional)'}</strong>
             <span className="small faint" style={{ display: 'block' }}>
-              Liest die Animationen neu ein – und nötig, wenn das PDF ausgeblendete Folien enthält (z. B. Export aus Google Slides)
+              Liest die Animationen neu ein. Auch nötig, wenn das PDF ausgeblendete Folien enthält (z. B. Export aus Google Slides)
             </span>
           </span>
           <input

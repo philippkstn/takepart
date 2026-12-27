@@ -141,7 +141,7 @@ export default function ParticipantPage({ code }: { code: string }) {
   useEffect(() => {
     if (!runTitle) return;
     const previous = document.title;
-    document.title = `${runTitle} – TakePart`;
+    document.title = `${runTitle} · TakePart`;
     return () => {
       document.title = previous;
     };
@@ -179,7 +179,7 @@ export default function ParticipantPage({ code }: { code: string }) {
             {/* Fotoprotokoll (alle Folien und Beiträge, ohne Namen) zuerst; die knappe Freigabe nur ohne es */}
             {ended.protocolUrl ? (
               <>
-                <p className="small muted">Alle Folien, Ergebnisse und Beiträge zum Nachlesen – ohne Namen.</p>
+                <p className="small muted">Alle Folien, Ergebnisse und Beiträge zum Nachlesen, ohne Namen.</p>
                 <Link className="btn btn-primary" to={ended.protocolUrl}>
                   Fotoprotokoll ansehen
                 </Link>

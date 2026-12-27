@@ -567,7 +567,7 @@ function TeamsStage({ view, slide }: { view: DisplayView; slide: Extract<PublicS
           </div>
         ) : named === 0 ? (
           <div className="stage-waiting">
-            <span>Gebt auf eurem Gerät euren Namen ein – gleich werden die Gruppen gebildet.</span>
+            <span>Gebt auf eurem Gerät euren Namen ein. Gleich werden die Gruppen gebildet.</span>
           </div>
         ) : (
           <ul className="teams-names">
@@ -595,7 +595,7 @@ function HiddenResults({ answers, people = false }: { answers: number; people?: 
         <strong className="tabular">
           <AnimatedNumber value={answers} />
         </strong>{' '}
-        {people ? (answers === 1 ? 'Person hat' : 'Personen haben') + ' mitgemacht' : answers === 1 ? 'Antwort' : 'Antworten'} – Ergebnisse
+        {people ? (answers === 1 ? 'Person hat' : 'Personen haben') + ' mitgemacht' : answers === 1 ? 'Antwort' : 'Antworten'}, Ergebnisse
         folgen
       </span>
     </div>
@@ -648,7 +648,7 @@ function SlideStage({
               <h1 className="stage-title stage-title-xl">{slide.config.title || 'Pause'}</h1>
             )}
             <p className="stage-body">
-              {view.pause ? '' : `${counted(slide.config.minutes, 'Minute', 'Minuten')} – gleich geht es weiter.`}
+              {view.pause ? '' : `${counted(slide.config.minutes, 'Minute', 'Minuten')}, gleich geht es weiter.`}
             </p>
           </div>
         </div>
@@ -753,7 +753,7 @@ function SlideStage({
           </div>
           {view.posts.length === 0 ? (
             <div className="stage-waiting">
-              <MessageCircleQuestion /> <span>Noch keine Fragen – stellt sie gern über euer Gerät</span>
+              <MessageCircleQuestion /> <span>Noch keine Fragen, stellt sie gern über euer Gerät</span>
             </div>
           ) : (
             // Alle offenen Fragen (nach Stimmen); zu viele scrollen langsam durch

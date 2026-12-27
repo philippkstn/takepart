@@ -91,17 +91,17 @@ export function BoardStage({ view, slide, onBoard }: { view: DisplayView; slide:
         <Count ctx={ctx} />
       </div>
       <LayoutGroup id={`board-${slide.id}`}>
-      <div className="board-body">
-        {/* Auf dem Beamer wachsen Felder, Gruppen und Tabelle mit ihrem Inhalt und scrollen
+        <div className="board-body">
+          {/* Auf dem Beamer wachsen Felder, Gruppen und Tabelle mit ihrem Inhalt und scrollen
             bei Überlänge – nie abschneiden. Im Steuerpult (Drag & Drop) bleibt das Layout fest. */}
-        {!onBoard && growsOnStage(config) ? (
-          <ScrollingResults key={slide.id} className="stage-scroll board-scroll">
+          {!onBoard && growsOnStage(config) ? (
+            <ScrollingResults key={slide.id} className="stage-scroll board-scroll">
+              <Body ctx={ctx} />
+            </ScrollingResults>
+          ) : (
             <Body ctx={ctx} />
-          </ScrollingResults>
-        ) : (
-          <Body ctx={ctx} />
-        )}
-      </div>
+          )}
+        </div>
       </LayoutGroup>
     </>
   );
@@ -476,8 +476,8 @@ function Collect({ ctx }: { ctx: Ctx }) {
     return (
       <Waiting>
         {breakout
-          ? 'Die Gruppen sammeln – die Karten erscheinen später an der Wand'
-          : 'Karten werden geschrieben – sie erscheinen später an der Wand'}
+          ? 'Die Gruppen sammeln, die Karten erscheinen später an der Wand'
+          : 'Karten werden geschrieben, sie erscheinen später an der Wand'}
       </Waiting>
     );
   // Neueste zuerst: bei vollen Wänden bleiben die frischen Karten sichtbar

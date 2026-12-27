@@ -36,16 +36,16 @@ export interface AboutFeature {
 
 export const ABOUT = {
   name: 'TakePart',
-  title: 'TakePart – interaktive Vorträge und Workshops, Open Source',
+  title: 'TakePart: interaktive Vorträge und Workshops, Open Source',
   tagline: 'Interaktive Vorträge und Workshops',
   /** Ausführlich: JSON-LD, llms.txt und lesbarer Text im ausgelieferten HTML */
   description:
-    'TakePart ist eine kostenlose Open-Source-App für interaktive Vorträge und Workshops: Abstimmungen, Fragen, Quiz, Kartenwand und Gruppenarbeit live – Teilnehmende machen mit Code oder QR-Code auf dem Handy oder Laptop mit, ohne Konto und ohne App. Selbst hostbar per Docker.',
+    'TakePart ist eine kostenlose Open-Source-App für interaktive Vorträge und Workshops: Abstimmungen, Fragen, Quiz, Kartenwand und Gruppenarbeit live. Teilnehmende machen mit Code oder QR-Code auf dem Handy oder Laptop mit, ohne Konto und ohne App. Selbst hostbar per Docker.',
   /** Kurz (≤ 160 Zeichen): `<meta name="description">` und Link-Vorschauen */
   summary:
-    'Kostenlose Open-Source-App für interaktive Vorträge und Workshops: Abstimmungen, Q&A, Quiz, Kartenwand – mitmachen per Code, ohne Konto und App.',
+    'Kostenlose Open-Source-App für interaktive Vorträge und Workshops: Abstimmungen, Q&A, Quiz, Kartenwand. Mitmachen per Code, ohne Konto und App.',
   /** Unterzeile der Startseite unter der Tagline */
-  lead: 'Abstimmen, Fragen stellen, Ideen sammeln, in Gruppen arbeiten – direkt vom Handy oder Laptop, ohne Konto und ohne App.',
+  lead: 'Abstimmen, Fragen stellen, Ideen sammeln, in Gruppen arbeiten. Direkt vom Handy oder Laptop, ohne Konto und ohne App.',
   /** Ablauf aus Sicht des Publikums */
   steps: [
     { title: 'Code ablesen', text: 'Die Präsentation zeigt einen sechsstelligen Code und einen QR-Code.' },
@@ -62,13 +62,13 @@ export const ABOUT = {
       id: 'vote',
       group: 'talk',
       title: 'Abstimmen',
-      text: 'Umfragen, Skalen, Wortwolken und Rangfolgen – das Ergebnis wächst live mit, auf Wunsch erst nach dem Aufdecken.',
+      text: 'Umfragen, Skalen, Wortwolken und Rangfolgen. Das Ergebnis wächst live mit, auf Wunsch erst nach dem Aufdecken.',
     },
     {
       id: 'qa',
       group: 'talk',
       title: 'Fragen aus dem Publikum',
-      text: 'Fragen stellen und abstimmen, die wichtigsten stehen oben – auf Wunsch jederzeit im Vortrag und erst nach Freigabe.',
+      text: 'Fragen stellen und abstimmen. Die wichtigsten stehen oben, auf Wunsch jederzeit im Vortrag und erst nach Freigabe.',
     },
     {
       id: 'quiz',
@@ -80,7 +80,7 @@ export const ABOUT = {
       id: 'slides',
       group: 'talk',
       title: 'Eigene Folien',
-      text: 'PDF oder PowerPoint importieren – mit Sprechernotizen, Animationen, Referentenansicht, Laserpointer und Zeichnen. Fällt das Netz aus, blätterst du einfach weiter.',
+      text: 'PDF oder PowerPoint importieren, mit Sprechernotizen, Animationen, Referentenansicht, Laserpointer und Zeichnen. Fällt das Netz aus, blätterst du einfach weiter.',
     },
     {
       id: 'sync',
@@ -116,7 +116,7 @@ export const ABOUT = {
       id: 'files',
       group: 'workshop',
       title: 'Dateien',
-      text: 'Unterlagen und Links im richtigen Moment freigeben – die Moderation sieht, wer sie schon geöffnet hat.',
+      text: 'Unterlagen und Links im richtigen Moment freigeben. Die Moderation sieht, wer sie schon geöffnet hat.',
     },
     {
       id: 'pause',
@@ -134,7 +134,7 @@ export const ABOUT = {
       id: 'templates',
       group: 'prep',
       title: 'Vorlagen und Bausteine',
-      text: 'Workshop-Gerüst, Retro, Kick-off, Schulung und fertige Übungen wie Think-Pair-Share – mit Ablaufplan und Sprechernotizen.',
+      text: 'Workshop-Gerüst, Retro, Kick-off, Schulung und fertige Übungen wie Think-Pair-Share, mit Ablaufplan und Sprechernotizen.',
     },
     {
       id: 'rehearsal',
@@ -152,7 +152,7 @@ export const ABOUT = {
       id: 'protocol',
       group: 'prep',
       title: 'Fotoprotokoll',
-      text: 'Ergebnisse, Karten, Gruppen und Notizen als druckfertiges PDF oder als Link – auf Wunsch ohne Namen, mit den Dateien oder mehrere Durchführungen in einem Link.',
+      text: 'Ergebnisse, Karten, Gruppen und Notizen als druckfertiges PDF oder als Link, auf Wunsch ohne Namen, mit den Dateien oder mehrere Durchführungen in einem Link.',
     },
     {
       id: 'handout',
@@ -171,7 +171,7 @@ export const ABOUT = {
   faq: [
     {
       q: 'Brauchen Teilnehmende ein Konto oder eine App?',
-      a: 'Nein. Sie scannen den QR-Code oder geben den sechsstelligen Code im Browser ein – auf Handy, Tablet oder Laptop. Einen Namen geben sie nur an, wo eine Folie ihn braucht, etwa beim Quiz oder in Gruppen.',
+      a: 'Nein. Sie scannen den QR-Code oder geben den sechsstelligen Code im Browser ein, auf Handy, Tablet oder Laptop. Einen Namen geben sie nur an, wo eine Folie ihn braucht, etwa beim Quiz oder in Gruppen.',
     },
     {
       q: 'Wie viele Personen können mitmachen?',
@@ -204,5 +204,4 @@ export const ABOUT = {
 export const featureLine = (f: { title: string; text: string }) => `${f.title}: ${f.text}`;
 
 /** Funktionen je Abschnitt in der Reihenfolge der Startseite */
-export const featureGroups = () =>
-  ABOUT.groups.map((g) => ({ ...g, features: ABOUT.features.filter((f) => f.group === g.id) }));
+export const featureGroups = () => ABOUT.groups.map((g) => ({ ...g, features: ABOUT.features.filter((f) => f.group === g.id) }));

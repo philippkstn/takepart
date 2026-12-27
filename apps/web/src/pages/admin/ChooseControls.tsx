@@ -30,8 +30,8 @@ export function ChooseControls({ view, op, busy }: { view: HostView; op: (o: Boa
         {view.answers} {view.answers === 1 ? 'Antwort' : 'Antworten'}
         {!view.resultsVisible && ' · Ergebnisse auf dem Beamer verborgen'}
       </span>
-      {tie && <p className="small faint">{tie} – alle gleichauf liegenden stehen zur Wahl.</p>}
-      <p className="small faint">Kategorie antippen, um sie festzulegen – sonst zählen die meistgewählten.</p>
+      {tie && <p className="small faint">{tie}. Alle gleichauf liegenden stehen zur Wahl.</p>}
+      <p className="small faint">Kategorie antippen, um sie festzulegen. Sonst zählen die meistgewählten.</p>
       <ul className="mod-list">
         {board.targets.map((key) => {
           const counts = results?.picks[key];

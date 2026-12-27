@@ -55,7 +55,7 @@ export function ShareDialog({ presentationId, onClose }: { presentationId: numbe
           </button>
         </div>
         <p className="muted small">
-          Mit anderen Konten dieser TakePart-Installation. Wer bearbeiten darf, arbeitet gleichzeitig mit dir im Editor – Änderungen
+          Mit anderen Konten dieser TakePart-Installation. Wer bearbeiten darf, arbeitet gleichzeitig mit dir im Editor. Änderungen
           erscheinen sofort, jede Bearbeitung landet in den Versionen.
         </p>
         <form

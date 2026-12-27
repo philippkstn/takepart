@@ -173,7 +173,7 @@ export async function buildApp(config: Config, db: Db): Promise<{ app: FastifyIn
           : code === 'FST_ERR_CTP_EMPTY_JSON_BODY' || code === 'FST_ERR_CTP_INVALID_JSON_BODY'
             ? 'Ungültige Anfrage'
             : status === 429
-              ? 'Zu viele Anfragen – bitte kurz warten und noch einmal versuchen'
+              ? 'Zu viele Anfragen, bitte kurz warten und noch einmal versuchen'
               : (err as Error).message;
     return reply.code(status).send({ error: message });
   });

@@ -47,8 +47,8 @@ export function RateControls({ view, op, busy }: { view: HostView; op: (o: Board
         {votes ? `${view.answers} ${view.answers === 1 ? 'Antwort' : 'Antworten'}` : 'Die Moderation ordnet ein'}
         {votes && !view.resultsVisible && ' · Stimmen auf dem Beamer verborgen'}
       </span>
-      {tie && <p className="small faint">{tie} – alle gleichauf liegenden stehen zur Wahl.</p>}
-      <p className="small faint">Stufe antippen, um sie festzulegen – noch einmal antippen hebt die Festlegung auf.</p>
+      {tie && <p className="small faint">{tie}. Alle gleichauf liegenden stehen zur Wahl.</p>}
+      <p className="small faint">Stufe antippen, um sie festzulegen. Noch einmal antippen hebt die Festlegung auf.</p>
       <ul className="mod-list">
         {board.targets.map((key) => (
           <li key={key} className="mod-item">

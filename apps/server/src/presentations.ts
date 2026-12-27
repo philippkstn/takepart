@@ -28,7 +28,17 @@ import { accessOf, hasAccess, ownsBrand, requireAccess, requireAccessBeforeBody,
 import { accountOf, requireHost } from './auth.ts';
 import { BRAND_COLUMNS, brandView, type BrandRow } from './brands.ts';
 import { exec, json, one, query, transaction, type Conn, type Db } from './db.ts';
-import { parseRejoinHint, rejoinHintSchema, sameValue, mergeConfig, markBuildsOrigin, onNewImage, pruneTaskTargets, TRASH_DAYS, type BuildsConfig } from '@slides/shared';
+import {
+  parseRejoinHint,
+  rejoinHintSchema,
+  sameValue,
+  mergeConfig,
+  markBuildsOrigin,
+  onNewImage,
+  pruneTaskTargets,
+  TRASH_DAYS,
+  type BuildsConfig,
+} from '@slides/shared';
 import { DEMO_TITLE, insertDemoSlides } from './demo.ts';
 import type { LiveHub } from './live.ts';
 import { touchOf, touchPresentation, type EditHub } from './editing.ts';
@@ -367,8 +377,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       await exec(db, 'UPDATE presentations SET target_minutes = ? WHERE id = ?', [body.targetMinutes, id]);
     if (body.rejoinHint !== undefined)
       await exec(db, 'UPDATE presentations SET rejoin_hint = ? WHERE id = ?', [JSON.stringify(body.rejoinHint), id]);
-    if (body.anonymous !== undefined)
-      await exec(db, 'UPDATE presentations SET anonymous = ? WHERE id = ?', [body.anonymous ? 1 : 0, id]);
+    if (body.anonymous !== undefined) await exec(db, 'UPDATE presentations SET anonymous = ? WHERE id = ?', [body.anonymous ? 1 : 0, id]);
     if (body.title !== undefined) await exec(db, 'UPDATE presentations SET title = ? WHERE id = ?', [body.title, id]);
     if (body.brandId !== undefined) await exec(db, 'UPDATE presentations SET brand_id = ? WHERE id = ?', [body.brandId, id]);
     await touch(request, id, { slides: [] });
@@ -404,11 +413,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
       target_minutes: number | null;
       rejoin_hint: string | null;
       anonymous: number;
-    }>(
-      db,
-      'SELECT title, brand_id, share_slides, target_minutes, rejoin_hint, anonymous FROM presentations WHERE id = ?',
-      [id],
-    );
+    }>(db, 'SELECT title, brand_id, share_slides, target_minutes, rejoin_hint, anonymous FROM presentations WHERE id = ?', [id]);
     if (!pres) return reply.code(404).send({ error: 'Präsentation nicht gefunden' });
     const slides = await loadSlides(db, id);
     const notes = new Map(
@@ -623,7 +628,7 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
         // Datei-Folien: nur Dateien dieser Präsentation, Name und Größe aus der Datei
         if (hasDownloads(row)) {
           const files = await checkedDownloadFiles(conn, row.presentation_id, (config as SlideConfigs['download']).files);
-          if (!files) return { kind: 'invalid', message: 'Diese Datei gibt es nicht (mehr) – bitte erneut hochladen' };
+          if (!files) return { kind: 'invalid', message: 'Diese Datei gibt es nicht (mehr), bitte erneut hochladen' };
           config = { ...config, files };
           // Aufgaben-Folie: Ziele nur für vorhandene Dateien/Links (sonst gälte ein später gleicher Schlüssel)
           if (row.type === 'tasks') config = { ...config, targets: pruneTaskTargets(config as SlideConfigs['tasks']) };
@@ -972,7 +977,8 @@ export function presentationRoutes(app: FastifyInstance, db: Db, live: LiveHub, 
         id,
         body.items.length,
         body.items.reduce(
-          (sum, it) => sum + contentBytes({ asset: it.asset, width: it.width, height: it.height, title: it.title, builds: it.builds }, it.notes),
+          (sum, it) =>
+            sum + contentBytes({ asset: it.asset, width: it.width, height: it.height, title: it.title, builds: it.builds }, it.notes),
           0,
         ),
       );

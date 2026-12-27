@@ -47,7 +47,7 @@ export function callGoogle<T>(fn: GoogleCall, args: unknown[] = [], timeout = 60
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => {
       pending.delete(id);
-      reject(new Error('Google Slides antwortet nicht – bitte die Seitenleiste neu öffnen'));
+      reject(new Error('Google Slides antwortet nicht, bitte die Seitenleiste neu öffnen'));
     }, timeout);
     pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
     // Ziel unbekannt (Unterdomain der Seitenleiste wechselt); eingebettet werden darf die Seite nur von Google (CSP)

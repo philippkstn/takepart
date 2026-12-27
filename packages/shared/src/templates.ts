@@ -29,7 +29,7 @@ export const DEFAULT_TEMPLATE_ID = 'workshop';
 const thanks = (body = 'Schön, dass du dabei warst.'): BlockSlide => ({
   type: 'content',
   config: { title: 'Danke!', body },
-  notes: 'Kurz sagen, wie es weitergeht – Fotoprotokoll, nächster Termin, Ansprechperson.',
+  notes: 'Kurz sagen, wie es weitergeht: Fotoprotokoll, nächster Termin, Ansprechperson.',
   schedule: { plannedMinutes: 1 },
 });
 
@@ -39,7 +39,7 @@ const parking = (minutes = 2): BlockSlide => ({
     board: PARKING_BOARD,
     mode: 'collect',
     prompt: 'Parkplatz: Fragen und Themen für später',
-    task: 'Was dir zwischendurch einfällt, kannst du jederzeit hier ablegen – auf jeder Folie.',
+    task: 'Was dir zwischendurch einfällt, kannst du jederzeit hier ablegen, auf jeder Folie.',
     maxCards: 10,
     anytime: true,
   },
@@ -70,8 +70,7 @@ export const TEMPLATES: PresentationTemplate[] = [
   {
     id: DEFAULT_TEMPLATE_ID,
     name: 'Workshop-Gerüst',
-    description:
-      'Ankommen, Parkplatz, Erwartungen und am Ende Vorsatz, Vorher-Nachher, Fragen und Feedback – dein Inhalt kommt dazwischen.',
+    description: 'Ankommen, Parkplatz, Erwartungen und am Ende Vorsatz, Vorher-Nachher, Fragen und Feedback. Dein Inhalt kommt dazwischen.',
     audience: 'Workshops und Seminare jeder Art',
     slides: STARTER_SLIDES,
   },
@@ -101,7 +100,7 @@ export const TEMPLATES: PresentationTemplate[] = [
       {
         type: 'scale',
         config: { question: 'Wie zufrieden bist du mit dem letzten Abschnitt?', max: 5, minLabel: 'gar nicht', maxLabel: 'sehr' },
-        notes: 'Die Verteilung ist wichtiger als der Durchschnitt – Ausreißer später behutsam ansprechen.',
+        notes: 'Die Verteilung ist wichtiger als der Durchschnitt. Ausreißer später behutsam ansprechen.',
         schedule: { plannedMinutes: 2 },
       },
       {
@@ -116,7 +115,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           startHidden: true,
         },
         notes:
-          'Erst still schreiben, die Karten bleiben auf dem Beamer verborgen. Danach aufdecken und reihum vorlesen lassen – nur Verständnisfragen, noch keine Lösungen.',
+          'Erst still schreiben, die Karten bleiben auf dem Beamer verborgen. Danach aufdecken und reihum vorlesen lassen: nur Verständnisfragen, noch keine Lösungen.',
         schedule: {
           phases: [
             { label: 'Still schreiben', minutes: 7 },
@@ -180,9 +179,9 @@ export const TEMPLATES: PresentationTemplate[] = [
         type: 'content',
         config: {
           title: 'Worum es geht',
-          body: 'Ziel des Projekts\nWas dazugehört – und was nicht\nZeitrahmen und wichtige Termine\nWer beteiligt ist',
+          body: 'Ziel des Projekts\nWas dazugehört und was nicht\nZeitrahmen und wichtige Termine\nWer beteiligt ist',
         },
-        notes: 'Hier das Projekt vorstellen – Folien gern per PDF-Import ergänzen. Ziel in einem Satz, Abgrenzung klar benennen.',
+        notes: 'Hier das Projekt vorstellen. Folien gern per PDF-Import ergänzen. Ziel in einem Satz, Abgrenzung klar benennen.',
         schedule: { plannedMinutes: 15 },
       },
       {
@@ -190,13 +189,13 @@ export const TEMPLATES: PresentationTemplate[] = [
         config: {
           board: EXPECTATIONS_BOARD,
           mode: 'collect',
-          prompt: 'Was erhoffst du dir von dem Projekt – und was bereitet dir Sorgen?',
+          prompt: 'Was erhoffst du dir von dem Projekt, und was bereitet dir Sorgen?',
           maxCards: 4,
           tags: ['Hoffnung', 'Bedenken'],
           askName: true,
         },
         notes:
-          'Jede Karte als Hoffnung oder Bedenken kennzeichnen. Reihum vorstellen lassen. Bedenken ernst nehmen – sie sind oft die ersten Risiken.',
+          'Jede Karte als Hoffnung oder Bedenken kennzeichnen. Reihum vorstellen lassen. Bedenken ernst nehmen. Sie sind oft die ersten Risiken.',
         schedule: {
           phases: [
             { label: 'Schreiben', minutes: 5 },
@@ -218,7 +217,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           board: RISKS_BOARD,
           mode: 'collect',
           prompt: 'Was könnte das Projekt gefährden?',
-          task: 'Ein Risiko pro Karte – möglichst konkret: Was passiert, und was wäre die Folge?',
+          task: 'Ein Risiko pro Karte, möglichst konkret: Was passiert, und was wäre die Folge?',
           maxCards: 3,
           startHidden: true,
         },
@@ -287,7 +286,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           commentLabel: 'Was brauchst du noch?',
           recall: EXPECTATIONS_BOARD,
         },
-        notes: 'Alle sehen auf ihrem Gerät die eigenen Hoffnungen und Bedenken vom Anfang – passt das Bild noch?',
+        notes: 'Alle sehen auf ihrem Gerät die eigenen Hoffnungen und Bedenken vom Anfang. Passt das Bild noch?',
         schedule: { plannedMinutes: 4 },
       },
       thanks('Auf einen guten Start! Das Fotoprotokoll mit allen Ergebnissen kommt per Link.'),
@@ -303,7 +302,7 @@ export const TEMPLATES: PresentationTemplate[] = [
       {
         type: 'scale',
         config: { question: 'Wie sicher fühlst du dich heute mit dem Thema?', max: 5, minLabel: 'unsicher', maxLabel: 'sehr sicher' },
-        notes: 'Dieselbe Frage kommt am Ende noch einmal – so wird der Lernfortschritt sichtbar.',
+        notes: 'Dieselbe Frage kommt am Ende noch einmal. So wird der Lernfortschritt sichtbar.',
         schedule: { plannedMinutes: 2 },
       },
       {
@@ -340,7 +339,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           correct: [1],
           timeLimit: 30,
         },
-        notes: 'Danach die Rangliste zeigen – kurz, nicht als Wettbewerb aufbauschen.',
+        notes: 'Danach die Rangliste zeigen: kurz, nicht als Wettbewerb aufbauschen.',
         schedule: { plannedMinutes: 2 },
       },
       pause(10),
@@ -377,7 +376,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           correct: [0, 2],
           timeLimit: 40,
         },
-        notes: 'Mehrere richtige Antworten – vorher darauf hinweisen.',
+        notes: 'Mehrere richtige Antworten: vorher darauf hinweisen.',
         schedule: { plannedMinutes: 2 },
       },
       {
@@ -429,7 +428,7 @@ export const TEMPLATES: PresentationTemplate[] = [
         type: 'qa',
         config: {
           title: 'Fragen jederzeit',
-          task: 'Stell deine Frage jederzeit – am Ende beantworte ich die mit den meisten Stimmen.',
+          task: 'Stell deine Frage jederzeit. Am Ende beantworte ich die mit den meisten Stimmen.',
           moderated: true,
           anytime: true,
         },
@@ -442,7 +441,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           question: 'Wie viel Erfahrung hast du mit dem Thema?',
           options: ['Viel', 'Etwas', 'Kaum', 'Keine'],
         },
-        notes: 'Einstieg zum Mitmachen – danach weiß der Raum, dass Mitmachen gefragt ist.',
+        notes: 'Einstieg zum Mitmachen. Danach weiß der Raum, dass Mitmachen gefragt ist.',
         schedule: { plannedMinutes: 2 },
       },
       {
@@ -484,7 +483,7 @@ export const TEMPLATES: PresentationTemplate[] = [
       {
         type: 'wordcloud',
         config: { question: 'Was fällt dir zur Frage des Tages spontan ein?', maxWords: 3 },
-        notes: 'Aufwärmen – noch keine Bewertung. Die Wolke zeigt, wie unterschiedlich der Blick auf die Frage ist.',
+        notes: 'Aufwärmen, noch keine Bewertung. Die Wolke zeigt, wie unterschiedlich der Blick auf die Frage ist.',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -509,7 +508,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           startHidden: true,
         },
         notes:
-          'Erst allein und still schreiben – die Karten bleiben verborgen, damit niemand abschreibt. Dann aufdecken und reihum vorstellen lassen, jede Person ihre eigenen Karten.',
+          'Erst allein und still schreiben. Die Karten bleiben verborgen, damit niemand abschreibt. Dann aufdecken und reihum vorstellen lassen, jede Person ihre eigenen Karten.',
         schedule: {
           phases: [
             { label: 'Allein schreiben', minutes: 8 },
@@ -600,7 +599,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           dots: 5,
           stack: false,
         },
-        notes: 'Fünf Punkte pro Person, höchstens einer je Vorhaben – so zählt die Breite der Zustimmung.',
+        notes: 'Fünf Punkte pro Person, höchstens einer je Vorhaben, so zählt die Breite der Zustimmung.',
         schedule: { plannedMinutes: 5 },
       },
       pause(10),
@@ -618,7 +617,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           quadrants: ['Quick Wins', 'Strategisch', 'Mitnehmen', 'Zurückstellen'],
         },
         notes:
-          'Alle schätzen die acht Vorhaben mit den meisten Punkten ein. Bei großer Streuung nachfragen: Wer hat hoch, wer niedrig eingeschätzt – und warum? Werte notfalls im Steuerpult festlegen.',
+          'Alle schätzen die acht Vorhaben mit den meisten Punkten ein. Bei großer Streuung nachfragen: Wer hat hoch, wer niedrig eingeschätzt, und warum? Werte notfalls im Steuerpult festlegen.',
         schedule: { plannedMinutes: 20 },
       },
       {
@@ -648,7 +647,7 @@ export const TEMPLATES: PresentationTemplate[] = [
       {
         type: 'feedback',
         config: { question: 'Wie zufrieden bist du mit dem Ergebnis?', withComment: true, commentLabel: 'Was nimmst du mit?' },
-        notes: 'Feedback kurz halten – das Ergebnis ist die Tabelle.',
+        notes: 'Feedback kurz halten. Das Ergebnis ist die Tabelle.',
         schedule: { plannedMinutes: 3 },
       },
       thanks('Prioritäten, Matrix und offene Punkte stehen im Fotoprotokoll.'),
@@ -665,7 +664,7 @@ export const TEMPLATES: PresentationTemplate[] = [
         type: 'qa',
         config: {
           title: 'Fragen zum Start',
-          task: 'Was du schon immer wissen wolltest – frag jederzeit.',
+          task: 'Was du schon immer wissen wolltest: frag jederzeit.',
           moderated: true,
           anytime: true,
         },
@@ -688,7 +687,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           compose: 'mix',
         },
         notes:
-          'Bereiche im Editor anpassen. Voreingestellt sind Gruppen zu viert mit gemischten Bereichen – so lernen sich Leute aus verschiedenen Bereichen kennen.',
+          'Bereiche im Editor anpassen. Voreingestellt sind Gruppen zu viert mit gemischten Bereichen. So lernen sich Leute aus verschiedenen Bereichen kennen.',
         schedule: { plannedMinutes: 3 },
       },
       {
@@ -697,7 +696,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           board: 'Gemeinsamkeiten',
           mode: 'collect',
           prompt: 'Was habt ihr alle gemeinsam?',
-          task: 'Findet in eurer Gruppe drei Dinge, die auf alle zutreffen – je überraschender, desto besser. Jede Gemeinsamkeit auf eine Karte.',
+          task: 'Findet in eurer Gruppe drei Dinge, die auf alle zutreffen: je überraschender, desto besser. Jede Gemeinsamkeit auf eine Karte.',
           maxCards: 5,
           perTeam: true,
         },
@@ -713,7 +712,7 @@ export const TEMPLATES: PresentationTemplate[] = [
       {
         type: 'content',
         config: { title: 'Wer wir sind', body: 'Unsere Geschichte\nWas wir machen und für wen\nWie wir zusammenarbeiten' },
-        notes: 'Hier die Organisation vorstellen – gern per PDF-Import. Die Quizfragen danach greifen den Inhalt auf.',
+        notes: 'Hier die Organisation vorstellen, gern per PDF-Import. Die Quizfragen danach greifen den Inhalt auf.',
         schedule: { plannedMinutes: 15 },
       },
       {
@@ -735,7 +734,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           correct: [2],
           timeLimit: 20,
         },
-        notes: 'Nach dem Auflösen die Rangliste zeigen – mit einem Augenzwinkern.',
+        notes: 'Nach dem Auflösen die Rangliste zeigen, mit einem Augenzwinkern.',
         schedule: { plannedMinutes: 2 },
       },
       {
@@ -764,7 +763,7 @@ export const TEMPLATES: PresentationTemplate[] = [
           commentLabel: 'Was hätte dir heute noch geholfen?',
           recall: EXPECTATIONS_BOARD,
         },
-        notes: 'Alle sehen auf ihrem Gerät die eigenen Wünsche von vorhin – wurde schon etwas davon beantwortet?',
+        notes: 'Alle sehen auf ihrem Gerät die eigenen Wünsche von vorhin. Wurde schon etwas davon beantwortet?',
         schedule: { plannedMinutes: 3 },
       },
       thanks('Schön, dass du da bist!'),

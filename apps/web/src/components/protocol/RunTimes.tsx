@@ -58,7 +58,7 @@ export function RunTimes({ runId, startedAt, endedAt }: { runId: number; started
       <span className="run-times">
         <Clock size={14} aria-hidden />
         <span className="tabular">
-          {s.toLocaleTimeString('de-DE', { timeStyle: 'short' })} –{' '}
+          {s.toLocaleTimeString('de-DE', { timeStyle: 'short' })} bis{' '}
           {sameDay
             ? e.toLocaleTimeString('de-DE', { timeStyle: 'short' })
             : e.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}{' '}

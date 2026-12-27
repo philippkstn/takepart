@@ -265,7 +265,7 @@ function TeamCollect({ view, slide, token }: { view: ParticipantView; slide: Boa
       {myTeam ? (
         <TeamBar team={myTeam} slideId={slide.id} token={token} />
       ) : (
-        <Note icon={<Hourglass size={20} />}>Noch keine Gruppe – du sammelst erst einmal für dich.</Note>
+        <Note icon={<Hourglass size={20} />}>Noch keine Gruppe. Du sammelst erst einmal für dich.</Note>
       )}
       <div className={`board-collect ${view.posts.length > 0 ? 'has-cards' : ''}`}>
         {view.locked ? (
@@ -319,7 +319,7 @@ function Arrange({ view, slide, token }: { view: ParticipantView; slide: BoardSl
     return (
       <>
         <Note icon={<Hourglass size={20} />}>
-          {view.locked ? 'Die Wand ist geschlossen.' : 'Die Moderation ordnet die Karten – schau auf die Präsentation.'}
+          {view.locked ? 'Die Wand ist geschlossen.' : 'Die Moderation ordnet die Karten. Schau auf die Präsentation.'}
         </Note>
         {config.mode === 'cluster' && own.length > 0 && (
           <div className="stack-s">
@@ -563,8 +563,8 @@ function ClusterEditor({
     <div className="stack">
       <p className="small muted">
         {all
-          ? 'Ihr ordnet gemeinsam: Karte auf eine Gruppe ziehen – oder antippen und die Gruppe wählen. Überschriften und Karten lassen sich ändern.'
-          : 'Ordne deine Karten ein: Karte auf eine Gruppe ziehen – oder antippen und die Gruppe wählen.'}
+          ? 'Ihr ordnet gemeinsam: Karte auf eine Gruppe ziehen oder antippen und die Gruppe wählen. Überschriften und Karten lassen sich ändern.'
+          : 'Ordne deine Karten ein: Karte auf eine Gruppe ziehen oder antippen und die Gruppe wählen.'}
       </p>
 
       <div className="board-layout">
@@ -674,7 +674,7 @@ function ClusterEditor({
           })}
 
           <DropSection title="Neue Gruppe" onDrop={newGroupFrom} muted>
-            <p className="small faint">Karte hierher ziehen – sie wird zur Überschrift einer neuen Gruppe.</p>
+            <p className="small faint">Karte hierher ziehen. Sie wird zur Überschrift einer neuen Gruppe.</p>
           </DropSection>
         </div>
       </div>
@@ -913,7 +913,7 @@ function Rate({ view, slide, token }: { view: ParticipantView; slide: BoardSlide
   if (view.locked) return <Note icon={<Lock size={20} />}>Die Bewertung ist geschlossen.</Note>;
   return (
     <>
-      <p className="small muted">Schätze relativ ein – was du nicht beurteilen kannst, lässt du leer.</p>
+      <p className="small muted">Schätze relativ ein. Was du nicht beurteilen kannst, lässt du leer.</p>
       <ul className="board-rate-list">
         {board.targets.map((key) => (
           <li key={key} className="card card-pad stack-s">

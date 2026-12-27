@@ -153,7 +153,7 @@ export function moderationRoutes(app: FastifyInstance, db: Db, live: LiveHub) {
   app.post('/api/p/signal', perParticipant, async (request, reply) => {
     const header = request.headers[PARTICIPANT_HEADER];
     const p = await participantByToken(db, typeof header === 'string' ? header : undefined);
-    if (!p) return reply.code(401).send({ error: 'Bitte erneut beitreten – die Sitzung ist abgelaufen' });
+    if (!p) return reply.code(401).send({ error: 'Bitte erneut beitreten, die Sitzung ist abgelaufen' });
     const parsed = signalInput.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Ungültiges Signal' });
     const { kind, active } = parsed.data;

@@ -83,7 +83,7 @@ export function TaskSteps({
             )}
             <span
               className="task-step-minutes tabular"
-              title={s.minutes > 0 ? undefined : 'Ohne feste Zeit – läuft, bis die Moderation weiterschaltet'}
+              title={s.minutes > 0 ? undefined : 'Ohne feste Zeit: läuft, bis die Moderation weiterschaltet'}
             >
               {s.minutes > 0 ? `${s.minutes} Min.` : 'offen'}
             </span>
@@ -121,7 +121,7 @@ export function TaskFinished({ progress, title = 'Fertig', limit }: { progress: 
       </h2>
       {count === 0 ? (
         <p className="small faint" style={{ margin: 0 }}>
-          Noch niemand – die Unteraufgaben lassen sich auf dem eigenen Gerät abhaken.
+          Noch niemand. Die Unteraufgaben lassen sich auf dem eigenen Gerät abhaken.
         </p>
       ) : (
         <ul className="task-finished-names">

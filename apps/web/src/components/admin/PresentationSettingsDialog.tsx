@@ -107,7 +107,7 @@ export function PresentationSettingsDialog({
           <span className="small faint" style={{ fontWeight: 400 }}>
             {isOwner
               ? 'Farben und Logo auf dem Beamer und bei den Teilnehmenden.'
-              : 'Das Branding wählt, wem die Präsentation gehört – es kommt aus dessen Konto.'}
+              : 'Das Branding wählt, wem die Präsentation gehört. Es kommt aus dessen Konto.'}
           </span>
         </label>
 
@@ -121,7 +121,7 @@ export function PresentationSettingsDialog({
           <span>
             Folien bei den Teilnehmenden anzeigen
             <span className="small faint" style={{ display: 'block' }}>
-              Bildfolien erscheinen auch auf den Geräten der Teilnehmenden – mit Laserpointer und Zeichnungen.
+              Bildfolien erscheinen auch auf den Geräten der Teilnehmenden, mit Laserpointer und Zeichnungen.
             </span>
           </span>
         </label>
@@ -136,7 +136,7 @@ export function PresentationSettingsDialog({
           <span>
             Anonym auf dem Beamer
             <span className="small faint" style={{ display: 'block' }}>
-              Keine Teilnehmerzahl und keine Namen – Beiträge ohne Autor, statt Namen „Person 1“, „Person 2“ … (Rangliste, Reihum, Zufall,
+              Keine Teilnehmerzahl und keine Namen: Beiträge ohne Autor, statt Namen „Person 1“, „Person 2“ … (Rangliste, Reihum, Zufall,
               Gruppen). Im Steuerpult für eine Durchführung umschaltbar.
             </span>
           </span>
@@ -214,7 +214,7 @@ export function PresentationSettingsDialog({
             {plannedSum > 0 && <span className="tabular">· geplant: {plannedSum} Min. auf den Folien</span>}
           </span>
           <span className="small faint" style={{ fontWeight: 400 }}>
-            Zeitrahmen des Vortrags – das Steuerpult zeigt die verstrichene Zeit daran gemessen.
+            Zeitrahmen des Vortrags. Das Steuerpult zeigt die verstrichene Zeit daran gemessen.
           </span>
         </div>
       </div>

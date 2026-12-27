@@ -160,7 +160,7 @@ export function Pair<S extends { kind: string }>({
       const next = await connect(res.presentationId, res.token);
       onPaired(next.kind === 'connected' ? ({ ...next, fresh: true } as S) : next);
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 429 ? 'Zu viele Versuche – bitte eine Minute warten.' : errorMessage(err));
+      setError(err instanceof ApiError && err.status === 429 ? 'Zu viele Versuche. Bitte eine Minute warten.' : errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -332,7 +332,7 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
     let note: string | null = null;
     try {
       const { count, placed } = await insertLiveSlides(state.id, powerpointHost, batch);
-      note = `${count === 1 ? 'Folie' : `${count} Folien`} eingefügt${placed ? '' : ' – am Ende der Präsentation, bitte an die richtige Stelle ziehen'}.`;
+      note = `${count === 1 ? 'Folie' : `${count} Folien`} eingefügt${placed ? '' : ', am Ende der Präsentation, bitte an die richtige Stelle ziehen'}.`;
       setResult(note);
       setTab('edit');
     } catch (err) {
@@ -493,7 +493,7 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
           {error.pdf && (
             <>
               {' '}
-              Exportiere die Präsentation stattdessen selbst als PDF (Datei → Exportieren) und wähle beides – PowerPoint-Datei und PDF – im
+              Exportiere die Präsentation stattdessen selbst als PDF (Datei → Exportieren) und wähle beides (PowerPoint-Datei und PDF) im
               TakePart-Editor unter „Importieren“ im PowerPoint-Eintrag.
             </>
           )}
@@ -528,9 +528,9 @@ function Connected({ state, onDisconnected }: { state: Extract<State, { kind: 'c
             {!auto
               ? 'Nach jeder Änderung erneut schicken. Abstimmungen in TakePart bleiben erhalten.'
               : paused
-                ? 'Automatisch angehalten – „An TakePart schicken“ startet es wieder.'
+                ? 'Automatisch angehalten. „An TakePart schicken“ startet es wieder.'
                 : pendingChange
-                  ? 'Änderung erkannt – wird gleich geschickt …'
+                  ? 'Änderung erkannt, wird gleich geschickt …'
                   : 'Erkennt Änderungen beim Arbeiten und schickt nur geänderte Folien. Abstimmungen in TakePart bleiben erhalten.'}
           </p>
         </>

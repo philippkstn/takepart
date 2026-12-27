@@ -138,8 +138,8 @@ export function tagCountText(tags: string[], counts: number[] | undefined): stri
  */
 export function tieAtLimit(n: number, shown: number, moreTied = false): string | null {
   if (n <= 0) return null;
-  if (shown > n) return `Gleichstand auf Platz ${n} – ${shown} Einträge`;
-  return moreTied ? `Gleichstand auf Platz ${n} – weitere liegen gleichauf` : null;
+  if (shown > n) return `Gleichstand auf Platz ${n} (${shown} Einträge)`;
+  return moreTied ? `Gleichstand auf Platz ${n}, weitere liegen gleichauf` : null;
 }
 
 /** Einordnen: gewählte Kategorien eines Eintrags – Festlegung der Moderation, sonst die meistgewählten. */

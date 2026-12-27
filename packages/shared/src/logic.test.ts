@@ -296,8 +296,8 @@ describe('Kartenwand', () => {
   });
 
   it('benennt Gleichstand an der Grenze einer Top-N-Auswahl', () => {
-    expect(tieAtLimit(5, 6)).toBe('Gleichstand auf Platz 5 – 6 Einträge');
-    expect(tieAtLimit(5, 5, true)).toBe('Gleichstand auf Platz 5 – weitere liegen gleichauf');
+    expect(tieAtLimit(5, 6)).toBe('Gleichstand auf Platz 5 (6 Einträge)');
+    expect(tieAtLimit(5, 5, true)).toBe('Gleichstand auf Platz 5, weitere liegen gleichauf');
     expect(tieAtLimit(5, 5)).toBeNull();
     // Großer Gleichstand an der Grenze: es bleibt bei N
     const many = Object.fromEntries(['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].map((k, i) => [k, i === 0 ? 3 : 1]));

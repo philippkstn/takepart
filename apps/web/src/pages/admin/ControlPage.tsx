@@ -133,7 +133,7 @@ function OfflineNotice({ unborn, blocked, onTakeOver }: { unborn: boolean; block
   if (blocked?.kind === 'login')
     return (
       <p className="muted" role="status">
-        Deine Anmeldung ist abgelaufen. Blättern geht weiter – für alles andere{' '}
+        Deine Anmeldung ist abgelaufen. Blättern geht weiter. Für alles andere{' '}
         <a href="/login" target="_blank" rel="noopener">
           in einem neuen Tab anmelden
         </a>
@@ -371,7 +371,7 @@ export default function ControlPage() {
         </button>
         <div className="grow control-title">
           <div className="control-title-row">
-            <strong title={unborn ? view.run.title : `${view.run.title} – ${joinHost()} · Code ${formatCode(view.run.code)}`}>
+            <strong title={unborn ? view.run.title : `${view.run.title} · ${joinHost()} · Code ${formatCode(view.run.code)}`}>
               {view.run.title}
             </strong>
             {!ended && <OfflineStatus images={images} beamerHere={beamerHere} displays={view.displays.connected} />}
@@ -439,7 +439,7 @@ export default function ControlPage() {
                       run: async () => {
                         try {
                           await copyInvitation(view.run.code, view.run.title);
-                          toast('Einladung kopiert – im Chat (Teams, Zoom …) einfügen');
+                          toast('Einladung kopiert, im Chat (Teams, Zoom …) einfügen');
                         } catch {
                           toast('Kopieren nicht möglich', 'error');
                         }
@@ -507,7 +507,7 @@ export default function ControlPage() {
               <li key={s.id}>
                 <button
                   className={`control-slide ${s.id === slide?.id ? 'is-current' : ''} ${s.skipped ? 'is-skipped' : ''}`}
-                  title={s.skipped ? 'Ausgeblendet – „Weiter“ überspringt sie, Klick zeigt sie trotzdem' : undefined}
+                  title={s.skipped ? 'Ausgeblendet: „Weiter“ überspringt sie, Klick zeigt sie trotzdem' : undefined}
                   onClick={() => {
                     void command({ action: 'goto', slideId: s.id });
                     if (narrow) setDrawer(false);
@@ -585,7 +585,7 @@ export default function ControlPage() {
                     <button
                       className="rejoin-hide"
                       onClick={() => command({ action: 'rejoin-hint', enabled: false })}
-                      title={`${view.rejoinHint?.lost === 1 ? '1 Person hat' : `${view.rejoinHint?.lost ?? 0} Personen haben`} die Verbindung verloren – der Beamer zeigt den QR-Code zum Wiedereinstieg. Wieder einschalten im Reiter Beamer.`}
+                      title={`${view.rejoinHint?.lost === 1 ? '1 Person hat' : `${view.rejoinHint?.lost ?? 0} Personen haben`} die Verbindung verloren. Der Beamer zeigt den QR-Code zum Wiedereinstieg. Wieder einschalten im Reiter Beamer.`}
                     >
                       <EyeOff /> QR-Code ausblenden
                     </button>
@@ -627,7 +627,7 @@ export default function ControlPage() {
               }
               title={
                 round
-                  ? 'Runde reihum läuft – Weiter (auch Presenter und Pfeiltasten) ruft die nächste Person auf'
+                  ? 'Runde reihum läuft: Weiter (auch Presenter und Pfeiltasten) ruft die nächste Person auf'
                   : quizLabel
                     ? 'Weiter (auch Presenter und Pfeiltasten) führt erst durch die Folie, dann zur nächsten'
                     : blank && blankNext
@@ -684,8 +684,8 @@ export default function ControlPage() {
                       onClick={() => command({ action: 'rejoin-hint', enabled: !view.rejoinHint!.enabled })}
                       title={
                         view.rejoinHint.enabled
-                          ? 'Verlieren mehrere die Verbindung, zeigt der Beamer klein QR-Code und Code in der Ecke – klicken, um das für diese Durchführung abzuschalten'
-                          : 'Für diese Durchführung aus – klicken, um den QR-Code bei Verbindungsabbrüchen wieder zu erlauben'
+                          ? 'Verlieren mehrere die Verbindung, zeigt der Beamer klein QR-Code und Code in der Ecke. Klicken, um das für diese Durchführung abzuschalten.'
+                          : 'Für diese Durchführung aus. Klicken, um den QR-Code bei Verbindungsabbrüchen wieder zu erlauben.'
                       }
                     >
                       <QrIcon />{' '}
@@ -702,7 +702,7 @@ export default function ControlPage() {
                     onClick={() => command({ action: 'anonymous', enabled: !view.display.anonymous })}
                     title={
                       view.display.anonymous
-                        ? 'Der Beamer zeigt keine Teilnehmerzahl und keine Namen (Platzhalter „Person n“) – klicken, um Namen wieder zu zeigen'
+                        ? 'Der Beamer zeigt keine Teilnehmerzahl und keine Namen (Platzhalter „Person n“). Klicken, um Namen wieder zu zeigen.'
                         : 'Klicken, um auf dem Beamer Teilnehmerzahl und Namen auszublenden (nur diese Durchführung)'
                     }
                   >
@@ -869,7 +869,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
           <h3>Quiz-Finale</h3>
           <p className="muted small">
             {view.leaderboard.length === 0
-              ? 'Noch keine Punkte – die Rangliste entsteht aus den Quizfragen dieser Durchführung.'
+              ? 'Noch keine Punkte. Die Rangliste entsteht aus den Quizfragen dieser Durchführung.'
               : steps === 0
                 ? 'Alle Plätze stehen auf dem Beamer.'
                 : shown >= steps
@@ -916,7 +916,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
               </button>
               {top.length > 0 && (
                 <div className="stack-s">
-                  <span className="label">{top.length > 1 ? 'Gleichstand – wähle ein Wort' : 'Häufigstes Wort'}</span>
+                  <span className="label">{top.length > 1 ? 'Gleichstand: Wähle ein Wort' : 'Häufigstes Wort'}</span>
                   <div className="row">
                     {top.map((w) => (
                       <button
@@ -995,7 +995,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
             )}
             {q.phase === 'open' && (
               <button
-                title="Frage sofort schließen – aufgelöst wird erst danach"
+                title="Frage sofort schließen, aufgelöst wird erst danach"
                 className="btn btn-primary"
                 onClick={() => command({ action: 'quiz-close', slideId: slide.id })}
                 disabled={busy}
@@ -1070,7 +1070,7 @@ function Panel({ view, command, busy }: { view: HostView; command: Cmd; busy: bo
           <h3>Pause</h3>
           <p className="small muted">
             {view.state.pause
-              ? 'Läuft – verlängern oder beenden unten bei „Pause“. Weiterblättern beendet sie ebenfalls.'
+              ? 'Läuft. Verlängern oder beenden unten bei „Pause“. Weiterblättern beendet sie ebenfalls.'
               : `Beendet. Neu starten mit ${counted(slide.config.minutes, 'Minute', 'Minuten')}:`}
           </p>
           {!view.state.pause && (
@@ -1234,7 +1234,7 @@ function PresenterClock({ view, offset, onReset }: { view: HostView; offset: num
       <button
         className="clock-timer tabular"
         onClick={async () => (await confirm({ title: 'Vortragszeit auf 0 setzen?', confirmLabel: 'Zurücksetzen' })) && onReset()}
-        title="Vortragszeit – klicken zum Zurücksetzen"
+        title="Vortragszeit, klicken zum Zurücksetzen"
       >
         <Timer size={15} />
         {minutes}:{String(seconds).padStart(2, '0')}
@@ -1333,15 +1333,15 @@ function DownloadRelease({
         </ul>
       )}
       {count === 0 ? (
-        <p className="small muted">Diese Folie hat noch keine Dateien oder Links – im Editor hinzufügen.</p>
+        <p className="small muted">Diese Folie hat noch keine Dateien oder Links. Im Editor hinzufügen.</p>
       ) : released ? (
         <>
-          <p className="small muted">Bei allen Teilnehmenden oben unter „Dateien“ – auch auf den folgenden Folien.</p>
+          <p className="small muted">Bei allen Teilnehmenden oben unter „Dateien“, auch auf den folgenden Folien.</p>
           <div className="row">
             <button
               className="btn btn-small btn-ghost"
               disabled={busy}
-              title="Blendet „Dateien“ bei den Teilnehmenden aus – schon geladene Dateien und weitergegebene Links bleiben nutzbar"
+              title="Blendet „Dateien“ bei den Teilnehmenden aus. Schon geladene Dateien und weitergegebene Links bleiben nutzbar."
               onClick={() => toggle(false)}
             >
               <Undo2 /> Freigabe zurücknehmen
@@ -1351,7 +1351,7 @@ function DownloadRelease({
       ) : (
         <>
           <p className="small muted">
-            {count === 1 ? 'Ein Eintrag' : `${count} Einträge`} – nach der Freigabe bei allen Teilnehmenden oben unter „Dateien“.
+            {count === 1 ? 'Ein Eintrag' : `${count} Einträge`}, nach der Freigabe bei allen Teilnehmenden oben unter „Dateien“.
           </p>
           <button
             title="Zeigt die Dateien bei allen Teilnehmenden"
@@ -1487,7 +1487,7 @@ function TasksPanel({
                 </li>
               ))}
             </ul>
-            <p className="small muted">Ohne Einteilung davor sehen alle diese Liste – die Gruppen finden sich im Raum.</p>
+            <p className="small muted">Ohne Einteilung davor sehen alle diese Liste. Die Gruppen finden sich im Raum.</p>
           </div>
         ))}
       {files.length + links.length > 0 && <DownloadRelease view={view} slide={slide} command={command} busy={busy} primary={false} />}
@@ -1618,7 +1618,7 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
           <button
             className="btn btn-small"
             onClick={() => void command({ action: 'countdown-skip' })}
-            title="Aktuelle Phase beenden und mit der nächsten weitermachen – auf dem Beamer und bei den Teilnehmenden"
+            title="Aktuelle Phase beenden und mit der nächsten weitermachen, auf dem Beamer und bei den Teilnehmenden"
           >
             <SkipForward /> {lastPhase ? 'Phase beenden' : 'Nächste Phase'}
           </button>
@@ -1653,7 +1653,7 @@ function CountdownControl({ view, offset, command }: { view: HostView; offset: n
           onChange={async (e) => {
             const v = e.target.value;
             if (v === 'custom') {
-              const minutes = await askMinutes(prompt, 'Countdown – wie viele Minuten?', 240);
+              const minutes = await askMinutes(prompt, 'Countdown: Wie viele Minuten?', 240);
               if (minutes !== null) start(Math.round(minutes * 60));
             } else if (v) start(Number(v) * 60);
           }}
@@ -1693,7 +1693,7 @@ function EndRunDialog({ ending, onClose, onEnd }: { ending: boolean; onClose: ()
           <span>
             Fotoprotokoll mit den Teilnehmenden teilen
             <span className="faint" style={{ display: 'block' }}>
-              Alle Folien, Ergebnisse, Beiträge und freigegebenen Dateien – ohne Namen. Die Teilnehmenden sehen nach dem Ende einen Link;
+              Alle Folien, Ergebnisse, Beiträge und freigegebenen Dateien, ohne Namen. Die Teilnehmenden sehen nach dem Ende einen Link;
               zurückziehen im Archiv. {TYPED_NAMES_NOTE}
             </span>
           </span>

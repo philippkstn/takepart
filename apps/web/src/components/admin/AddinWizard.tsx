@@ -183,7 +183,7 @@ export function AddinWizard({
       toast(`${label} kopiert`);
       return true;
     } catch {
-      toast('Kopieren ging nicht – bitte von Hand markieren', 'error');
+      toast('Kopieren ging nicht, bitte von Hand markieren', 'error');
       return false;
     }
   };
@@ -251,7 +251,7 @@ export function AddinWizard({
           <>
             {!googleLinked && (
               <div className="wizard-note small">
-                Zuerst unter <strong>Importieren → Google Slides</strong> den Freigabelink der Präsentation eintragen – abgeglichen wird
+                Zuerst unter <strong>Importieren → Google Slides</strong> den Freigabelink der Präsentation eintragen. Abgeglichen wird
                 darüber.
               </div>
             )}
@@ -272,7 +272,7 @@ export function AddinWizard({
               <summary>Warum ein Script?</summary>
               <p>
                 Google zeigt Seitenleisten nur über Apps Script. Es gehört zu dieser Präsentation, läuft in deinem Google-Konto und darf nur
-                diese Präsentation bearbeiten. Einmal je Präsentation einfügen – Kopien der Präsentation bringen es mit.
+                diese Präsentation bearbeiten. Einmal je Präsentation einfügen. Kopien der Präsentation bringen es mit.
               </p>
             </details>
             <div className="actions">
@@ -381,8 +381,7 @@ export function AddinWizard({
               )}
               {copied ? (
                 <>
-                  {' '}
-                  – er ist schon kopiert (<strong>{PASTE}</strong>).
+                  . Er ist schon kopiert (<strong>{PASTE}</strong>).
                 </>
               ) : (
                 '.'

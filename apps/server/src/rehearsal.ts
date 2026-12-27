@@ -78,13 +78,13 @@ export async function fakeAnswers(
     let anchor = sim?.at ?? now;
     if (slide.type === 'board') {
       if (slide.config.mode !== 'dots' && slide.config.mode !== 'rate' && slide.config.mode !== 'choose')
-        return { answered: 0, note: 'Auf dieser Folie ordnet die Moderation – hier gibt es nichts zu beantworten' };
+        return { answered: 0, note: 'Auf dieser Folie ordnet die Moderation, hier gibt es nichts zu beantworten' };
       targets = targetsOf(slide.config, await loadBoard(db, runId, slides, slide));
       if (targets.length === 0) return { answered: 0, note: 'Auf der Wand liegen noch keine Einträge' };
     }
     if (slide.type === 'quiz') {
       const q = effectiveQuiz(state, slide.id, now);
-      if (q.phase !== 'open') return { answered: 0, note: 'Erst die Frage starten – Antworten zählen nur, solange sie läuft' };
+      if (q.phase !== 'open') return { answered: 0, note: 'Erst die Frage starten: Antworten zählen nur, solange sie läuft' };
       anchor = q.openedAt ?? anchor;
     }
     if (slide.type === 'sentence') {

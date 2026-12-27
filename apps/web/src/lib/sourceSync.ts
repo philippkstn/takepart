@@ -231,7 +231,7 @@ export async function syncWithPowerPoint(
   const load = () => api<SyncData>(`/api/presentations/${presentationId}`);
   let data = await load();
   // Sonst käme die Absage des Servers erst, nachdem alle Seiten gerendert und hochgeladen sind
-  if (data.liveRun) throw new ApiError(409, 'Während einer Durchführung wird nicht abgeglichen – danach wieder.');
+  if (data.liveRun) throw new ApiError(409, 'Während einer Durchführung wird nicht abgeglichen, danach wieder.');
   if (data.source?.kind !== 'file') {
     await checkDeckFiles(pdf, pptx);
     await api(`/api/presentations/${presentationId}/source/file`, { method: 'PUT', body: { name: pptx.name } });
@@ -259,7 +259,7 @@ export async function syncWithGoogle(
   const data = await api<SyncData & { source: { kind: 'google' | 'file'; syncedHash: string | null; url: string | null } | null }>(
     `/api/presentations/${presentationId}`,
   );
-  if (data.liveRun) throw new ApiError(409, 'Während einer Durchführung wird nicht abgeglichen – danach wieder.');
+  if (data.liveRun) throw new ApiError(409, 'Während einer Durchführung wird nicht abgeglichen, danach wieder.');
   if (data.source?.kind !== 'google') {
     throw new Error(
       'Diese TakePart-Präsentation ist noch nicht mit Google Slides verknüpft. Im TakePart-Editor unter „Importieren → Google Slides“ ' +
@@ -291,7 +291,7 @@ export async function checkDeckFiles(pdf: File, pptx: File): Promise<void> {
 function mismatchError(pages: number, info: PptxSlideInfo[]): Error {
   return new Error(
     `Das PDF hat ${counted(pages, 'Seite', 'Seiten')}, die PowerPoint-Datei ${counted(info.length, 'Folie', 'Folien')} (${info.filter((s) => !s.hidden).length} sichtbar). ` +
-      'Bitte das PDF aus genau dieser Datei exportieren (Datei → Exportieren → PDF) – es wurde nichts geändert.',
+      'Bitte das PDF aus genau dieser Datei exportieren (Datei → Exportieren → PDF). Es wurde nichts geändert.',
   );
 }
 
@@ -340,7 +340,7 @@ async function syncDeck(
   if (keyedSlides && (plan.mode === 'mismatch' || syncPages.every((p) => !p.key))) {
     throw new Error(
       `Die Seiten aus ${SOURCE_NAME[kind]} ließen sich den Folien nicht sicher zuordnen (PDF und PowerPoint-Datei passen nicht zusammen). ` +
-        'Bitte erneut abgleichen – es wurde nichts geändert.',
+        'Bitte erneut abgleichen. Es wurde nichts geändert.',
     );
   }
 
@@ -356,9 +356,9 @@ async function syncDeck(
   if (sync.foreign) {
     throw new Error(
       kind === 'file'
-        ? 'Diese PowerPoint-Datei passt zu keiner der verknüpften Folien – vermutlich eine andere Präsentation. Es wurde nichts geändert. ' +
+        ? 'Diese PowerPoint-Datei passt zu keiner der verknüpften Folien, vermutlich eine andere Präsentation. Es wurde nichts geändert. ' +
             'Soll sie die Folien trotzdem ersetzen, zuerst die Verknüpfung lösen.'
-        : 'Keine Folie aus Google passt zu den verknüpften Folien. Es wurde nichts geändert – bitte den Link prüfen.',
+        : 'Keine Folie aus Google passt zu den verknüpften Folien. Es wurde nichts geändert. Bitte den Link prüfen.',
     );
   }
 
@@ -366,7 +366,7 @@ async function syncDeck(
   const keyedCount = slides.filter((s) => sources[s.id]?.key).length;
   if (keyedCount >= 4 && sync.remove.length > keyedCount / 2 && !(await confirmRemoval?.(sync.remove.length, keyedCount))) {
     throw new Error(
-      `Der Abgleich würde ${sync.remove.length} von ${keyedCount} verknüpften Folien entfernen. Das sieht nach einem unvollständigen Export aus – ` +
+      `Der Abgleich würde ${sync.remove.length} von ${keyedCount} verknüpften Folien entfernen. Das sieht nach einem unvollständigen Export aus, ` +
         'es wurde nichts geändert. Bitte die Quelle prüfen und erneut abgleichen.',
     );
   }

@@ -71,8 +71,8 @@ export const SLIDE_TYPE_HINTS: Record<SlideType, string> = {
   board: 'Karten sammeln, clustern, zuordnen, punkten und bewerten',
   teams: 'Alle nennen ihren Namen, du teilst automatisch in Gruppen ein',
   tasks: 'Arbeitsauftrag mit Unteraufgaben als Phasen, Aufgaben je Gruppe und Dateien',
-  pause: 'Pause mit voreingestellter Dauer – startet beim Erreichen der Folie',
-  download: 'Dateien und Links zum Herunterladen – nach der Freigabe bei allen Teilnehmenden',
+  pause: 'Pause mit voreingestellter Dauer, startet beim Erreichen der Folie',
+  download: 'Dateien und Links zum Herunterladen, nach der Freigabe bei allen Teilnehmenden',
   join: 'QR-Code, Link und Code groß, dazu wie viele schon dabei sind',
   podium: 'Siegerehrung nach dem Quiz: Platz 3, 2 und 1 per Klick aufdecken',
   image: 'Importierte Folie aus PDF/PowerPoint',
@@ -195,7 +195,7 @@ export const BOARD_MODE_LABELS: Record<BoardMode, string> = {
   table: 'Ergebnistabelle',
 };
 export const BOARD_MODE_HINTS: Record<BoardMode, string> = {
-  collect: 'Jede Person schreibt Karten – eine Idee pro Karte',
+  collect: 'Jede Person schreibt Karten, eine Idee pro Karte',
   cluster: 'Karten zu Gruppen bündeln, als Wand oder Mindmap',
   place: 'Karten oder Gruppen in Spalten, Prozessschritte oder eine Matrix',
   dots: 'Klebepunkte auf Gruppen oder Karten verteilen',

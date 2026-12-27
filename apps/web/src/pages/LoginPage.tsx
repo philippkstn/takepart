@@ -80,8 +80,8 @@ export default function LoginPage() {
             <div className="stack-s">
               <h1>Einrichten</h1>
               <p className="muted">
-                Noch gibt es kein Konto. Gib den Setup-Token ein – er steht im Server-Log (oder als SETUP_TOKEN in der Konfiguration) – und
-                lege dein Admin-Konto mit Passkey oder Passwort an. Weitere Konten legst du danach in den Einstellungen an.
+                Noch gibt es kein Konto. Gib den Setup-Token ein (er steht im Server-Log oder als SETUP_TOKEN in der Konfiguration) und lege
+                dein Admin-Konto mit Passkey oder Passwort an. Weitere Konten legst du danach in den Einstellungen an.
               </p>
             </div>
             <label className="field">
@@ -141,7 +141,7 @@ export default function LoginPage() {
           <div className="card card-pad stack anim-rise">
             <div className="stack-s">
               <h1>Anmelden</h1>
-              <p className="muted">Mit deinem Passkey – Fingerabdruck, Gesicht oder Geräte-PIN – oder mit Benutzername und Passwort.</p>
+              <p className="muted">Mit deinem Passkey (Fingerabdruck, Gesicht oder Geräte-PIN) oder mit Benutzername und Passwort.</p>
             </div>
             {error && <div className="error-box">{error}</div>}
             <button className="btn btn-primary btn-large btn-block" onClick={() => void run(loginWithPasskey)} disabled={busy}>

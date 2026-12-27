@@ -28,7 +28,7 @@ describe('Folgetermin-Vorlage', () => {
       ],
     });
     expect(slides.map((s) => s.type)).toEqual(['content', 'content', 'content', 'scale', 'content', 'scale', 'qa']);
-    expect(slides[1]!.config.body).toContain('– Onboarding\n– Werkzeuge');
+    expect(slides[1]!.config.body).toContain('• Onboarding\n• Werkzeuge');
     expect(slides[2]!.config).toMatchObject({ title: 'Onboarding', body: 'Verantwortlich: Anna\nNächster Schritt: –' });
     expect(slides[3]!.config.question).toBe('Wie weit sind wir bei „Onboarding“?');
     expect(slides[4]!.config.body).toBe('Was ist seitdem passiert?');

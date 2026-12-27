@@ -82,11 +82,11 @@ export function TaskCheckStatus({ allDone, byGroup }: { allDone: boolean; byGrou
         <>
           <Check aria-hidden />{' '}
           {byGroup
-            ? 'Alles erledigt – die Moderation sieht, dass eure Gruppe fertig ist.'
-            : 'Alles erledigt – die Moderation sieht, dass du fertig bist.'}
+            ? 'Alles erledigt. Die Moderation sieht, dass eure Gruppe fertig ist.'
+            : 'Alles erledigt. Die Moderation sieht, dass du fertig bist.'}
         </>
       ) : byGroup ? (
-        'Hakt gemeinsam ab – alle in der Gruppe sehen denselben Stand.'
+        'Hakt gemeinsam ab. Alle in der Gruppe sehen denselben Stand.'
       ) : (
         'Hake ab, was erledigt ist.'
       )}

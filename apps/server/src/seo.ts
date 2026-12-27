@@ -134,7 +134,7 @@ export interface LinkPreview {
 }
 
 const formatCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
-const JOIN_HINT = 'Link öffnen und mitmachen: abstimmen, Fragen stellen, Karten sammeln – ohne Konto, ohne App.';
+const JOIN_HINT = 'Link öffnen und mitmachen: abstimmen, Fragen stellen, Karten sammeln. Ohne Konto, ohne App.';
 
 /**
  * Welche Art Link ist das? Teilnahme-Links bekommen ihre Vorschau ohne Datenbank –
@@ -158,7 +158,7 @@ export function sharedLink(path: string): { kind: 'code'; code: string } | { kin
 export function linkPreview(path: string, link: ReturnType<typeof sharedLink>, title: string | null = null): LinkPreview {
   switch (link?.kind) {
     case 'code':
-      return { title: `Mach mit – Code ${formatCode(link.code)}`, description: JOIN_HINT, path };
+      return { title: `Mach mit: Code ${formatCode(link.code)}`, description: JOIN_HINT, path };
     case 'handout':
       return {
         title: title ? `Folien und Ergebnisse: ${title}` : 'Folien und Ergebnisse',
@@ -241,7 +241,8 @@ export function renderIndex(template: string, config: LinkConfig, page: 'home' |
     `<main class="home-hero"><div class="home-intro"><h1 class="home-title">${escapeHtml(ABOUT.tagline)}</h1><p class="home-lead">${escapeHtml(ABOUT.lead)}</p></div></main>`,
     `<section class="home-section"><h2>So läuft’s</h2><ol class="home-steps">${ABOUT.steps.map((s) => item(s.title, s.text)).join('')}</ol></section>`,
     ...featureGroups().map(
-      (g) => `<section class="home-section"><h2>${escapeHtml(g.title)}</h2><ul class="home-features">${g.features.map((f) => item(f.title, f.text)).join('')}</ul></section>`,
+      (g) =>
+        `<section class="home-section"><h2>${escapeHtml(g.title)}</h2><ul class="home-features">${g.features.map((f) => item(f.title, f.text)).join('')}</ul></section>`,
     ),
     `<section class="home-section"><h2>Häufige Fragen</h2><dl class="home-faq">${ABOUT.faq.map((f) => `<div><dt>${escapeHtml(f.q)}</dt><dd>${escapeHtml(f.a)}</dd></div>`).join('')}</dl></section>`,
     `<section class="home-section home-presenters"><h2>Für Vortragende</h2><div class="home-presenter-text"><p>${escapeHtml(ABOUT.presenters)}</p>`,

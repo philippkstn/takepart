@@ -49,15 +49,15 @@ export async function insertDemoBrandsFor(conn: Conn, userId: number) {
   }
 }
 
-export const DEMO_TITLE = 'TakePart Demo – alle Funktionen';
+export const DEMO_TITLE = 'TakePart Demo: alle Funktionen';
 
 /** Ein Foliensatz, der jede Aktivität einmal zeigt – in der Reihenfolge eines echten Vortrags. */
 export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[] = [
   {
     type: 'join',
-    config: { title: 'Willkommen bei TakePart', body: 'Mach mit – auf dem Handy oder im Browser. Kein Konto nötig.', style: 'welcome' },
+    config: { title: 'Willkommen bei TakePart', body: 'Mach mit, auf dem Handy oder im Browser. Kein Konto nötig.', style: 'welcome' },
     notes:
-      'Unten erscheint jede Person, die beitritt – mit Namen, sobald sie einen eingegeben hat. Gestaltung „Schlicht“ im Editor wählbar.',
+      'Unten erscheint jede Person, die beitritt. Der Name steht dabei, sobald sie ihn eingegeben hat. Gestaltung „Schlicht“ im Editor wählbar.',
   },
   { type: 'choice', config: { question: 'Wie bist du heute dabei?', options: ['Am Laptop', 'Am Handy', 'Am Tablet', 'Vor Ort im Raum'] } },
   {
@@ -107,11 +107,11 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
     type: 'content',
     config: {
       title: 'Workshop: Kartenwand',
-      body: 'Karten sammeln, clustern, zuordnen, Punkte kleben, bewerten und die Top 3 festhalten – gemeinsam, live.',
+      body: 'Karten sammeln, clustern, zuordnen, Punkte kleben, bewerten und die Top 3 festhalten: gemeinsam, live.',
       showJoin: false,
     },
     notes:
-      'Folien mit demselben Wand-Namen teilen sich Karten und Gruppen. Für Arbeitsphasen den Timer im Steuerpult starten – er erscheint auf dem Beamer und bei den Teilnehmenden.',
+      'Folien mit demselben Wand-Namen teilen sich Karten und Gruppen. Für Arbeitsphasen den Timer im Steuerpult starten. Er erscheint auf dem Beamer und bei den Teilnehmenden.',
   },
   {
     type: 'board',
@@ -254,7 +254,7 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
       places: ['Tisch am Fenster', 'Besprechungsraum 2', 'Foyer'],
     },
     notes:
-      'Gruppen kommen von der Folie davor. Im Steuerpult „Phasen starten“ – auf dem Beamer und bei den Teilnehmenden ist die laufende Unteraufgabe hervorgehoben, jede Gruppe sieht ihre eigene Aufgabe, ihren Treffpunkt und wer welche Rolle hat. Nach dem Ende steht alles im Fotoprotokoll.',
+      'Gruppen kommen von der Folie davor. Im Steuerpult „Phasen starten“. Auf dem Beamer und bei den Teilnehmenden ist die laufende Unteraufgabe hervorgehoben, jede Gruppe sieht ihre eigene Aufgabe, ihren Treffpunkt und wer welche Rolle hat. Nach dem Ende steht alles im Fotoprotokoll.',
   },
   {
     type: 'pause',
@@ -269,8 +269,7 @@ export const DEMO_SLIDES: { type: SlideType; config: unknown; notes?: string }[]
       links: [{ label: 'Beispiel-Link (z. B. Ordner auf SharePoint)', url: 'https://example.com/' }],
       task: 'Im Editor lassen sich hier Dateien hochladen (PDF, Word …) oder Links zu SharePoint/OneDrive eintragen.',
     },
-    notes:
-      'Im Steuerpult „Freigeben“ – danach finden alle die Unterlagen oben unter „Dateien“, auch auf den folgenden Folien.',
+    notes: 'Im Steuerpult „Freigeben“ wählen. Danach finden alle die Unterlagen oben unter „Dateien“, auch auf den folgenden Folien.',
   },
   { type: 'qa', config: { title: 'Eure Fragen', moderated: true } },
   { type: 'feedback', config: { question: 'Wie hat dir der Vortrag gefallen?', withComment: true } },

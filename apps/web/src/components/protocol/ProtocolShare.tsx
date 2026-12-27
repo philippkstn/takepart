@@ -68,7 +68,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
         body: { enabled, names, slides, files, expiresAt: until ? endOfDay(until) : null },
       });
       await queryClient.invalidateQueries({ queryKey: ['run-results', runId] });
-      toast(enabled ? (protocol ? 'Einstellung gespeichert' : 'Link erzeugt') : 'Link zurückgezogen – er funktioniert nicht mehr');
+      toast(enabled ? (protocol ? 'Einstellung gespeichert' : 'Link erzeugt') : 'Link zurückgezogen, er funktioniert nicht mehr');
     } catch (err) {
       toast(errorMessage(err), 'error');
     } finally {
@@ -81,7 +81,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
       await navigator.clipboard.writeText(absolute);
       toast('Link kopiert');
     } catch {
-      toast('Kopieren nicht möglich – bitte den Link markieren', 'error');
+      toast('Kopieren nicht möglich, bitte den Link markieren', 'error');
     }
   };
 
@@ -94,8 +94,8 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
         Anders als die Freigabe der Folien enthält dieser Link alle Kartentexte, Freitexte, Fragen und Gruppen
         {withSlides ? ', dazu alle Folien' : ''}
         {withFiles ? (withSlides ? ' und die freigegebenen Dateien' : ', dazu die freigegebenen Dateien') : ''}
-        {withoutNames ? '' : ' sowie die Namen aller, die einen angegeben haben – an Beiträgen, Fragen, Gruppen und Aufgaben'}. Wer den Link
-        hat, kann alles lesen – nur an Beteiligte weitergeben.
+        {withoutNames ? '' : ' sowie die Namen aller, die einen angegeben haben (an Beiträgen, Fragen, Gruppen und Aufgaben)'}. Wer den Link
+        hat, kann alles lesen. Nur an Beteiligte weitergeben.
       </p>
       <label className="row small">
         <input

@@ -23,7 +23,7 @@ export const PRESENTER_KEYS: { keys: string[]; label: string }[] = [
   { keys: ['Q'], label: 'QR-Code in der Ecke (bei Verbindungsabbrüchen) aus / an' },
   { keys: ['R'], label: 'Rangliste zeigen / ausblenden' },
   { keys: ['L'], label: 'Reihenfolge (reihum) groß zeigen / ausblenden' },
-  { keys: ['D'], label: 'Runde reihum starten (ohne Reihenfolge: nach Beitritt anlegen) – „Weiter“ ruft dann die Nächsten auf' },
+  { keys: ['D'], label: 'Runde reihum starten (ohne Reihenfolge: nach Beitritt anlegen), „Weiter“ ruft dann die Nächsten auf' },
   { keys: ['G'], label: 'Gruppen einteilen (auf der Gruppen-Folie, mit ihrer Voreinstellung)' },
   { keys: ['Esc'], label: 'Oberste Einblendung schließen (Schwarz-/Weißbild, großer Beitrag, Name, Liste, Rangliste, Beitritt)' },
   { keys: ['?', 'H'], label: 'Diese Übersicht' },

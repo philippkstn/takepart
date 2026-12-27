@@ -99,7 +99,7 @@ export function TurnsPanel({ view, command, busy }: { view: HostView; command: C
               <ChevronLeft /> Zurück
             </button>
             <button
-              title="Nächste Person aufrufen – „Weiter“ im Steuerpult tut dasselbe"
+              title="Nächste Person aufrufen (wie „Weiter“ im Steuerpult)"
               className="btn btn-small"
               onClick={() => command({ action: 'turns-step', delta: 1 })}
               disabled={busy}
@@ -149,7 +149,7 @@ export function TurnsPanel({ view, command, busy }: { view: HostView; command: C
                     onClick={() => command({ action: 'turns-go', index: i === current ? null : i })}
                     disabled={busy}
                     aria-current={i === current ? 'true' : undefined}
-                    title={i === current ? 'Ist dran – Klick: niemand ist dran' : 'Ist jetzt dran'}
+                    title={i === current ? 'Ist dran (Klick: niemand ist dran)' : 'Ist jetzt dran'}
                   >
                     {p.name}
                     {i === current && <span className="turns-badge">dran</span>}

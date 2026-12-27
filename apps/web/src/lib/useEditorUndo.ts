@@ -26,7 +26,7 @@ type Entry =
 type NewEntry = Entry extends infer E ? (E extends Entry ? Omit<E, 'key'> : never) : never;
 
 const MAX_ENTRIES = 20;
-const CHANGED = 'Die Folienliste wurde inzwischen geändert – das lässt sich nicht mehr rückgängig machen';
+const CHANGED = 'Die Folienliste wurde inzwischen geändert, das lässt sich nicht mehr rückgängig machen';
 
 const sameIds = (a: number[], b: number[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 
@@ -120,7 +120,7 @@ export function useEditorUndo({
         : 'Ergebnisse früherer Durchführungen gehen dabei verloren';
       const ok = await confirm({
         title: ids.length === 1 ? 'Folie mit Ergebnissen löschen?' : 'Folien mit Ergebnissen löschen?',
-        text: `${lost} – auch „Rückgängig“ bringt sie nicht zurück.`,
+        text: `${lost}. Auch „Rückgängig“ bringt sie nicht zurück.`,
         confirmLabel: 'Löschen',
         danger: true,
       });

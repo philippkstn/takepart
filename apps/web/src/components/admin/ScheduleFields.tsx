@@ -85,7 +85,7 @@ export function ScheduleFields({
         adopt(current.schedule);
         savedRef.current(current.schedule);
         setState('invalid');
-        setMessage('Gerade von jemand anderem geändert – dessen Stand steht jetzt hier');
+        setMessage('Gerade von jemand anderem geändert, dessen Stand steht jetzt hier');
       } else setState('error');
     } finally {
       saving.current = false;
@@ -164,7 +164,7 @@ export function ScheduleFields({
           Countdown beim Öffnen der Folie automatisch starten
         </label>
         <span className="small muted">
-          Die Unteraufgaben sind die Phasen – zusammen {phaseTotal} Min. Der Countdown hebt die aktuelle hervor.
+          Die Unteraufgaben sind die Phasen, zusammen {phaseTotal} Min. Der Countdown hebt die aktuelle hervor.
         </span>
       </fieldset>
     );
@@ -244,7 +244,7 @@ export function ScheduleFields({
         )}
         <span>
           {phases.length > 0
-            ? `Phasen zusammen ${phaseTotal} Min. – laufen im Countdown nacheinander ab.`
+            ? `Phasen zusammen ${phaseTotal} Min., laufen im Countdown nacheinander ab.`
             : 'Phasen: z. B. 15 Min. Gespräch, 15 Min. Rollenwechsel, 10 Min. Karten schreiben.'}
         </span>
       </div>

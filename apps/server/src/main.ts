@@ -29,7 +29,7 @@ if (!setupToken) {
 const { app } = await buildApp({ ...config, SETUP_TOKEN: setupToken, STATIC_DIR: staticDir }, db);
 
 const shutdown = async (signal: string) => {
-  app.log.info(`${signal} – fahre herunter`);
+  app.log.info(`${signal}: fahre herunter`);
   await app.close();
   await db.end();
   process.exit(0);
@@ -41,7 +41,7 @@ await app.listen({ port: config.PORT, host: config.HOST });
 
 if (generatedToken) {
   const lines = [
-    'TakePart – erster Start / first start',
+    'TakePart: erster Start / first start',
     `Setup-Token: ${setupToken}`,
     `Erster Passkey / first passkey: ${config.APP_ORIGIN}/login`,
     'Gilt bis zum ersten Passkey / valid until the first passkey exists.',

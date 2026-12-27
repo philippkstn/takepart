@@ -41,7 +41,11 @@ function ProtocolDownloads({ base, items }: { base: string; items: SharedDownloa
                   <FileText aria-hidden />
                   <span className="grow downloads-name">{f.name}</span>
                   <span className="small faint tabular">{formatBytes(f.size)}</span>
-                  {f.open ? <ExternalLink aria-hidden className="downloads-action" /> : <Download aria-hidden className="downloads-action" />}
+                  {f.open ? (
+                    <ExternalLink aria-hidden className="downloads-action" />
+                  ) : (
+                    <Download aria-hidden className="downloads-action" />
+                  )}
                 </a>
               </li>
             ))}
@@ -86,7 +90,7 @@ function Unavailable() {
 /** Startseite: alle Durchführungen des Sammel-Links zur Auswahl */
 function CollectionIndex({ token, data }: { token: string; data: SharedCollection }) {
   useEffect(() => {
-    document.title = `Fotoprotokolle – ${data.title}`;
+    document.title = `Fotoprotokolle: ${data.title}`;
   }, [data.title]);
   return (
     <>
@@ -98,7 +102,7 @@ function CollectionIndex({ token, data }: { token: string; data: SharedCollectio
           <span className="small muted">Fotoprotokolle</span>
           <h1>{data.title}</h1>
           <p className="muted">
-            {data.runs.length === 1 ? 'Eine Durchführung' : `${data.runs.length} Durchführungen`} – wähle die, die du ansehen möchtest.
+            {data.runs.length === 1 ? 'Eine Durchführung' : `${data.runs.length} Durchführungen`}: Wähle die, die du ansehen möchtest.
           </p>
         </header>
         {data.runs.length === 0 ? (
@@ -114,7 +118,8 @@ function CollectionIndex({ token, data }: { token: string; data: SharedCollectio
                       <strong>{r.title}</strong>
                       <span className="small muted">
                         {started.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })},{' '}
-                        {started.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr · {durationLabel(r.startedAt, r.endedAt)}
+                        {started.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr ·{' '}
+                        {durationLabel(r.startedAt, r.endedAt)}
                       </span>
                     </span>
                     <span className="small muted row collection-count" title="Teilnehmende">
@@ -136,7 +141,17 @@ function CollectionIndex({ token, data }: { token: string; data: SharedCollectio
 }
 
 /** Ein Protokoll – allein geteilt oder als Nummer `n` eines Sammel-Links */
-function SharedProtocolView({ token, data, base, inCollection }: { token: string; data: SharedProtocol; base: string; inCollection: boolean }) {
+function SharedProtocolView({
+  token,
+  data,
+  base,
+  inCollection,
+}: {
+  token: string;
+  data: SharedProtocol;
+  base: string;
+  inCollection: boolean;
+}) {
   return (
     <>
       <ProtocolView

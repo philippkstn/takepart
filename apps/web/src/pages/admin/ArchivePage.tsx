@@ -149,7 +149,7 @@ export default function ArchivePage() {
           </Link>
           {!run.endedAt && (
             <Link className="btn btn-primary" to={`/admin/live/${run.id}`}>
-              <Radio /> Läuft noch – zum Steuerpult
+              <Radio /> Läuft noch, zum Steuerpult
             </Link>
           )}
         </div>

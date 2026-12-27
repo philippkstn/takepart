@@ -48,7 +48,7 @@ export function UsersSettings({ ownId }: { ownId: number }) {
       api(`/api/users/${id}`, { method: 'PATCH', body }),
     onSuccess: async (_data, vars) => {
       if (vars.password) {
-        toast('Passwort gesetzt – das Konto wurde überall abgemeldet');
+        toast('Passwort gesetzt, das Konto wurde überall abgemeldet');
         setResetFor(null);
         setNewPassword('');
       }

@@ -86,7 +86,7 @@ describe('robots.txt, sitemap.xml, llms.txt', () => {
 describe('ausgeliefertes HTML', () => {
   it('Startseite: Titel, canonical, Open Graph, JSON-LD und lesbarer Inhalt', () => {
     const html = renderIndex(template, config, 'home');
-    expect(html).toContain('<title>TakePart – interaktive Vorträge und Workshops, Open Source</title>');
+    expect(html).toContain('<title>TakePart: interaktive Vorträge und Workshops, Open Source</title>');
     expect(html).toContain('<link rel="canonical" href="https://takepart.example.org/" />');
     expect(html).toContain('<meta property="og:image" content="https://takepart.example.org/og-image.png" />');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
@@ -139,9 +139,9 @@ describe('ausgeliefertes HTML', () => {
 
   it('Teilnahme-Link: Code in der Vorschau, nie ein Titel aus der Datenbank', () => {
     const html = renderIndex(template, config, linkPreview('/123456', sharedLink('/123456'), 'Geheimer Titel'));
-    expect(html).toContain('<meta property="og:title" content="Mach mit – Code 123 456" />');
+    expect(html).toContain('<meta property="og:title" content="Mach mit: Code 123 456" />');
     expect(html).toContain('<meta property="og:url" content="https://takepart.example.org/123456" />');
-    expect(html).toContain('<title>Mach mit – Code 123 456</title>');
+    expect(html).toContain('<title>Mach mit: Code 123 456</title>');
     expect(html).not.toContain('Geheimer Titel');
     expect(html).toContain('noindex');
   });

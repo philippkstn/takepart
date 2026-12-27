@@ -82,7 +82,7 @@ export function RunNoteEditor({
         rows={rows}
         value={text}
         maxLength={10000}
-        placeholder="Entscheidungen, Absprachen, offene Punkte – erscheint im Fotoprotokoll"
+        placeholder="Entscheidungen, Absprachen, offene Punkte (erscheint im Fotoprotokoll)"
         onChange={(e) => change(e.target.value)}
         onBlur={() => void save()}
       />

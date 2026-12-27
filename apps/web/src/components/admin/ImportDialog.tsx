@@ -100,7 +100,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
       if (done && slides) {
         const visible = slides.filter((x) => !x.hidden).length;
         if (done.mode === 'mismatch') {
-          note = `Die PowerPoint hat ${counted(slides.length, 'Folie', 'Folien')} (${visible} sichtbar), das PDF ${counted(done.pages.length, 'Seite', 'Seiten')}. Die Notizen wurden der Reihe nach zugeordnet – bitte kurz prüfen.`;
+          note = `Die PowerPoint hat ${counted(slides.length, 'Folie', 'Folien')} (${visible} sichtbar), das PDF ${counted(done.pages.length, 'Seite', 'Seiten')}. Die Notizen wurden der Reihe nach zugeordnet, bitte kurz prüfen.`;
         } else if (done.skippedHidden > 0) {
           note =
             done.skippedHidden === 1
@@ -108,7 +108,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
               : `${done.skippedHidden} ausgeblendete Folien wurden übersprungen.`;
         } else if (items.some((it) => it.skipped)) {
           const hidden = items.filter((it) => it.skipped).length;
-          note = `${hidden === 1 ? 'Eine Folie ist' : `${hidden} Folien sind`} ausgeblendet wie in der Präsentation – „Weiter“ überspringt sie.`;
+          note = `${hidden === 1 ? 'Eine Folie ist' : `${hidden} Folien sind`} ausgeblendet wie in der Präsentation. „Weiter“ überspringt sie.`;
         }
       }
       const skippedPlaceholders = (plan as NotesPlan | null)?.pages.map((_, i) => placeholderAt(i)).filter((r) => r !== null) ?? [];
@@ -116,7 +116,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
         const foreign = skippedPlaceholders.filter((r) => r.presentationId !== presentationId).length;
         note = [
           note,
-          `${skippedPlaceholders.length} TakePart-Platzhalter übersprungen – die Live-Folien dazu ${
+          `${skippedPlaceholders.length} TakePart-Platzhalter übersprungen. Die Live-Folien dazu ${
             foreign > 0
               ? 'gehören zu einer anderen TakePart-Präsentation. Am besten die Präsentation mit dem Add-in bzw. der Google-Seitenleiste verbinden und dort neu einfügen.'
               : 'gibt es hier schon; ein Abgleich rückt sie an ihre Stelle.'
@@ -165,7 +165,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
           <span className="grow">
             <strong>{pdf ? pdf.name : 'PDF auswählen'}</strong>
             <span className="small faint" style={{ display: 'block' }}>
-              {pdf ? `${(pdf.size / 1024 / 1024).toFixed(1)} MB` : 'Pflicht – die Folien selbst'}
+              {pdf ? `${(pdf.size / 1024 / 1024).toFixed(1)} MB` : 'Pflicht: die Folien selbst'}
             </span>
           </span>
           <input
@@ -183,7 +183,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
           <span className="grow">
             <strong>{pptx ? pptx.name : 'PowerPoint (optional)'}</strong>
             <span className="small faint" style={{ display: 'block' }}>
-              Für Notizen und Animationen – dieselbe Präsentation als .pptx
+              Für Notizen und Animationen: dieselbe Präsentation als .pptx
             </span>
           </span>
           <input
@@ -201,7 +201,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
             <span>
               Ausgeblendete Folien übernehmen
               <span className="faint" style={{ display: 'block' }}>
-                Bleiben ausgeblendet – nur möglich, wenn das PDF sie enthält (z. B. Export aus Google Slides)
+                Bleiben ausgeblendet; nur möglich, wenn das PDF sie enthält (z. B. Export aus Google Slides)
               </span>
             </span>
           </label>
@@ -212,7 +212,7 @@ export function ImportDialog({ presentationId, afterId, initialFiles, onClose, o
             <span>
               Animationen übernehmen
               <span className="faint" style={{ display: 'block' }}>
-                Elemente erscheinen wie in PowerPoint nach und nach – pro Folie im Editor abschaltbar
+                Elemente erscheinen wie in PowerPoint nach und nach, pro Folie im Editor abschaltbar
               </span>
             </span>
           </label>

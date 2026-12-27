@@ -414,7 +414,7 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
       'SELECT id FROM runs WHERE presentation_id = ? AND ended_at IS NULL AND rehearsal = 0 LIMIT 1',
       [id],
     );
-    if (live_) return reply.code(409).send({ error: 'Während einer Durchführung wird nicht abgeglichen – danach wieder' });
+    if (live_) return reply.code(409).send({ error: 'Während einer Durchführung wird nicht abgeglichen, danach wieder' });
 
     const assets = new Set(
       (await query<{ public_id: string }>(db, 'SELECT public_id FROM assets WHERE presentation_id = ?', [id])).map((r) => r.public_id),
@@ -482,14 +482,14 @@ export function googleRoutes(app: FastifyInstance, db: Db, live: LiveHub, edits:
         body.remove.some((sid) => !images.has(sid) && !isAnchorKey(interactive.get(sid))) ||
         body.notes.some((n) => !interactive.has(n.slideId))
       ) {
-        return { error: 'Die Folien haben sich inzwischen geändert – bitte erneut abgleichen', status: 409 };
+        return { error: 'Die Folien haben sich inzwischen geändert, bitte erneut abgleichen', status: 409 };
       }
       // Vor jedem Schreiben: ein zurückgegebener Fehler bricht die Transaktion nicht ab
       if (body.order) {
         // Muss genau die vorhandenen Folien enthalten – sonst hat sich inzwischen etwas geändert
         const ids = new Set(rows.map((r) => r.id));
         if (body.order.length !== ids.size || new Set(body.order).size !== ids.size || body.order.some((sid) => !ids.has(sid))) {
-          return { error: 'Die Folien haben sich inzwischen geändert – bitte erneut abgleichen', status: 409 };
+          return { error: 'Die Folien haben sich inzwischen geändert, bitte erneut abgleichen', status: 409 };
         }
       }
 

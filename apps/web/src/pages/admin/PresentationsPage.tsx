@@ -204,7 +204,7 @@ function PresentationList() {
   const share = useMutation({
     mutationFn: lastRunShare,
     onSuccess: (prepared) =>
-      prepared ? setSharing(prepared) : toast('Noch keine beendete Durchführung – erst danach gibt es ein Fotoprotokoll', 'error'),
+      prepared ? setSharing(prepared) : toast('Noch keine beendete Durchführung. Erst danach gibt es ein Fotoprotokoll.', 'error'),
     onError: (err) => toast(errorMessage(err), 'error'),
   });
   /** Geteilte Präsentation abgeben */
@@ -305,7 +305,7 @@ function PresentationList() {
         <Spinner />
       ) : all.length === 0 && view === 'current' ? (
         <div className="empty stack" style={{ justifyItems: 'center' }}>
-          <p>Noch keine Präsentation. Leg die erste an – aus einer Vorlage oder leer –, oder schau dir zuerst alle Funktionen an.</p>
+          <p>Noch keine Präsentation. Leg die erste an (aus einer Vorlage oder leer) oder schau dir zuerst alle Funktionen an.</p>
           <button className="btn" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
             <BusyIcon busy={loadDemo.isPending}>
               <Sparkles />
@@ -316,7 +316,7 @@ function PresentationList() {
       ) : view === 'trash' ? (
         <>
           <p className="small muted">
-            Gelöschte Präsentationen bleiben {TRASH_DAYS} Tage hier – mit allen Durchführungen und Ergebnissen. Danach werden sie endgültig
+            Gelöschte Präsentationen bleiben {TRASH_DAYS} Tage hier, mit allen Durchführungen und Ergebnissen. Danach werden sie endgültig
             gelöscht. Nur du siehst sie; Freigabe-Links und Fotoprotokolle sind so lange nicht erreichbar.
           </p>
           {shownTrash.length === 0 ? (
@@ -385,7 +385,7 @@ function PresentationList() {
             ? `Keine Präsentation passt zu „${search.trim()}“.`
             : view === 'archive'
               ? 'Nichts archiviert.'
-              : 'Alle Präsentationen sind archiviert – oben unter „Archiv“.'}
+              : 'Alle Präsentationen sind archiviert. Du findest sie oben unter „Archiv“.'}
         </p>
       ) : (
         <ul className="pres-list">
@@ -501,7 +501,7 @@ function PresentationList() {
                       running &&
                       !(await confirm({
                         title: `„${menuItem.title}“ in den Papierkorb legen?`,
-                        text: `${running} wird beendet – auch Wiederherstellen startet sie nicht neu.`,
+                        text: `${running} wird beendet. Auch Wiederherstellen startet sie nicht neu.`,
                         confirmLabel: 'Beenden und löschen',
                         danger: true,
                       }))
@@ -580,7 +580,7 @@ export function RehearsalButton({
       onClick={() => onStart({ presentationId, rehearsal: true })}
       disabled={disabled}
       aria-label="Probelauf starten"
-      title={empty ? 'Erst eine Folie hinzufügen' : 'Probelauf starten – mit Testteilnehmenden, wird nicht archiviert'}
+      title={empty ? 'Erst eine Folie hinzufügen' : 'Probelauf mit Testteilnehmenden starten (wird nicht archiviert)'}
     >
       <BusyIcon busy={busy}>
         <FlaskConical />

@@ -15,7 +15,7 @@ import { useConfirm } from '../../components/ConfirmDialog.tsx';
 
 /** Deutlicher Hinweis in der Kopfzeile: Dieser Lauf landet nicht im Archiv. */
 export function RehearsalBadge() {
-  const title = 'Probelauf – wird nicht archiviert und blockiert keinen echten Live-Start';
+  const title = 'Probelauf: wird nicht archiviert und blockiert keinen echten Live-Start';
   return (
     <span className="status-icon is-warn" title={title} aria-label={title} role="status" tabIndex={0} data-tip="tap">
       <FlaskConical />
@@ -27,13 +27,13 @@ const INVITE_INTRO = 'einfach mit dem Handy oder im Browser, ohne Anmeldung und 
 
 /**
  * Einladung für den Chat einer Online-Sitzung (Teams, Zoom …): Titel, der Link
- * allein in einer Zeile (Teams zeigt dazu die Vorschau „Mach mit – Code …“) und
+ * allein in einer Zeile (Teams zeigt dazu die Vorschau „Mach mit: Code …“) und
  * der Code für alle, die lieber tippen.
  */
 export function invitationText(code: string | null, title?: string): string {
   const what = title ? `bei „${title}“` : '';
   return [
-    `Macht mit ${what}`.trim() + ` – ${INVITE_INTRO}:`,
+    `Macht mit ${what}`.trim() + `, ${INVITE_INTRO}:`,
     '',
     joinUrl(code),
     '',
@@ -48,7 +48,7 @@ export function invitationHtml(code: string | null, title?: string): string {
   const url = escapeHtml(joinUrl(code));
   const what = title ? ` bei <b>„${escapeHtml(title)}“</b>` : '';
   return [
-    `<p>Macht mit${what} – ${INVITE_INTRO}:</p>`,
+    `<p>Macht mit${what}, ${INVITE_INTRO}:</p>`,
     `<p><a href="${url}">${url}</a></p>`,
     `<p>Oder auf ${escapeHtml(joinHost())} den Code <b>${escapeHtml(formatCode(code))}</b> eingeben.</p>`,
   ].join('');
@@ -78,11 +78,11 @@ export function DisplayStatus({ displays }: { displays: HostView['displays'] | u
   // Nur ein farbiges Symbol – der Zustand steht im Tooltip
   const [cls, title, Icon] =
     !displays || displays.connected === 0
-      ? (['is-off', 'Beamer zu – kein Beamer-Fenster verbunden', MonitorOff] as const)
+      ? (['is-off', 'Beamer zu: kein Beamer-Fenster verbunden', MonitorOff] as const)
       : displays.hidden > 0
         ? ([
             'is-warn',
-            'Beamer verdeckt – das Beamer-Fenster ist verdeckt oder minimiert. Browser zeichnen verdeckte Fenster nicht neu, Beamer und Bildschirmfreigabe zeigen dann ein altes Bild.',
+            'Beamer verdeckt: Das Beamer-Fenster ist verdeckt oder minimiert. Browser zeichnen verdeckte Fenster nicht neu, Beamer und Bildschirmfreigabe zeigen dann ein altes Bild.',
             MonitorOff,
           ] as const)
         : (['is-good', displays.connected === 1 ? 'Beamer sichtbar' : `${displays.connected} Beamer-Fenster sichtbar`, Monitor] as const);
@@ -111,7 +111,7 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
         body,
       });
       const parts: string[] = [];
-      if (body.simulate === true) parts.push(`Publikum simuliert – ${res.total} Testteilnehmende antworten nach und nach`);
+      if (body.simulate === true) parts.push(`Publikum simuliert: ${res.total} Testteilnehmende antworten nach und nach`);
       else if (res.added > 0) parts.push(`${res.added} Testteilnehmende hinzugefügt`);
       if (body.answer && res.answered > 0) parts.push(counted(res.answered, 'Zufallsantwort', 'Zufallsantworten'));
       if (res.note) parts.push(res.note);
@@ -147,7 +147,7 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
     <>
       <label
         className="switch small"
-        title="Testteilnehmende antworten von selbst und zeitlich versetzt – wie ein echtes Publikum. Beim Einschalten ohne Testteilnehmende kommen 30–50 dazu."
+        title="Testteilnehmende antworten von selbst und zeitlich versetzt, wie ein echtes Publikum. Beim Einschalten ohne Testteilnehmende kommen 30–50 dazu."
       >
         <input
           type="checkbox"

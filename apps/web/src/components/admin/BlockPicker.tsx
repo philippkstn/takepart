@@ -173,7 +173,7 @@ export function BuiltinBlockList({
           />
         </label>
         {taken.some((b) => b.trim().toLowerCase() === asking.board.trim().toLowerCase()) && (
-          <span className="small faint">Diese Wand gibt es schon – die neuen Folien arbeiten dann mit denselben Karten.</span>
+          <span className="small faint">Diese Wand gibt es schon. Die neuen Folien arbeiten dann mit denselben Karten.</span>
         )}
         <div className="actions">
           <button className="btn btn-ghost btn-small" type="button" onClick={() => setAsking(null)}>
@@ -335,9 +335,8 @@ export function SaveBlockDialog({
         )}
         <p className="small muted">
           {countLabel(usable.length)} mit Einstellungen, Sprechernotizen und Ablaufplan
-          {skipped > 0 && ` – ${skipped} importierte ${skipped === 1 ? 'Folie wird' : 'Folien werden'} übersprungen`}
-          {usable.length > MAX_BATCH_SLIDES && ` – höchstens ${MAX_BATCH_SLIDES} Folien`}. Antworten und Ergebnisse werden nicht
-          gespeichert.
+          {skipped > 0 && `, ${skipped} importierte ${skipped === 1 ? 'Folie wird' : 'Folien werden'} übersprungen`}
+          {usable.length > MAX_BATCH_SLIDES && `, höchstens ${MAX_BATCH_SLIDES} Folien`}. Antworten und Ergebnisse werden nicht gespeichert.
         </p>
         <div className="actions">
           <button className="btn btn-ghost" type="button" onClick={onClose}>

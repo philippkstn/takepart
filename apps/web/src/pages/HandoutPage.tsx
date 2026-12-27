@@ -54,7 +54,7 @@ export default function HandoutPage() {
           pack={{ alone: '.handout-cover' }}
           title={h.title}
           fileName={pdfFileName('Folien', h.title, h.date)}
-          failHint="Das PDF ließ sich in diesem Browser nicht erzeugen – bitte über „Drucken“ im Menü des Browsers als PDF sichern."
+          failHint="Das PDF ließ sich in diesem Browser nicht erzeugen. Bitte über „Drucken“ im Menü des Browsers als PDF sichern."
         />
       </header>
 

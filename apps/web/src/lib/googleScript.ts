@@ -13,7 +13,7 @@ export function googleAppsScript(origin: string): string {
   const o = JSON.stringify(origin);
   return `/** @OnlyCurrentDoc */
 /**
- * TakePart für Google Slides – Seitenleiste zum Schicken und für Live-Folien.
+ * TakePart für Google Slides: Seitenleiste zum Schicken und für Live-Folien.
  * Erzeugt von ${origin}. Einmal je Präsentation unter Erweiterungen → Apps Script einfügen,
  * speichern, die Präsentation neu laden: Menü „TakePart“ → „Seitenleiste öffnen“.
  */

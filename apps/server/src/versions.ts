@@ -56,10 +56,9 @@ async function ensureNamedRoom(conn: Conn, presentationId: number): Promise<void
     [presentationId],
   );
   if (Number(row?.n ?? 0) >= MAX_NAMED) {
-    throw Object.assign(
-      new Error(`Diese Präsentation hat schon ${MAX_NAMED} benannte Versionen – mehr lassen sich nicht speichern`),
-      { statusCode: 409 },
-    );
+    throw Object.assign(new Error(`Diese Präsentation hat schon ${MAX_NAMED} benannte Versionen, mehr lassen sich nicht speichern`), {
+      statusCode: 409,
+    });
   }
 }
 
@@ -119,9 +118,7 @@ const hashOf = (data: VersionData) => createHash('sha256').update(stableJson(dat
 
 // Folienbilder und Dateien (Datei-Folien) – beide bleiben für die Wiederherstellung erhalten
 const assetsOf = (data: VersionData) => [
-  ...new Set(
-    data.slides.flatMap((s) => (s.type === 'image' ? imageAssetIds(s.config) : hasDownloads(s) ? downloadFileIds(s.config) : [])),
-  ),
+  ...new Set(data.slides.flatMap((s) => (s.type === 'image' ? imageAssetIds(s.config) : hasDownloads(s) ? downloadFileIds(s.config) : []))),
 ];
 
 /**

@@ -176,7 +176,7 @@ export function NameForm({ token, title = 'Wie heißt du?', reason }: { token: s
         participant: token,
       });
       if (res.token) adopt(res.token);
-      else if (!sameName(res.name, name)) toast(`„${name.trim()}“ ist schon dabei – du bist jetzt „${res.name}“.`);
+      else if (!sameName(res.name, name)) toast(`„${name.trim()}“ ist schon dabei. Du bist jetzt „${res.name}“.`);
     } catch (err) {
       const conflict = err instanceof ApiError ? (err.data as { nameTaken?: NameTaken | null } | null)?.nameTaken : null;
       if (conflict) setTaken(conflict);
@@ -249,7 +249,7 @@ function ImageSlide({ slide, step, ink }: { slide: Slide<'image'>; step: number;
   const shown = useDecodedSlide(slide.config.asset ? slide : null);
   // Ohne Bildkennung hat die Vortragende das Mitlesen ausgeschaltet.
   if (!slide.config.asset)
-    return <Info icon={<Hourglass size={20} />}>Schau auf die Präsentation – sobald du mitmachen kannst, erscheint es hier.</Info>;
+    return <Info icon={<Hourglass size={20} />}>Schau auf die Präsentation. Sobald du mitmachen kannst, erscheint es hier.</Info>;
   const ratio = { '--slide-ratio': slide.config.width / slide.config.height } as CSSProperties;
   if (!shown) return <div className="p-slide is-loading anim-rise" style={ratio} aria-busy />;
   const src = assetUrl(shown.config.asset);
@@ -378,7 +378,7 @@ function Teams({ view, slide, token }: Props<'teams'>) {
             )}
             <Info icon={<Hourglass size={20} />}>
               {tags.length > 0 && own?.tag == null
-                ? 'Wähle aus, was auf dich zutrifft – gleich wirst du einer Gruppe zugeteilt.'
+                ? 'Wähle aus, was auf dich zutrifft. Gleich wirst du einer Gruppe zugeteilt.'
                 : 'Gleich wirst du einer Gruppe zugeteilt.'}
             </Info>
           </>
@@ -426,7 +426,7 @@ function Tasks({ view, slide, token }: Props<'tasks'>) {
           <DownloadList item={released} token={token} />
         </div>
       ) : (
-        hasFiles && <Info icon={<Download size={20} />}>Die Dateien kommen gleich – hier und oben unter „Dateien“.</Info>
+        hasFiles && <Info icon={<Download size={20} />}>Die Dateien kommen gleich, hier und oben unter „Dateien“.</Info>
       )}
     </div>
   );
@@ -533,7 +533,7 @@ function Wordcloud({ view, slide, token }: Props<'wordcloud'>) {
               />
               {/* Live-Bereich bleibt stehen, nur der Text kommt und geht – sonst liest ihn nicht jeder Screenreader vor */}
               <div id={`${hintId}-${i}`} aria-live="polite">
-                {looksLikeSentence(w) && <p className="term-hint">Ein Begriff, kein Satz – höchstens drei Wörter.</p>}
+                {looksLikeSentence(w) && <p className="term-hint">Ein Begriff, kein Satz. Höchstens drei Wörter.</p>}
               </div>
             </div>
           ))}
@@ -569,7 +569,7 @@ function Ranking({ view, slide, token }: Props<'ranking'>) {
   };
   return (
     <div className="stack">
-      <Question hint="In Reihenfolge antippen – Wichtigstes zuerst" text={slide.config.question} task={slideTask(slide)} />
+      <Question hint="In Reihenfolge antippen, Wichtigstes zuerst" text={slide.config.question} task={slideTask(slide)} />
       {own && (!editing || view.locked) ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong>
@@ -632,7 +632,7 @@ function Quiz({ view, slide, token }: Props<'quiz'>) {
   return (
     <NameGate view={view} token={token} reason="Dein Name erscheint in der Rangliste.">
       <div className="stack">
-        <Question hint="Eine Antwort – der erste Tipp zählt" text={slide.config.question} task={slideTask(slide)} />
+        <Question hint="Eine Antwort, der erste Tipp zählt" text={slide.config.question} task={slideTask(slide)} />
         {quiz.phase === 'ready' && <Info icon={<Hourglass size={20} />}>Gleich geht’s los.</Info>}
         {quiz.phase === 'open' && remaining !== null && (
           <div className="countdown" aria-live="off">
@@ -661,7 +661,7 @@ function Quiz({ view, slide, token }: Props<'quiz'>) {
             })}
           </div>
         )}
-        {own && !quiz.revealed && <Done>Gespeichert – gleich kommt die Auflösung.</Done>}
+        {own && !quiz.revealed && <Done>Gespeichert. Gleich kommt die Auflösung.</Done>}
         {!own && quiz.phase === 'closed' && <Info icon={<Clock size={20} />}>Die Zeit ist abgelaufen.</Info>}
         {quiz.revealed && own && (
           <div className="big-result anim-pop">
@@ -783,7 +783,7 @@ function Sentence({ view, slide, token }: Props<'sentence'>) {
           <div className="small muted">{s.revealed ? 'Wird ausgewertet …' : 'Gleich wird ausgewertet.'}</div>
         </Done>
       ) : s.revealed ? (
-        <Info icon={<Hourglass size={20} />}>Die Runde wird gerade ausgewertet – gleich kommt das nächste Wort.</Info>
+        <Info icon={<Hourglass size={20} />}>Die Runde wird gerade ausgewertet. Gleich kommt das nächste Wort.</Info>
       ) : view.locked ? (
         <LockedNote type={slide.type} />
       ) : (
@@ -1048,10 +1048,10 @@ function Leaderboard({ view }: { view: ParticipantView }) {
 
 /** Ein Satz zum eigenen Platz im Quiz-Finale – motivierend, nie herablassend */
 function podiumMessage(rank: number, of: number): string {
-  if (rank === 1) return 'Gewonnen – Platz 1!';
+  if (rank === 1) return 'Gewonnen, Platz 1!';
   if (rank <= 3) return 'Aufs Treppchen geschafft!';
-  if (of >= 8 && rank <= Math.ceil(of / 4)) return 'Stark – im vorderen Viertel.';
-  if (rank <= Math.ceil(of / 2)) return 'Vordere Hälfte – gut gemacht.';
+  if (of >= 8 && rank <= Math.ceil(of / 4)) return 'Stark! Im vorderen Viertel.';
+  if (rank <= Math.ceil(of / 2)) return 'Vordere Hälfte, gut gemacht.';
   return 'Danke fürs Mitspielen!';
 }
 
@@ -1063,7 +1063,7 @@ function Podium({ view }: { view: ParticipantView }) {
       <div className="big-result anim-pop">
         <Trophy size={40} />
         <span className="num">Gleich wird’s spannend</span>
-        <span className="muted">Schau nach vorn – die ersten Plätze werden aufgedeckt.</span>
+        <span className="muted">Schau nach vorn, die ersten Plätze werden aufgedeckt.</span>
       </div>
     );
   return (
@@ -1082,7 +1082,7 @@ function Podium({ view }: { view: ParticipantView }) {
 export function ParticipantActivity({ view, token, ink }: { view: ParticipantView; token: string; ink?: InkState }) {
   const slide = view.slide;
   if (view.leaderboard) return <Leaderboard view={view} />;
-  if (!slide) return <Info icon={<Hourglass size={20} />}>Gleich geht’s los – alles erscheint hier von selbst.</Info>;
+  if (!slide) return <Info icon={<Hourglass size={20} />}>Gleich geht’s los. Alles erscheint hier von selbst.</Info>;
   switch (slide.type) {
     case 'content':
       return <Content slide={slide} />;
@@ -1132,7 +1132,7 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
       return <Teams view={view} slide={slide} token={token} />;
     case 'pause':
       // Während der Pause zeigt die Seite die Pausenansicht; hier nur der Stand davor/danach
-      return <Info icon={<Hourglass size={20} />}>{slide.config.title || 'Pause'} – gleich geht es weiter.</Info>;
+      return <Info icon={<Hourglass size={20} />}>{slide.config.title || 'Pause'}: Gleich geht es weiter.</Info>;
     case 'tasks':
       return <Tasks view={view} slide={slide} token={token} />;
     case 'download': {
@@ -1148,8 +1148,8 @@ export function ParticipantActivity({ view, token, ink }: { view: ParticipantVie
             </>
           ) : (
             <Info icon={<Download size={20} />}>
-              {slide.config.files.length + slide.config.links.length === 1 ? 'Die Datei kommt' : 'Die Dateien kommen'} gleich – hier und
-              oben unter „Dateien“.
+              {slide.config.files.length + slide.config.links.length === 1 ? 'Die Datei kommt' : 'Die Dateien kommen'} gleich, hier und oben
+              unter „Dateien“.
             </Info>
           )}
         </div>

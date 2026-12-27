@@ -139,8 +139,7 @@ export default function DisplayPage() {
           <div className="display-hidden-note" role="status">
             <EyeOff size={16} aria-hidden />
             <span>
-              Dieses Fenster war verdeckt – Browser zeichnen verdeckte Fenster nicht neu. Für Beamer oder Bildschirmfreigabe sichtbar
-              lassen.
+              Dieses Fenster war verdeckt. Browser zeichnen verdeckte Fenster nicht neu. Für Beamer oder Bildschirmfreigabe sichtbar lassen.
             </span>
             <button className="icon-btn" onClick={wasHidden.dismiss} aria-label="Hinweis schließen">
               <X size={16} />

@@ -102,7 +102,7 @@ function planText(plan: RestorePlan): string | null {
   ].filter(Boolean) as string[];
   if (parts.length === 0) return null;
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} und ${parts.at(-1)}`;
-  return `Die ganze Version wiederherstellen ${list}${plan.removed.some((s) => s.results > 0) ? ' – darunter Folien mit Ergebnissen' : ''}.`;
+  return `Die ganze Version wiederherstellen ${list}${plan.removed.some((s) => s.results > 0) ? ', darunter Folien mit Ergebnissen' : ''}.`;
 }
 
 /** Kurzfassung als kleine Marken: „2 geändert · 1 neu“ */
@@ -231,7 +231,7 @@ export function VersionsDialog({
 
   const changesBlock = (d: VersionDetail, isCurrent: boolean) => (
     <>
-      {d.initial && <p className="small muted">Die erste Version – ab hier zeichnet TakePart Änderungen auf.</p>}
+      {d.initial && <p className="small muted">Die erste Version. Ab hier zeichnet TakePart Änderungen auf.</p>}
       {d.meta.length > 0 && <p className="small">Geändert: {d.meta.map((m) => META_LABELS[m] ?? m).join(', ')}</p>}
       {d.changes.length > 0 && (
         <ul className="change-list">
@@ -282,7 +282,7 @@ export function VersionsDialog({
         </div>
         <p className="muted small">
           TakePart sichert automatisch nach zehn Minuten ohne Änderung, vor Importen, dem Abgleich mit Google Slides und jeder Durchführung.
-          Einzelne Folien oder ganze Versionen lassen sich wiederherstellen – Ergebnisse früherer Durchführungen bleiben erhalten.
+          Einzelne Folien oder ganze Versionen lassen sich wiederherstellen. Ergebnisse früherer Durchführungen bleiben erhalten.
         </p>
         {canEdit && (
           <form
@@ -314,7 +314,7 @@ export function VersionsDialog({
             style={label.length >= 120 ? { color: 'var(--danger)' } : undefined}
             aria-live="polite"
           >
-            {label.length} von 120 Zeichen{label.length >= 120 && ' – länger geht nicht'}
+            {label.length} von 120 Zeichen{label.length >= 120 && ', länger geht nicht'}
           </p>
         )}
         {error && <div className="error-box">{error}</div>}
@@ -332,7 +332,7 @@ export function VersionsDialog({
                 <span className="grow">
                   <strong>Aktueller Stand</strong>
                   <span className="small faint" style={{ display: 'block' }}>
-                    noch in keiner Version – kommt in die nächste
+                    noch in keiner Version, kommt in die nächste
                   </span>
                 </span>
                 <SummaryBadges s={list.data.current} />

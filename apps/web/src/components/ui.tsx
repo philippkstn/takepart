@@ -121,7 +121,7 @@ export function ConnectionBadge({ status, offline = false }: { status: LiveStatu
   if (offline)
     return (
       <div className="connection-badge" role="status">
-        <span className="dot dot-live" /> Offline – Blättern geht weiter
+        <span className="dot dot-live" /> Offline: Blättern geht weiter
       </div>
     );
   if (status === 'open') return null;

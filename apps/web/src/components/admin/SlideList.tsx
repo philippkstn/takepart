@@ -308,7 +308,7 @@ export function SlideList({
                         <button
                           className="icon-btn"
                           aria-label={`Abschnitt „${it.title}“ entfernen`}
-                          title="Abschnitt entfernen – die Folien bleiben"
+                          title="Abschnitt entfernen, die Folien bleiben"
                           onClick={() => {
                             expand(it.start);
                             void saveSection(it.start, null);
@@ -395,7 +395,7 @@ export function SlideList({
                   <span className="slide-item-title">{slideHeadline(s) || <em className="faint">ohne Titel</em>}</span>
                 </span>
                 {skipped.has(s.id) && (
-                  <span className="slide-skipped" title="Ausgeblendet – „Weiter“ überspringt diese Folie (H blendet ein)">
+                  <span className="slide-skipped" title="Ausgeblendet: „Weiter“ überspringt diese Folie (H blendet ein)">
                     <EyeOff size={14} aria-label="ausgeblendet" />
                   </span>
                 )}

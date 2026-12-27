@@ -180,8 +180,8 @@ export function CollectionDialog({
             Der Link enthält alle Kartentexte, Freitexte, Fragen und Gruppen der gewählten Durchführungen
             {draft.slides ? ', dazu alle Folien' : ''}
             {draft.files ? (draft.slides ? ' und die freigegebenen Dateien' : ', dazu die freigegebenen Dateien') : ''}
-            {draft.withoutNames ? '' : ' sowie die Namen aller, die einen angegeben haben – an Beiträgen, Fragen, Gruppen und Aufgaben'}.
-            Wer den Link hat, kann alles lesen – nur an Beteiligte weitergeben.
+            {draft.withoutNames ? '' : ' sowie die Namen aller, die einen angegeben haben (an Beiträgen, Fragen, Gruppen und Aufgaben)'}.
+            Wer den Link hat, kann alles lesen. Nur an Beteiligte weitergeben.
           </p>
           <label className="row small">
             <input type="checkbox" checked={draft.withoutNames} onChange={(e) => set({ withoutNames: e.target.checked })} />
@@ -245,7 +245,7 @@ export function CollectionLinkDialog({ collection, onClose }: { collection: Coll
       toast('Link kopiert');
       onClose();
     } catch {
-      toast('Kopieren nicht möglich – bitte den Link markieren', 'error');
+      toast('Kopieren nicht möglich, bitte den Link markieren', 'error');
     }
   };
   return (

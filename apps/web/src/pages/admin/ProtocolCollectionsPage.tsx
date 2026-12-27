@@ -36,7 +36,7 @@ export default function ProtocolCollectionsPage() {
     mutationFn: (id: number) => api(`/api/protocol-collections/${id}`, { method: 'DELETE' }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['protocol-collections'] });
-      toast('Link zurückgezogen – er funktioniert nicht mehr');
+      toast('Link zurückgezogen, er funktioniert nicht mehr');
     },
     onError: (err) => toast(errorMessage(err), 'error'),
   });
@@ -46,7 +46,7 @@ export default function ProtocolCollectionsPage() {
       await navigator.clipboard.writeText(`${location.origin}${url}`);
       toast('Link kopiert');
     } catch {
-      toast('Kopieren nicht möglich – bitte den Link markieren', 'error');
+      toast('Kopieren nicht möglich, bitte den Link markieren', 'error');
     }
   };
 
@@ -57,7 +57,7 @@ export default function ProtocolCollectionsPage() {
       <div className="row-between">
         <div className="stack-s">
           <h1>Fotoprotokolle teilen</h1>
-          <p className="muted">Ein Link für mehrere Durchführungen – die Startseite zeigt sie zur Auswahl.</p>
+          <p className="muted">Ein Link für mehrere Durchführungen. Die Startseite zeigt sie zur Auswahl.</p>
         </div>
         <button className="btn btn-primary" onClick={() => setEditing({ id: null, draft: newDraft([], '') })}>
           <Link2 /> Neuer Sammel-Link
@@ -147,7 +147,7 @@ export default function ProtocolCollectionsPage() {
           onSaved={async (saved, created) => {
             setEditing(null);
             await queryClient.invalidateQueries({ queryKey: ['protocol-collections'] });
-            toast(created ? `Link „${saved.title}“ erzeugt – zum Teilen kopieren` : 'Gespeichert');
+            toast(created ? `Link „${saved.title}“ erzeugt, zum Teilen kopieren` : 'Gespeichert');
           }}
         />
       )}

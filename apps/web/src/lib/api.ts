@@ -29,15 +29,15 @@ export function setApiToken(token: string | null) {
 }
 
 /** Meldung, wenn eine Anfrage den Server gar nicht erreicht hat */
-export const NO_CONNECTION = 'Keine Verbindung – bitte gleich noch einmal versuchen';
+export const NO_CONNECTION = 'Keine Verbindung, bitte gleich noch einmal versuchen';
 
 /** Meldung zu einem Fehler ohne eigenen Text (z. B. vom Proxy davor, der nur eine HTML-Seite schickt) */
 export function statusMessage(status: number): string {
   if (status === 404) return 'Nicht gefunden';
   if (status === 413) return 'Die Daten sind zu groß';
-  if (status === 429) return 'Zu viele Anfragen – bitte kurz warten und noch einmal versuchen';
-  if (status >= 502) return 'Der Server ist gerade nicht erreichbar – bitte gleich noch einmal versuchen';
-  if (status >= 500) return 'Da ist etwas schiefgegangen – bitte noch einmal versuchen';
+  if (status === 429) return 'Zu viele Anfragen, bitte kurz warten und noch einmal versuchen';
+  if (status >= 502) return 'Der Server ist gerade nicht erreichbar, bitte gleich noch einmal versuchen';
+  if (status >= 500) return 'Da ist etwas schiefgegangen, bitte noch einmal versuchen';
   return `Das hat nicht geklappt (Fehler ${status})`;
 }
 

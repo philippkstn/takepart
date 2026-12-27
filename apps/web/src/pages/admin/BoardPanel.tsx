@@ -223,7 +223,7 @@ function ClusterControls({ view, op, command }: { view: HostView; op: (o: BoardO
 
   return (
     <>
-      <p className="small faint">Karten in der Vorschau auf eine Gruppe ziehen – oder hier über die Auswahl einordnen.</p>
+      <p className="small faint">Karten in der Vorschau auf eine Gruppe ziehen oder hier über die Auswahl einordnen.</p>
       <InlineForm placeholder="Neue Gruppe" cta="Gruppe" onSubmit={(name) => op({ op: 'group-add', name, postIds: [] })} />
       <InlineForm placeholder="Karte ergänzen" cta="Karte" max={300} onSubmit={(text) => op({ op: 'card-add', text, groupId: null })} />
 
@@ -276,7 +276,7 @@ function ClusterControls({ view, op, command }: { view: HostView; op: (o: BoardO
             <button
               className="icon-btn"
               aria-label="Gruppe auflösen"
-              title="Gruppe auflösen – Karten kommen zurück in die Ablage"
+              title="Gruppe auflösen: Karten kommen zurück in die Ablage"
               onClick={async () =>
                 (await confirm({
                   title: `Gruppe „${g.name}“ auflösen?`,
@@ -351,7 +351,7 @@ function PlaceControls({ view, op }: { view: HostView; op: (o: BoardOp) => void 
   return (
     <>
       <p className="small faint">
-        {targetKind(slide.config, board.groups.length) === 'groups' ? 'Gruppen' : 'Karten'} in der Vorschau in ein Feld ziehen – oder hier
+        {targetKind(slide.config, board.groups.length) === 'groups' ? 'Gruppen' : 'Karten'} in der Vorschau in ein Feld ziehen oder hier
         auswählen.
       </p>
       {board.targets.length === 0 && <p className="muted small">Auf dieser Wand gibt es noch keine Einträge.</p>}
@@ -388,8 +388,8 @@ function VoteSummary({ view }: { view: HostView }) {
         {view.answers} {view.answers === 1 ? 'Antwort' : 'Antworten'}
         {!view.resultsVisible && ' · Ergebnisse auf dem Beamer verborgen'}
       </span>
-      {tie && <p className="small faint">{tie} – alle gleichauf liegenden stehen zur Wahl.</p>}
-      {tied.size > 0 && <p className="small faint">Gleichstand – entscheidet gemeinsam, was weiterkommt.</p>}
+      {tie && <p className="small faint">{tie}. Alle gleichauf liegenden stehen zur Wahl.</p>}
+      {tied.size > 0 && <p className="small faint">Gleichstand: Entscheidet gemeinsam, was weiterkommt.</p>}
       {(cardSections(sorted, view.posts, board) ?? [{ id: null, name: '', keys: sorted }]).map((section) => (
         <div key={section.id ?? 'none'} className="stack-s">
           {section.name && (
@@ -448,8 +448,8 @@ function TableControls({ view, op, busy }: { view: HostView; op: (o: BoardOp) =>
           <ListPlus /> Nach Punkten übernehmen
         </button>
       </div>
-      {!hasDots && <p className="small faint">Noch keine Punkte auf dieser Wand – Zeilen einzeln hinzufügen.</p>}
-      {tie && <p className="small faint">{tie} – „Übernehmen“ nimmt alle gleichauf liegenden mit. Überzählige wieder entfernen.</p>}
+      {!hasDots && <p className="small faint">Noch keine Punkte auf dieser Wand. Zeilen einzeln hinzufügen.</p>}
+      {tie && <p className="small faint">{tie}. „Übernehmen“ nimmt alle gleichauf liegenden mit. Überzählige wieder entfernen.</p>}
       {candidates.length > 0 && (
         <select
           className="select select-small"

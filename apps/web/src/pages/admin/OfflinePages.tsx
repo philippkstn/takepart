@@ -35,7 +35,7 @@ function StartButtons({ pack, slideId, primary = false }: { pack: OfflinePack; s
         onClick={() => start(pack.presentationId, true, slideId)}
         disabled={empty}
         aria-label="Probelauf starten"
-        title="Probelauf starten – wird nicht archiviert"
+        title="Probelauf starten (wird nicht archiviert)"
       >
         <FlaskConical />
       </button>
@@ -48,7 +48,7 @@ function StartButtons({ pack, slideId, primary = false }: { pack: OfflinePack; s
           className={`btn ${primary ? 'btn-primary' : ''}`}
           onClick={() => start(pack.presentationId, false, slideId)}
           disabled={empty}
-          title="Ohne Netz starten – sobald die Verbindung zurück ist, können alle mitmachen"
+          title="Ohne Netz starten. Sobald die Verbindung zurück ist, können alle mitmachen."
         >
           <Play /> Live starten
         </button>

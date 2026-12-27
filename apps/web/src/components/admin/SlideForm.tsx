@@ -102,7 +102,7 @@ function TaskField({ value, onChange }: { value: string; onChange: (v: string) =
         rows={3}
         value={value}
         maxLength={600}
-        placeholder="Was genau sollen die Teilnehmenden tun? Erscheint klein unter der Frage – auf dem Beamer und bei den Teilnehmenden."
+        placeholder="Was genau sollen die Teilnehmenden tun? Erscheint klein unter der Frage, auf dem Beamer und bei den Teilnehmenden."
         onChange={(e) => onChange(e.target.value)}
       />
     </label>
@@ -119,7 +119,7 @@ function RevealToggle({ value, onChange }: { value: boolean; onChange: (v: boole
   return (
     <Toggle
       label="Antworten auf dem Beamer erst nach dem Aufdecken zeigen"
-      hint="Beim Betreten der Folie sind die Ergebnisse verborgen – du deckst sie im Steuerpult auf, wenn alle geantwortet haben."
+      hint="Beim Betreten der Folie sind die Ergebnisse verborgen. Du deckst sie im Steuerpult auf, wenn alle geantwortet haben."
       checked={value}
       onChange={onChange}
     />
@@ -335,7 +335,7 @@ function JoinForm({ value, onChange, more }: FormProps<'join'>) {
         </div>
         <span className="small faint">
           {value.style === 'welcome'
-            ? 'Code und QR-Code groß, unten erscheint jede Person, die beitritt – mit Namen, sobald sie einen eingegeben hat.'
+            ? 'Code und QR-Code groß, unten erscheint jede Person, die beitritt. Der Name steht dabei, sobald sie ihn eingegeben hat.'
             : 'Titel und Text links, QR-Code und Code im Kasten rechts.'}
         </span>
       </div>
@@ -500,7 +500,7 @@ function QuizForm({ value, onChange, more }: FormProps<'quiz'>) {
     <>
       <Text label="Frage" value={value.question} max={300} onChange={(question) => onChange({ ...value, question })} autoFocus />
       <OptionList
-        label="Antworten – Haken setzt die richtige(n)"
+        label="Antworten (Haken = richtig)"
         options={value.options}
         min={2}
         max={6}
@@ -648,7 +648,7 @@ function PauseForm({ value, onChange, more }: FormProps<'pause'>) {
       </label>
       <Toggle
         label="Energie-Frage an die Teilnehmenden"
-        hint="„Wie ist deine Energie?“ (1–5) – das Ergebnis siehst du im Steuerpult."
+        hint="„Wie ist deine Energie?“ (1–5). Das Ergebnis siehst du im Steuerpult."
         checked={value.question}
         onChange={(question) => onChange({ ...value, question })}
       />
@@ -683,8 +683,8 @@ function FileNameInput({ name, onRename }: { name: string; onRename: (name: stri
       className="download-edit-name"
       value={text}
       maxLength={200}
-      aria-label={`Name der Datei ${name} – so heißt sie beim Herunterladen`}
-      title="Umbenennen – so heißt die Datei beim Herunterladen"
+      aria-label={`Name der Datei ${name}, so heißt sie beim Herunterladen`}
+      title="Umbenennen: So heißt die Datei beim Herunterladen"
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
@@ -731,7 +731,7 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
     if (list.length === 0 || uploading) return;
     setError(null);
     const files = list.slice(0, room);
-    if (list.length > room) setError(`Höchstens ${MAX_DOWNLOAD_FILES} Dateien je Folie – ${list.length - room} nicht übernommen.`);
+    if (list.length > room) setError(`Höchstens ${MAX_DOWNLOAD_FILES} Dateien je Folie, ${list.length - room} nicht übernommen.`);
     setUploading({ done: 0, total: files.length });
     try {
       for (const [i, file] of files.entries()) {
@@ -802,7 +802,7 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
         )}
         {value.files.length > 0 && (
           <p className="small faint">
-            Namen anklicken zum Umbenennen – so heißen die Dateien beim Herunterladen. PDFs öffnen auf Wunsch im Browser.
+            Namen anklicken zum Umbenennen. So heißen die Dateien beim Herunterladen. PDFs öffnen auf Wunsch im Browser.
           </p>
         )}
         {room > 0 && (
@@ -827,7 +827,7 @@ function FilesFields<T extends Pick<SlideConfigs['download'], 'files' | 'links'>
             <span className="grow">
               <strong>{uploading ? `Lade hoch … ${uploading.done} von ${uploading.total}` : 'Dateien hinzufügen'}</strong>
               <span className="small faint" style={{ display: 'block' }}>
-                PDF, Word, Excel, PowerPoint, Bilder … – bis 15 MB je Datei, oder hierher ziehen
+                PDF, Word, Excel, PowerPoint, Bilder …, bis 15 MB je Datei, oder hierher ziehen
               </span>
             </span>
             <input
@@ -919,7 +919,7 @@ function DownloadForm({ value, onChange, more, presentationId }: FormProps<'down
       <Text label="Überschrift" value={value.title} max={200} onChange={(title) => onChange({ ...value, title })} autoFocus />
       <FilesFields value={value} onChange={onChange} presentationId={presentationId} />
       <p className="small faint">
-        Erst nach der Freigabe im Steuerpult erscheinen Dateien und Links bei den Teilnehmenden – oben unter „Dateien“, auf jeder Folie. Der
+        Erst nach der Freigabe im Steuerpult erscheinen Dateien und Links bei den Teilnehmenden, oben unter „Dateien“, auf jeder Folie. Der
         Beamer zeigt nur die Namen.
       </p>
       {more(
@@ -990,7 +990,7 @@ function StepList({ value, onChange }: { value: SlideConfigs['tasks']['steps']; 
               className={`icon-btn ${step.minutes === 0 ? 'btn-on' : ''}`}
               aria-pressed={step.minutes === 0}
               aria-label={`Unteraufgabe ${i + 1} ohne feste Zeit`}
-              title="Ohne feste Zeit – läuft, bis du im Steuerpult weiterschaltest"
+              title="Ohne feste Zeit: läuft, bis du im Steuerpult weiterschaltest"
               onClick={() => onChange(value.map((x, j) => (j === i ? { ...x, minutes: x.minutes === 0 ? 5 : 0 } : x)))}
             >
               <TimerOff />
@@ -1014,7 +1014,7 @@ function StepList({ value, onChange }: { value: SlideConfigs['tasks']['steps']; 
           </button>
         )}
         <span>
-          Zusammen {total} Min.{value.some((x) => x.minutes === 0) && ' plus offene Zeit'} – laufen als Phasen im Countdown nacheinander ab,
+          Zusammen {total} Min.{value.some((x) => x.minutes === 0) && ' plus offene Zeit'}, laufen als Phasen im Countdown nacheinander ab,
           die aktuelle ist hervorgehoben.
         </span>
       </div>
@@ -1151,7 +1151,7 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
         hint={
           usesGroups(value)
             ? 'Teilnehmende und Beamer sehen die Gruppen aus der letzten „Gruppen bilden“-Folie davor.'
-            : 'Keine Gruppen bei den Teilnehmenden und auf dem Beamer – alle arbeiten für sich an derselben Aufgabe.'
+            : 'Keine Gruppen bei den Teilnehmenden und auf dem Beamer. Alle arbeiten für sich an derselben Aufgabe.'
         }
         checked={usesGroups(value)}
         onChange={(groups) => onChange({ ...value, groups })}
@@ -1170,7 +1170,7 @@ function TasksForm({ value, onChange, more, presentationId }: FormProps<'tasks'>
             onChange={(groupTasks) => onChange({ ...value, groupTasks })}
           />
           <p className="small faint">
-            Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite – gibt es mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle
+            Gruppe 1 bekommt die erste Aufgabe, Gruppe 2 die zweite. Gibt es mehr Gruppen als Aufgaben, geht es reihum weiter. Leer: alle
             haben dieselbe Aufgabe. Auch ausführlich, z. B. ein Prompt je Gruppe: Bei den Teilnehmenden steht er vollständig mit „Kopieren“,
             auf dem Beamer nur der Anfang.
           </p>
@@ -1232,7 +1232,7 @@ function TaskCheckFields({ value, onChange }: { value: SlideConfigs['tasks']; on
           </div>
           <span className="small faint">
             {doneBy === 'group'
-              ? 'Ein Haken gilt für die ganze Gruppe – alle sehen denselben Stand. Ohne Einteilung davor hakt jede Person für sich ab.'
+              ? 'Ein Haken gilt für die ganze Gruppe. Alle sehen denselben Stand. Ohne Einteilung davor hakt jede Person für sich ab.'
               : 'Jede Person hakt für sich ab.'}
           </span>
         </div>
@@ -1311,9 +1311,9 @@ function TeamsForm({ value, onChange, more }: FormProps<'teams'>) {
                   value={value.compose}
                   onChange={(e) => onChange({ ...value, compose: e.target.value as typeof value.compose })}
                 >
-                  <option value="mix">Gemischt – Kennzeichnungen verteilen</option>
-                  <option value="same">Getrennt – je Kennzeichnung eigene Gruppen</option>
-                  <option value="random">Zufällig – Kennzeichnungen egal</option>
+                  <option value="mix">Gemischt: Kennzeichnungen verteilen</option>
+                  <option value="same">Getrennt: je Kennzeichnung eigene Gruppen</option>
+                  <option value="random">Zufällig: Kennzeichnungen egal</option>
                 </select>
               </label>
             </>
@@ -1399,8 +1399,8 @@ function SentenceForm({ value, onChange, more }: FormProps<'sentence'>) {
         autoFocus
       />
       <p className="small faint">
-        Alle tippen das Wort, das am wahrscheinlichsten als Nächstes kommt. Du blendest die Antworten ein und hängst das häufigste an –
-        Runde für Runde.
+        Alle tippen das Wort, das am wahrscheinlichsten als Nächstes kommt. Du blendest die Antworten ein und hängst das häufigste an, Runde
+        für Runde.
       </p>
       {more(<TaskField value={value.task} onChange={(task) => onChange({ ...value, task })} />, basics(value))}
     </>
@@ -1459,7 +1459,7 @@ function TargetsField({ value, onChange, table = true }: ValueProps<'board'> & {
       </label>
       {fromTable ? (
         <p className="small faint">
-          Es zählen die Zeilen der letzten Ergebnistabelle dieser Wand vor dieser Folie – z. B. die bestätigten Top 3, in ihrer Reihenfolge.
+          Es zählen die Zeilen der letzten Ergebnistabelle dieser Wand vor dieser Folie, z. B. die bestätigten Top 3, in ihrer Reihenfolge.
         </p>
       ) : (
         <label className="field">
@@ -1501,7 +1501,7 @@ function RightsField({ value, onChange }: ValueProps<'board'>) {
       </p>
       <Toggle
         label="Noch nicht eingeordnete Karten auf dem Beamer zeigen"
-        hint="Aus: Karten erscheinen erst an der Wand, wenn sie eingeordnet sind – wie beim reihum Aufhängen."
+        hint="Aus: Karten erscheinen erst an der Wand, wenn sie eingeordnet sind, wie beim reihum Aufhängen."
         checked={value.showUnsorted}
         onChange={(showUnsorted) => onChange({ ...value, showUnsorted })}
       />
@@ -1553,7 +1553,7 @@ function BoardForm({ value, onChange, more, boards = [] }: FormProps<'board'> & 
           </label>
           <Toggle
             label="Jederzeit offen (Parkplatz)"
-            hint="Teilnehmende können von jeder Folie aus Karten hinzufügen – z. B. Lösungsideen, die später drankommen. Das Steuerpult meldet neue Karten und zeigt sie jederzeit oben in der Kopfzeile."
+            hint="Teilnehmende können von jeder Folie aus Karten hinzufügen, z. B. Lösungsideen, die später drankommen. Das Steuerpult meldet neue Karten und zeigt sie jederzeit oben in der Kopfzeile."
             checked={value.anytime}
             onChange={(anytime) => set({ anytime })}
           />
@@ -1739,7 +1739,7 @@ function BoardForm({ value, onChange, more, boards = [] }: FormProps<'board'> & 
           )}
           {value.scales.length === 2 && (
             <div className="field">
-              <span>Felder der Matrix – erstes Kriterium senkrecht, zweites waagerecht</span>
+              <span>Felder der Matrix: erstes Kriterium senkrecht, zweites waagerecht</span>
               <div className="form-2col">
                 {['oben links', 'oben rechts', 'unten links', 'unten rechts'].map((pos, i) => (
                   <input
@@ -1785,7 +1785,7 @@ function BoardForm({ value, onChange, more, boards = [] }: FormProps<'board'> & 
           />
           <TargetsField value={value} onChange={onChange} table={false} />
           <p className="small faint">
-            Zeilen übernimmst du live im Steuerpult – zum Beispiel die Top 3 nach Punkten – und füllst sie gemeinsam aus.
+            Zeilen übernimmst du live im Steuerpult, zum Beispiel die Top 3 nach Punkten, und füllst sie gemeinsam aus.
           </p>
         </>
       )}
@@ -1806,13 +1806,13 @@ function BoardForm({ value, onChange, more, boards = [] }: FormProps<'board'> & 
               />
               <Toggle
                 label="Karten auf dem Beamer erst nach dem Aufdecken zeigen"
-                hint="Beim Betreten der Folie sind die Ergebnisse verborgen – du deckst sie im Steuerpult auf, wenn alle fertig sind."
+                hint="Beim Betreten der Folie sind die Ergebnisse verborgen. Du deckst sie im Steuerpult auf, wenn alle fertig sind."
                 checked={value.startHidden}
                 onChange={(startHidden) => set({ startHidden })}
               />
               <Toggle
                 label="Namen abfragen"
-                hint="Vor der ersten Karte werden die Teilnehmenden nach ihrem Namen gefragt – nötig für eine Runde reihum (Reihenfolge im Steuerpult unter „Moderation“)."
+                hint="Vor der ersten Karte werden die Teilnehmenden nach ihrem Namen gefragt, nötig für eine Runde reihum (Reihenfolge im Steuerpult unter „Moderation“)."
                 checked={value.askName}
                 onChange={(askName) => set({ askName })}
               />

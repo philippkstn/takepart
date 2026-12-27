@@ -153,7 +153,7 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
     const header = request.headers[PARTICIPANT_HEADER];
     const p = await participantByToken(db, typeof header === 'string' ? header : undefined);
     if (!p) {
-      void reply.code(401).send({ error: 'Bitte erneut beitreten – die Sitzung ist abgelaufen' });
+      void reply.code(401).send({ error: 'Bitte erneut beitreten, die Sitzung ist abgelaufen' });
       return null;
     }
     return p;
@@ -203,12 +203,12 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
       }
       const address = addressKey(request.ip);
       if (joinBlocked(address))
-        return reply.code(429).send({ error: 'Zu viele falsche Codes – bitte in ein paar Minuten erneut versuchen' });
+        return reply.code(429).send({ error: 'Zu viele falsche Codes, bitte in ein paar Minuten erneut versuchen' });
       if (failedJoinsGlobal.count(Date.now()) >= MAX_FAILED_JOINS_PER_MINUTE)
         return reply
           .code(429)
           .header('Retry-After', String(JOIN_PAUSE_SECONDS))
-          .send({ error: 'Gerade versuchen sehr viele, beizutreten – bitte einen Moment warten', retryAfter: JOIN_PAUSE_SECONDS });
+          .send({ error: 'Gerade versuchen sehr viele beizutreten, bitte einen Moment warten', retryAfter: JOIN_PAUSE_SECONDS });
       const run = await one<{ id: number }>(db, 'SELECT id FROM runs WHERE code = ? AND ended_at IS NULL', [code]);
       if (!run) {
         recordFailedJoin(address);
@@ -223,7 +223,7 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
         return reply
           .code(429)
           .header('Retry-After', String(seconds))
-          .send({ error: 'Gerade treten sehr viele aus diesem Netz bei – bitte einen Moment warten', retryAfter: seconds });
+          .send({ error: 'Gerade treten sehr viele aus diesem Netz bei, bitte einen Moment warten', retryAfter: seconds });
       }
       const counts = async () => {
         const row = await one<{ n: number; counted: number | string | null }>(
@@ -294,7 +294,7 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
         if (as === 'existing') {
           if (!free) {
             return reply.code(409).send({
-              error: others.length ? 'Das geht leider nicht – bitte neu mitmachen' : 'Diesen Namen gibt es hier noch nicht',
+              error: others.length ? 'Das geht leider nicht, bitte neu mitmachen' : 'Diesen Namen gibt es hier noch nicht',
             });
           }
           await exec(db, 'DELETE FROM participants WHERE id = ?', [p.id]);
@@ -306,7 +306,10 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
           return reply.code(409).send({ error: `„${free.name}“ ist schon dabei`, nameTaken: { name: free.name } });
         } else {
           // Neue Person: Gibt es den Namen schon, automatisch „Anna 2“, „Anna 3“ … (auch gegen Testteilnehmende)
-          saved = uniqueName(name, named.map((o) => o.name));
+          saved = uniqueName(
+            name,
+            named.map((o) => o.name),
+          );
         }
       }
       if (id === p.id) await exec(db, 'UPDATE participants SET name = ?, net_hash = ? WHERE id = ?', [saved, net, p.id]);
@@ -351,12 +354,12 @@ export function participantRoutes(app: FastifyInstance, db: Db, live: LiveHub, n
       const allowed = new Set(targetsOf(slide.config, await loadBoard(db, p.runId, ctx.slides, slide)));
       const value = result.value as ResponsePayloads['board'];
       const keys = Object.keys(value.dots ?? value.ratings ?? value.picks ?? {});
-      if (keys.some((k) => !allowed.has(k))) return reply.code(409).send({ error: 'Die Auswahl hat sich geändert – bitte noch einmal' });
+      if (keys.some((k) => !allowed.has(k))) return reply.code(409).send({ error: 'Die Auswahl hat sich geändert, bitte noch einmal' });
     }
     if (slide.type === 'sentence') {
       const s = sentenceState(state, slide.id);
       if (s.done) return reply.code(409).send({ error: 'Der Satz ist fertig' });
-      if (s.revealed) return reply.code(409).send({ error: 'Die Runde ist geschlossen – gleich geht es weiter' });
+      if (s.revealed) return reply.code(409).send({ error: 'Die Runde ist geschlossen, gleich geht es weiter' });
       round = s.round;
     }
 

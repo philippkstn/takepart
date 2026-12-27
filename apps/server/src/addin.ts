@@ -98,7 +98,7 @@ export async function addinAccount(db: Db, request: FastifyRequest, reply: Fasti
   const token = bearerOf(request);
   if (token === null) return null;
   if (!addinRouteAllowed(request.method, request.routeOptions.url)) {
-    reply.code(403).send({ error: 'Das geht mit der Verbindung aus PowerPoint nicht – bitte im TakePart-Editor.' });
+    reply.code(403).send({ error: 'Das geht mit der Verbindung aus PowerPoint nicht, bitte im TakePart-Editor.' });
     return 'handled';
   }
   const found = await byToken(db, token);
@@ -179,7 +179,7 @@ export function addinRoutes(app: FastifyInstance, db: Db, edits: EditHub) {
           if ((err as { code?: string }).code !== 'ER_DUP_ENTRY') throw err;
         }
       }
-      return reply.code(500).send({ error: 'Kein Code frei – bitte gleich noch einmal versuchen' });
+      return reply.code(500).send({ error: 'Kein Code frei, bitte gleich noch einmal versuchen' });
     },
   );
 

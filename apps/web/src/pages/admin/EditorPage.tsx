@@ -242,7 +242,7 @@ export default function EditorPage() {
       onParkedConflict((k) => {
         const slideId = Number(k.split(':')[1]);
         const n = (queryClient.getQueryData<Presentation>(['presentation', id])?.slides.findIndex((s) => s.id === slideId) ?? -1) + 1;
-        toast(`Folie ${n || ''} wurde zugleich von jemand anderem geändert – öffne sie, um zu entscheiden`, 'error');
+        toast(`Folie ${n || ''} wurde zugleich von jemand anderem geändert. Öffne sie, um zu entscheiden.`, 'error');
       }),
     [id, queryClient, toast],
   );
@@ -428,7 +428,7 @@ export default function EditorPage() {
       // Verknüpfte Bildfolien: der nächste Abgleich übernimmt wieder den Stand der Quelle
       const linked = pres.data?.source && slides.some((s) => ids.includes(s.id) && s.type === 'image');
       toast(
-        `${label} ${skip ? 'ausgeblendet – „Weiter“ überspringt sie' : 'eingeblendet'}${linked ? '. Der nächste Abgleich übernimmt wieder den Stand der Quelle.' : ''}`,
+        `${label} ${skip ? 'ausgeblendet, „Weiter“ überspringt sie' : 'eingeblendet'}${linked ? '. Der nächste Abgleich übernimmt wieder den Stand der Quelle.' : ''}`,
       );
     },
     onSettled: refresh,
@@ -456,7 +456,7 @@ export default function EditorPage() {
     onError: (err) => {
       // Inzwischen hat jemand Folien hinzugefügt oder gelöscht – neu geladen, bitte noch einmal
       if (err instanceof ApiError && err.status === 409)
-        toast('Die Folienliste hat sich gerade geändert – bitte noch einmal verschieben', 'error');
+        toast('Die Folienliste hat sich gerade geändert, bitte noch einmal verschieben', 'error');
       else onError(err);
     },
   });
@@ -783,17 +783,17 @@ export default function EditorPage() {
                   <button className="start-option" onClick={() => openImport(null)}>
                     <FileDown />
                     <strong>PDF importieren</strong>
-                    <span className="small muted">Vorhandene Folien übernehmen – oder die PDF einfach hierher ziehen</span>
+                    <span className="small muted">Vorhandene Folien übernehmen oder die PDF einfach hierher ziehen</span>
                   </button>
                   <button className="start-option" onClick={() => setShowGoogle(true)}>
                     <Link2 />
                     <strong>Google Slides</strong>
-                    <span className="small muted">Per Freigabelink verknüpfen – Änderungen kommen automatisch nach</span>
+                    <span className="small muted">Per Freigabelink verknüpfen, Änderungen kommen automatisch nach</span>
                   </button>
                   <button className="start-option" onClick={() => setShowPowerPoint(true)}>
                     <PptIcon />
                     <strong>PowerPoint</strong>
-                    <span className="small muted">Per Add-in schicken – oder PowerPoint-Datei und das daraus exportierte PDF wählen</span>
+                    <span className="small muted">Per Add-in schicken oder PowerPoint-Datei und das daraus exportierte PDF wählen</span>
                   </button>
                   <button className="start-option" onClick={() => loadDemo.mutate()} disabled={loadDemo.isPending}>
                     <BusyIcon busy={loadDemo.isPending}>

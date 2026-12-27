@@ -37,7 +37,7 @@ export function followupSlides(input: FollowupInput): { type: SlideType; config:
   const review = [
     `Termin: ${input.date}`,
     `Teilnehmende: ${input.participants}`,
-    ...(topics.length > 0 ? ['', 'Vereinbarte Themen:', ...topics.map((t) => `– ${t.label}`)] : []),
+    ...(topics.length > 0 ? ['', 'Vereinbarte Themen:', ...topics.map((t) => `• ${t.label}`)] : []),
   ].join('\n');
 
   return [
