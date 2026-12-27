@@ -457,7 +457,7 @@ function Scale({ view, slide, token }: Props<'scale'>) {
   };
   return (
     <div className="stack">
-      <Question hint={`Skala 1–${max}`} text={slide.config.question} task={slideTask(slide)} />
+      <Question hint={`Skala 1 bis ${max}`} text={slide.config.question} task={slideTask(slide)} />
       {own && (!editing || view.locked) ? (
         <Done onChange={view.locked ? undefined : () => setEditing(true)}>
           <strong>Danke!</strong> <span className="muted">Deine Bewertung: {own.value}</span>

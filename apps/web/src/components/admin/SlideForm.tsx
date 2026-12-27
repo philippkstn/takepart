@@ -425,7 +425,7 @@ function ScaleForm({ value, onChange, more }: FormProps<'scale'>) {
         <div className="segmented" style={{ justifySelf: 'start' }}>
           {([5, 7, 10] as const).map((n) => (
             <button type="button" key={n} aria-pressed={value.max === n} onClick={() => onChange({ ...value, max: n })}>
-              1–{n}
+              1 bis {n}
             </button>
           ))}
         </div>
@@ -479,7 +479,13 @@ function RankingForm({ value, onChange, more }: FormProps<'ranking'>) {
   return (
     <>
       <Text label="Frage" value={value.question} max={300} onChange={(question) => onChange({ ...value, question })} autoFocus />
-      <OptionList label="Optionen (2–8)" options={value.options} min={2} max={8} onChange={(options) => onChange({ ...value, options })} />
+      <OptionList
+        label="Optionen (2 bis 8)"
+        options={value.options}
+        min={2}
+        max={8}
+        onChange={(options) => onChange({ ...value, options })}
+      />
       {more(
         <>
           <RevealToggle value={value.startHidden} onChange={(startHidden) => onChange({ ...value, startHidden })} />
@@ -567,7 +573,7 @@ function PinboardForm({ value, onChange, more }: FormProps<'pinboard'>) {
     <>
       <Text label="Titel" value={value.title} max={200} onChange={(title) => onChange({ ...value, title })} autoFocus />
       <OptionList
-        label="Spalten (1–5)"
+        label="Spalten (1 bis 5)"
         options={value.columns}
         min={1}
         max={5}
@@ -648,7 +654,7 @@ function PauseForm({ value, onChange, more }: FormProps<'pause'>) {
       </label>
       <Toggle
         label="Energie-Frage an die Teilnehmenden"
-        hint="„Wie ist deine Energie?“ (1–5). Das Ergebnis siehst du im Steuerpult."
+        hint="„Wie ist deine Energie?“ (1 bis 5). Das Ergebnis siehst du im Steuerpult."
         checked={value.question}
         onChange={(question) => onChange({ ...value, question })}
       />

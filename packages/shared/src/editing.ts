@@ -14,10 +14,10 @@ export const ROLE_LABELS: Record<PresentationRole, string> = {
 };
 
 export const ROLE_HINTS: Record<Exclude<PresentationRole, 'owner'>, string> = {
-  view: 'Nur ansehen, nicht bearbeiten, duplizieren oder durchführen',
+  view: 'Nur ansehen (kein Bearbeiten, Duplizieren oder Durchführen)',
   edit: 'Folien bearbeiten, duplizieren, Versionen wiederherstellen, exportieren (mit allen Ergebnissen und Namen)',
-  host: 'Durchführen, steuern, das Archiv sehen und duplizieren, nicht bearbeiten',
-  edit_host: 'Bearbeiten und durchführen, alles außer löschen, teilen und Branding wählen',
+  host: 'Durchführen, steuern, das Archiv sehen und duplizieren (kein Bearbeiten)',
+  edit_host: 'Bearbeiten und durchführen (alles außer Löschen, Teilen und Branding wählen)',
 };
 
 /** Was sich mit einer Präsentation tun lässt (Server prüft je Route, die Oberfläche blendet danach ein) */

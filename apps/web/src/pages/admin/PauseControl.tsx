@@ -35,7 +35,7 @@ export function PauseControl({ view, offset, command }: { view: HostView; offset
         {stats && pause.question && (
           <span
             className="pause-stat"
-            title={`Energie 1–5: ${stats.energy.map((n, i) => `${i + 1}: ${n}`).join(', ')}`}
+            title={`Energie 1 bis 5: ${stats.energy.map((n, i) => `${i + 1}: ${n}`).join(', ')}`}
             aria-label={
               stats.energyAverage === null
                 ? 'Energie: noch keine Antworten'
@@ -94,7 +94,7 @@ export function PauseControl({ view, offset, command }: { view: HostView; offset
           <option value="custom">Eigene Dauer</option>
         </select>
       </label>
-      <label className="row small" style={{ gap: 4 }} title="Die Teilnehmenden fragen: Wie ist deine Energie? (1–5)">
+      <label className="row small" style={{ gap: 4 }} title="Die Teilnehmenden fragen: Wie ist deine Energie? (1 bis 5)">
         <input type="checkbox" checked={question} onChange={(e) => setQuestion(e.target.checked)} /> Energie-Frage
       </label>
     </span>

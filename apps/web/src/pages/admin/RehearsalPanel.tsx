@@ -147,7 +147,7 @@ export function RehearsalControls({ runId, view }: { runId: number; view: HostVi
     <>
       <label
         className="switch small"
-        title="Testteilnehmende antworten von selbst und zeitlich versetzt, wie ein echtes Publikum. Beim Einschalten ohne Testteilnehmende kommen 30–50 dazu."
+        title="Testteilnehmende antworten von selbst und zeitlich versetzt, wie ein echtes Publikum. Beim Einschalten ohne Testteilnehmende kommen 30 bis 50 dazu."
       >
         <input
           type="checkbox"

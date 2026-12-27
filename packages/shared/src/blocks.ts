@@ -115,10 +115,10 @@ export function expectationsBoard(boards: string[]): string {
 export const PAIR_INTERVIEW_PHASES = [
   { label: 'Runde 1: A fragt, B erzählt', minutes: 12 },
   { label: 'B schreibt Karten', minutes: 5 },
-  { label: 'B schätzt den Nutzen (S–XL)', minutes: 3 },
+  { label: 'B schätzt den Nutzen (S bis XL)', minutes: 3 },
   { label: 'Runde 2: B fragt, A erzählt', minutes: 12 },
   { label: 'A schreibt Karten', minutes: 5 },
-  { label: 'A schätzt den Nutzen (S–XL)', minutes: 3 },
+  { label: 'A schätzt den Nutzen (S bis XL)', minutes: 3 },
 ];
 
 /** Risiko-Matrix: erstes Kriterium senkrecht, zweites waagerecht; Felder oben links, oben rechts, unten links, unten rechts */
@@ -250,7 +250,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
   {
     id: 'obstacles-v3',
     name: 'Hindernisse v3: Paarinterviews → Top 3',
-    description: 'Paare bilden mit Phasen-Countdown, Karten S–XL, Parkplatz, clustern, punkten, Art des Nutzens, Ergebnistabelle',
+    description: 'Paare bilden mit Phasen-Countdown, Karten S bis XL, Parkplatz, clustern, punkten, Art des Nutzens, Ergebnistabelle',
     board: 'Hindernisse',
     slides: (board, { boards }) => [
       {
@@ -271,7 +271,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           board,
           mode: 'collect',
           prompt: 'Was hindert uns heute?',
-          task: 'Im Zweiergespräch fragt A, B erzählt:\n• Was hindert uns heute daran, erfolgreicher zu sein?\n• Was hindert dich persönlich in deiner täglichen Arbeit?\n• Und was noch? Was steckt dahinter?\nDanach schreibt B eigene Karten: ein Hindernis pro Karte, Nutzen S–XL wählen.',
+          task: 'Im Zweiergespräch fragt A, B erzählt:\n• Was hindert uns heute daran, erfolgreicher zu sein?\n• Was hindert dich persönlich in deiner täglichen Arbeit?\n• Und was noch? Was steckt dahinter?\nDanach schreibt B eigene Karten: ein Hindernis pro Karte, Nutzen S bis XL wählen.',
           maxCards: 5,
           tags: ['S', 'M', 'L', 'XL'],
           startHidden: true,
@@ -774,7 +774,7 @@ export const BUILTIN_BLOCKS: SlideBlock[] = [
           board,
           mode: 'collect',
           prompt: 'Was könnten wir tun, um …?',
-          task: '1. Allein: still eigene Gedanken notieren, auf Papier.\n2. Zu zweit: austauschen und auf den Ideen der anderen Person aufbauen.\n4. Zu viert: die stärksten Ideen auswählen; jede Person hält eine davon als Karte fest.',
+          task: 'Allein: still eigene Gedanken notieren, auf Papier.\nZu zweit: austauschen und auf den Ideen der anderen Person aufbauen.\nZu viert: die stärksten Ideen auswählen; jede Person hält eine davon als Karte fest.',
           maxCards: 1,
           perTeam: true,
           startHidden: true,
