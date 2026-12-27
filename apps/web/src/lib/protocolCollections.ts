@@ -1,5 +1,3 @@
-import { api } from './api.ts';
-
 /** Beendete Durchführung zur Auswahl (`GET /api/protocol-runs`, neueste zuerst) */
 export interface PickableRun {
   id: number;
@@ -75,15 +73,8 @@ export function editDraft(c: Collection, runs: PickableRun[]): EditedCollection 
   };
 }
 
-/**
- * „Teilen“ in der Präsentationsliste: Dialog für die letzte beendete Durchführung vorbereiten. Gibt es schon
- * einen gültigen Sammel-Link nur für sie, öffnet er sich zum Bearbeiten. `null` = noch keine beendet.
- */
-export async function lastRunShare(presentationId: number): Promise<{ edited: EditedCollection; runs: PickableRun[] } | null> {
-  const [runs, collections] = await Promise.all([api<PickableRun[]>('/api/protocol-runs'), api<Collection[]>('/api/protocol-collections')]);
-  const run = runs.find((r) => r.presentationId === presentationId);
-  if (!run) return null;
-  const valid = (c: Collection) => !c.expiresAt || new Date(c.expiresAt).getTime() > Date.now();
-  const existing = collections.find((c) => c.runIds.length === 1 && c.runIds[0] === run.id && valid(c));
-  return { runs, edited: existing ? editDraft(existing, runs) : { id: null, draft: newDraft([run.id], run.title) } };
-}
+/** Datum mit Uhrzeit – mehrere Durchführungen am selben Tag bleiben unterscheidbar */
+export const runDate = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+};

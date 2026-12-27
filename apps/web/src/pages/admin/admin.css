@@ -62,6 +62,12 @@
   font-size: 0.875rem;
   color: var(--ink-2);
 }
+/* Auf dem Handy bliebe neben den Symbolen nur ein Buchstabe vom Namen (er steht in den Einstellungen) */
+@media (max-width: 480px) {
+  .topbar-user {
+    display: none;
+  }
+}
 
 /* ───────────── Editor ───────────── */
 
@@ -1189,6 +1195,10 @@ fieldset.schedule-fields {
 }
 .share-form .input {
   flex: 1 1 220px;
+}
+/* Der Knopf bekommt eine eigene Zeile, dort steht er rechts wie in jeder Aktionszeile */
+.share-form .btn {
+  margin-left: auto;
 }
 /* Rollen-Auswahl nur so breit wie nötig – der Benutzername behält den Platz */
 .share-form .select,

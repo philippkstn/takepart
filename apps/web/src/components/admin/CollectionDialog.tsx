@@ -1,12 +1,13 @@
 import { TYPED_NAMES_NOTE } from '../../lib/protocolText.ts';
 import { useMutation } from '@tanstack/react-query';
-import { Copy, ExternalLink, Link2, Search, X } from 'lucide-react';
+import { Link2, Search, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { api, errorMessage } from '../../lib/api.ts';
 import {
   dateInput,
   defaultExpiry,
   endOfDay,
+  runDate,
   type Collection,
   type CollectionDraft,
   type PickableRun,
@@ -15,12 +16,6 @@ import { useDialog } from '../../lib/useDialog.ts';
 import { attendees } from '../../lib/plural.ts';
 import { BusyIcon, useToast } from '../ui.tsx';
 import '../protocol/protocol-extra.css';
-
-/** Datum mit Uhrzeit – mehrere Durchführungen am selben Tag bleiben unterscheidbar */
-const runDate = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
-};
 
 /** Umlaute und Groß/klein egal */
 const fold = (s: string) => s.toLocaleLowerCase('de').normalize('NFD').replace(/\p{M}/gu, '');
@@ -230,44 +225,6 @@ export function CollectionDialog({
           </button>
         </div>
       </form>
-    </div>
-  );
-}
-
-/** Fertiger Link zum Kopieren – nach „Teilen“ in der Präsentationsliste */
-export function CollectionLinkDialog({ collection, onClose }: { collection: Collection; onClose: () => void }) {
-  const toast = useToast();
-  const dialog = useDialog(onClose);
-  const url = `${location.origin}${collection.url}`;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      toast('Link kopiert');
-      onClose();
-    } catch {
-      toast('Kopieren nicht möglich, bitte den Link markieren', 'error');
-    }
-  };
-  return (
-    <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="collection-link-title" onClick={onClose}>
-      <div className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
-        <div className="row-between">
-          <h2 id="collection-link-title">Link zum Fotoprotokoll</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Schließen">
-            <X />
-          </button>
-        </div>
-        <input className="input" readOnly value={url} aria-label={`Link zu „${collection.title}“`} onFocus={(e) => e.target.select()} />
-        <p className="small muted">Ändern oder zurückziehen kannst du ihn oben in der Leiste unter „Fotoprotokolle teilen“.</p>
-        <div className="actions">
-          <a className="btn" href={collection.url} target="_blank" rel="noopener">
-            <ExternalLink /> Ansehen
-          </a>
-          <button className="btn btn-primary" onClick={() => void copy()} autoFocus>
-            <Copy /> Kopieren
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

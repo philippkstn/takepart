@@ -1,0 +1,218 @@
+/* Welcome-Guide (WelcomeGuide.tsx) und seine Szenen (guideScenes.tsx) */
+.guide {
+  width: min(600px, 100%);
+  padding: 0;
+}
+.guide-scene {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.guide-body {
+  display: grid;
+  gap: 16px;
+  padding: 22px 24px 20px;
+}
+/* Feste Höhe über alle Schritte: „Weiter“ bleibt unter dem Zeiger */
+.guide-text {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 6.9rem;
+}
+.guide-text p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.guide-dots {
+  display: flex;
+  justify-content: center;
+}
+.guide-dots button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.guide-dots button::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--border-strong);
+  transition:
+    width 200ms var(--ease),
+    background 200ms var(--ease);
+}
+.guide-dots button[aria-current]::before {
+  width: 22px;
+  background: var(--accent);
+}
+@media (max-width: 560px) {
+  .guide-body {
+    padding: 18px 16px 16px;
+  }
+  .guide-text {
+    min-height: 9.6rem;
+  }
+  /* Drei Knöpfe in einer Zeile, auch auf schmalen Handys */
+  .guide .actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .guide .actions .btn {
+    padding-inline: 12px;
+  }
+}
+
+/* Farben der Szenen */
+.guide-scene .gd-card {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+}
+.guide-scene .gd-selected {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.guide-scene .gd-soft {
+  fill: var(--surface-2);
+  stroke: var(--border);
+}
+.guide-scene .gd-line {
+  fill: var(--border-strong);
+}
+.guide-scene .gd-rule {
+  stroke: var(--border);
+}
+.guide-scene .gd-chart {
+  fill: var(--chart);
+}
+.guide-scene .gd-accent-soft {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.guide-scene .gd-primary {
+  fill: var(--primary);
+}
+.guide-scene .gd-good {
+  fill: var(--good);
+}
+.guide-scene .gd-check {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.guide-scene .gd-ink {
+  fill: var(--ink);
+}
+.guide-scene .gd-paper {
+  fill: var(--surface);
+}
+.guide-scene .gd-text {
+  fill: var(--ink);
+  font-family: var(--font);
+  font-weight: 600;
+}
+.guide-scene .gd-text-quiet {
+  fill: var(--ink-3);
+}
+.guide-scene .gd-text-accent {
+  fill: var(--accent);
+}
+.guide-scene .gd-text-primary {
+  fill: var(--primary-ink);
+}
+
+/* Bewegung: führt immer ins gezeichnete Endbild. `:where`, damit die Kurzform die Namen darunter nicht überstimmt */
+.guide-scene g:where([class^='gd-']) {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: 450ms var(--ease) var(--at) backwards;
+}
+.guide-scene .gd-rise {
+  animation-name: gd-rise;
+}
+.guide-scene .gd-pop {
+  animation-name: gd-pop;
+}
+.guide-scene .gd-fade {
+  animation-name: gd-fade;
+}
+.guide-scene .gd-from-left {
+  animation-name: gd-from-left;
+}
+.guide-scene .gd-from-right {
+  animation-name: gd-from-right;
+}
+.guide-scene g.gd-grow-x {
+  transform-origin: left center;
+  animation-name: gd-grow-x;
+  animation-duration: 600ms;
+}
+.guide-scene .gd-press {
+  animation-name: gd-press;
+}
+/* Verschwindet und bleibt weg: Der Ruhezustand ist unsichtbar */
+.guide-scene .gd-leave {
+  opacity: 0;
+  animation-name: gd-leave;
+  animation-duration: 250ms;
+}
+@keyframes gd-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes gd-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+@keyframes gd-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes gd-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-56px);
+  }
+}
+@keyframes gd-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(56px);
+  }
+}
+@keyframes gd-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes gd-press {
+  45% {
+    transform: scale(0.88);
+  }
+}
+@keyframes gd-leave {
+  from {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-scene g[class^='gd-'] {
+    animation: none !important;
+  }
+}

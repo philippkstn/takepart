@@ -48,6 +48,7 @@ import {
   Presentation as PptIcon,
   Radio,
   Settings,
+  Share2,
   RefreshCw,
   Sparkles,
   Trash2,
@@ -80,6 +81,7 @@ import { useOfflineWhen } from './AdminLayout.tsx';
 import { SavedStatus } from './OfflineStatus.tsx';
 import { OfflinePresentation } from './OfflinePages.tsx';
 import { FAIL_OFFLINE, savePack } from '../../lib/offlineStore.ts';
+import { RunShareDialog } from '../../components/admin/RunShareDialog.tsx';
 import { ShareDialog } from '../../components/admin/ShareDialog.tsx';
 import { VersionsDialog } from '../../components/admin/VersionsDialog.tsx';
 import { PresentationSettingsDialog } from '../../components/admin/PresentationSettingsDialog.tsx';
@@ -175,6 +177,8 @@ export default function EditorPage() {
   /** Anzeigename in der Anwesenheit – das eigene Konto in einem anderen Fenster als „du“ */
   const shown = (name: string) => (name === me ? 'du (anderes Fenster)' : name);
   const [sharing, setSharing] = useState(false);
+  /** Durchführung, deren Fotoprotokoll geteilt wird */
+  const [sharingRun, setSharingRun] = useState<number | null>(null);
   const [showVersions, setShowVersions] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showGoogle, setShowGoogle] = useState(false);
@@ -586,7 +590,7 @@ export default function EditorPage() {
         </button>
         {isOwner && (
           <button title="Mit anderen Konten gemeinsam bearbeiten oder moderieren" className="btn" onClick={() => setSharing(true)}>
-            <Users /> Teilen
+            <Users /> Zusammenarbeiten
           </button>
         )}
         {canHost && (
@@ -854,9 +858,18 @@ export default function EditorPage() {
                     <span className="small faint"> · {attendees(r.participants)}</span>
                   </span>
                   {r.endedAt ? (
-                    <Link className="btn btn-small" to={`/admin/runs/${r.id}`}>
-                      Ergebnisse
-                    </Link>
+                    <>
+                      <button
+                        className="btn btn-small"
+                        title="Fotoprotokoll dieser Durchführung teilen"
+                        onClick={() => setSharingRun(r.id)}
+                      >
+                        <Share2 /> Teilen
+                      </button>
+                      <Link className="btn btn-small" to={`/admin/runs/${r.id}`}>
+                        Ergebnisse
+                      </Link>
+                    </>
                   ) : (
                     <Link className="btn btn-small" to={`/admin/live/${r.id}`}>
                       <Radio /> Zum Steuerpult
@@ -993,6 +1006,7 @@ export default function EditorPage() {
         />
       )}
       {sharing && <ShareDialog presentationId={id} onClose={() => setSharing(false)} />}
+      {sharingRun !== null && <RunShareDialog presentationId={id} runId={sharingRun} onClose={() => setSharingRun(null)} />}
       {showVersions && (
         <VersionsDialog
           presentationId={id}

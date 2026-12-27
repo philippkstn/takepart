@@ -36,11 +36,12 @@ import {
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ActionMenu, menuBelowRight } from '../../components/admin/ActionMenu.tsx';
-import { CollectionDialog, CollectionLinkDialog } from '../../components/admin/CollectionDialog.tsx';
+import { RunShareDialog } from '../../components/admin/RunShareDialog.tsx';
+import { WelcomeGuide } from '../../components/admin/WelcomeGuide.tsx';
 import { downloadFile } from '../../components/admin/DownloadButton.tsx';
 import { BusyIcon, formatCode, Spinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage, isUndeliverable } from '../../lib/api.ts';
-import { lastRunShare, type Collection } from '../../lib/protocolCollections.ts';
+import { isBoolean, usePref } from '../../lib/prefs.ts';
 import { FAIL_OFFLINE, getPack, startLocal, syncNotes, syncPacks, useSavedState } from '../../lib/offlineStore.ts';
 import { useOfflineWhen, useRequireHost } from './AdminLayout.tsx';
 import { OfflineHome } from './OfflinePages.tsx';
@@ -106,11 +107,11 @@ export function useStartRun() {
 }
 
 export default function PresentationsPage() {
-  const { offline } = useRequireHost();
-  return offline ? <OfflineHome /> : <PresentationList />;
+  const { offline, account } = useRequireHost();
+  return offline || !account ? <OfflineHome /> : <PresentationList accountId={account.id} />;
 }
 
-function PresentationList() {
+function PresentationList({ accountId }: { accountId: number }) {
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -126,6 +127,9 @@ function PresentationList() {
     return () => window.clearTimeout(timer);
   }, [items]);
   const trash = useQuery({ queryKey: ['presentations', 'trash'], queryFn: () => api<TrashItem[]>('/api/presentations/trash') });
+  // Welcome-Guide von selbst nur für neue Konten (nichts Eigenes, auch nicht im Papierkorb), einmal je Browser und Konto
+  const [guideSeen, setGuideSeen] = usePref(`guide-seen:${accountId}`, false, isBoolean);
+  const isNew = !guideSeen && !!items && !!trash.data && trash.data.length === 0 && !items.some((p) => p.role === 'owner');
   const [view, setView] = useState<ListView>('current');
   const [search, setSearch] = useState('');
   /** „Neue Präsentation“: gleich leer anlegen, die Startansicht im Editor bietet Vorlage, Import, Demo … */
@@ -198,15 +202,8 @@ function PresentationList() {
     },
     onError: (err) => toast(errorMessage(err), 'error'),
   });
-  /** „Teilen“: Dialog für den Sammel-Link zur letzten Durchführung, danach der fertige Link */
-  const [sharing, setSharing] = useState<Awaited<ReturnType<typeof lastRunShare>>>(null);
-  const [sharedLink, setSharedLink] = useState<Collection | null>(null);
-  const share = useMutation({
-    mutationFn: lastRunShare,
-    onSuccess: (prepared) =>
-      prepared ? setSharing(prepared) : toast('Noch keine beendete Durchführung. Erst danach gibt es ein Fotoprotokoll.', 'error'),
-    onError: (err) => toast(errorMessage(err), 'error'),
-  });
+  /** „Fotoprotokoll teilen“: Präsentation, deren Durchführungen zur Wahl stehen */
+  const [sharing, setSharing] = useState<number | null>(null);
   /** Geteilte Präsentation abgeben */
   const leave = useMutation({
     mutationFn: (id: number) => api(`/api/presentations/${id}/shares/me`, { method: 'DELETE' }),
@@ -235,7 +232,6 @@ function PresentationList() {
     (duplicate.isPending && duplicate.variables === id) ||
     (remove.isPending && remove.variables?.id === id) ||
     (archive.isPending && archive.variables?.item.id === id) ||
-    (share.isPending && share.variables === id) ||
     (leave.isPending && leave.variables === id);
 
   const all = list.data ?? [];
@@ -434,6 +430,17 @@ function PresentationList() {
                     {start.isPending && start.variables === p.id ? 'Starte …' : 'Live starten'}
                   </button>
                 )}
+                {/* Direkt sichtbar, sobald es etwas zu teilen gibt (die laufende zählt nicht) */}
+                {can(p.role, 'host') && p.runs - (p.liveRun ? 1 : 0) > 0 && (
+                  <button
+                    className="icon-btn"
+                    aria-label={`Fotoprotokoll von „${p.title}“ teilen`}
+                    title="Fotoprotokoll teilen"
+                    onClick={() => setSharing(p.id)}
+                  >
+                    <Share2 />
+                  </button>
+                )}
                 {/* Alles Weitere im „…“-Menü – die Liste bleibt schlank (Probelauf nur im Editor) */}
                 <button
                   className="icon-btn"
@@ -471,11 +478,10 @@ function PresentationList() {
             ...(can(menuItem.role, 'host')
               ? [
                   {
-                    label: 'Teilen',
+                    // Auch ohne beendete Durchführung wählbar: Der Dialog sagt dann, was fehlt
+                    label: 'Fotoprotokoll teilen',
                     icon: <Share2 />,
-                    // Die laufende zählt nicht – geteilt wird die letzte beendete
-                    disabled: menuItem.runs - (menuItem.liveRun ? 1 : 0) < 1,
-                    run: () => share.mutate(menuItem.id),
+                    run: () => setSharing(menuItem.id),
                   },
                 ]
               : []),
@@ -521,20 +527,8 @@ function PresentationList() {
           ]}
         />
       )}
-      {sharing && (
-        <CollectionDialog
-          id={sharing.edited.id}
-          initial={sharing.edited.draft}
-          runs={sharing.runs}
-          onClose={() => setSharing(null)}
-          onSaved={(saved) => {
-            setSharing(null);
-            setSharedLink(saved);
-            void queryClient.invalidateQueries({ queryKey: ['protocol-collections'] });
-          }}
-        />
-      )}
-      {sharedLink && <CollectionLinkDialog collection={sharedLink} onClose={() => setSharedLink(null)} />}
+      {sharing !== null && <RunShareDialog presentationId={sharing} onClose={() => setSharing(null)} />}
+      {isNew && <WelcomeGuide onClose={() => setGuideSeen(true)} />}
       <p className="small faint row">
         <Radio size={14} /> Eine Präsentation kann beliebig oft live gestartet werden; jede Durchführung bleibt mit ihren Ergebnissen unter
         „Durchführungen“ erhalten.

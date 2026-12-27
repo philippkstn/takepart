@@ -1,9 +1,10 @@
 import { TYPED_NAMES_NOTE } from '../../lib/protocolText.ts';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarPlus, Copy, ExternalLink, Link2, Link2Off } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api, errorMessage } from '../../lib/api.ts';
+import { dateInput, defaultExpiry, endOfDay, type Collection } from '../../lib/protocolCollections.ts';
 import { BusyIcon, useToast } from '../ui.tsx';
 import './protocol-extra.css';
 import { useConfirm } from '../../components/ConfirmDialog.tsx';
@@ -19,24 +20,20 @@ export interface ProtocolShareState {
   expiresAt: string | null;
 }
 
-/** `YYYY-MM-DD` in Ortszeit */
-function dateInput(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/** Ablauf am Ende des gewählten Tages (Ortszeit) */
-function endOfDay(date: string) {
-  return new Date(`${date}T23:59:59.999`).toISOString();
-}
-
-const DEFAULT_EXPIRY_DAYS = 30;
-
 /**
  * Fotoprotokoll teilen: eigener, zufälliger Link. Anders als die Folien-Freigabe
  * enthält er Kartentexte, Freitexte, Gruppen und – wenn nicht abgewählt – Namen.
  */
-export function ProtocolShare({ runId, protocol }: { runId: number; protocol: ProtocolShareState | null }) {
+export function ProtocolShare({
+  runId,
+  protocol,
+  inDialog = false,
+}: {
+  runId: number;
+  protocol: ProtocolShareState | null;
+  /** Im Dialog „Fotoprotokoll teilen“: ohne eigene Karte und Überschrift, mit Primärknopf */
+  inDialog?: boolean;
+}) {
   const confirm = useConfirm();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -46,6 +43,11 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
   const [expiry, setExpiry] = useState<string | null>(protocol?.expiresAt ? dateInput(new Date(protocol.expiresAt)) : null);
   const [busy, setBusy] = useState(false);
   const expired = !!protocol?.expiresAt && new Date(protocol.expiresAt).getTime() <= Date.now();
+  // Unabhängig vom eigenen Link: Wer hier „zurückziehen“ will, soll wissen, dass es noch einen anderen gibt
+  const collections = useQuery({ queryKey: ['protocol-collections'], queryFn: () => api<Collection[]>('/api/protocol-collections') });
+  const alsoIn = (collections.data ?? []).filter(
+    (c) => c.runIds.includes(runId) && (!c.expiresAt || new Date(c.expiresAt).getTime() > Date.now()),
+  );
   const absolute = protocol ? `${location.origin}${protocol.url}` : '';
 
   const send = async (
@@ -86,12 +88,46 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
   };
 
   return (
-    <section className="card card-pad protocol-share no-print">
-      <h2 className="row">
-        <Link2 size={20} /> Fotoprotokoll teilen
-      </h2>
+    <section className={inDialog ? 'protocol-share' : 'card card-pad protocol-share no-print'}>
+      {!inDialog && (
+        <h2 className="row">
+          <Link2 size={20} /> Fotoprotokoll teilen
+        </h2>
+      )}
+      {protocol && (
+        <div className="protocol-share-link">
+          <input className="input" readOnly value={absolute} aria-label="Link zum Fotoprotokoll" onFocus={(e) => e.target.select()} />
+          <button className={inDialog ? 'btn btn-small btn-primary' : 'btn btn-small'} onClick={copy} autoFocus={inDialog}>
+            <Copy /> Kopieren
+          </button>
+          <a className="btn btn-small" href={protocol.url} target="_blank" rel="noopener">
+            <ExternalLink /> Ansehen
+          </a>
+          <button
+            className="btn btn-small btn-danger"
+            disabled={busy}
+            onClick={async () => {
+              const ok = await confirm({
+                title: 'Link zurückziehen?',
+                text: 'Wer ihn hat, sieht das Protokoll dann nicht mehr.',
+                confirmLabel: 'Zurückziehen',
+                danger: true,
+              });
+              if (ok) void send(false);
+            }}
+          >
+            <Link2Off /> Zurückziehen
+          </button>
+        </div>
+      )}
+      {expired && (
+        <p className="small protocol-share-expired">
+          Der Link ist am {new Date(protocol!.expiresAt!).toLocaleDateString('de-DE', { dateStyle: 'long' })} abgelaufen. Mit einem neuen
+          Datum (oder ohne Ablauf) funktioniert derselbe Link wieder.
+        </p>
+      )}
       <p className="protocol-share-warning">
-        Anders als die Freigabe der Folien enthält dieser Link alle Kartentexte, Freitexte, Fragen und Gruppen
+        Der Link enthält alle Kartentexte, Freitexte, Fragen und Gruppen
         {withSlides ? ', dazu alle Folien' : ''}
         {withFiles ? (withSlides ? ' und die freigegebenen Dateien' : ', dazu die freigegebenen Dateien') : ''}
         {withoutNames ? '' : ' sowie die Namen aller, die einen angegeben haben (an Beiträgen, Fragen, Gruppen und Aufgaben)'}. Wer den Link
@@ -120,7 +156,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
             if (protocol) void send(true, { slides: e.target.checked });
           }}
         />
-        Folien einschließen (alle Folien in ihrer Reihenfolge, importierte Folien als Bild)
+        Folien einschließen
       </label>
       <label className="row small">
         <input
@@ -132,7 +168,7 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
             if (protocol) void send(true, { files: e.target.checked });
           }}
         />
-        Dateien zum Herunterladen (was im Lauf für die Teilnehmenden freigegeben war)
+        Freigegebene Dateien zum Herunterladen
       </label>
       <div className="protocol-share-expiry small">
         <label className="row">
@@ -141,12 +177,12 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
             checked={expiry !== null}
             disabled={busy}
             onChange={(e) => {
-              const next = e.target.checked ? dateInput(new Date(Date.now() + DEFAULT_EXPIRY_DAYS * 86_400_000)) : null;
+              const next = e.target.checked ? defaultExpiry() : null;
               setExpiry(next);
               if (protocol) void send(true, { until: next });
             }}
           />
-          Link läuft automatisch ab am
+          Link läuft automatisch ab{expiry !== null && ' am'}
         </label>
         {expiry !== null && (
           <input
@@ -166,40 +202,9 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
         )}
         {expiry !== null && <span className="faint">(bis 23:59 Uhr, danach funktioniert der Link nicht mehr)</span>}
       </div>
-      {expired && (
-        <p className="small protocol-share-expired">
-          Der Link ist am {new Date(protocol!.expiresAt!).toLocaleDateString('de-DE', { dateStyle: 'long' })} abgelaufen. Mit einem neuen
-          Datum (oder ohne Ablauf) funktioniert derselbe Link wieder.
-        </p>
-      )}
-      {protocol ? (
-        <div className="protocol-share-link">
-          <input className="input" readOnly value={absolute} aria-label="Link zum Fotoprotokoll" onFocus={(e) => e.target.select()} />
-          <button className="btn btn-small" onClick={copy}>
-            <Copy /> Kopieren
-          </button>
-          <a className="btn btn-small" href={protocol.url} target="_blank" rel="noopener">
-            <ExternalLink /> Ansehen
-          </a>
-          <button
-            className="btn btn-small btn-danger"
-            disabled={busy}
-            onClick={async () => {
-              const ok = await confirm({
-                title: 'Link zurückziehen?',
-                text: 'Wer ihn hat, sieht das Protokoll dann nicht mehr.',
-                confirmLabel: 'Zurückziehen',
-                danger: true,
-              });
-              if (ok) void send(false);
-            }}
-          >
-            <Link2Off /> Zurückziehen
-          </button>
-        </div>
-      ) : (
-        <div className="row">
-          <button className="btn" disabled={busy} onClick={() => void send(true)}>
+      {!protocol && (
+        <div className={inDialog ? 'actions' : 'row'}>
+          <button className={inDialog ? 'btn btn-primary' : 'btn'} disabled={busy} onClick={() => void send(true)}>
             <BusyIcon busy={busy}>
               <Link2 />
             </BusyIcon>{' '}
@@ -210,6 +215,12 @@ export function ProtocolShare({ runId, protocol }: { runId: number; protocol: Pr
       <p className="small muted no-print">
         Mehrere Durchführungen in einem Link teilen: <Link to={`/admin/protokolle?neu=${runId}`}>Sammel-Link anlegen</Link>
       </p>
+      {alsoIn.length > 0 && (
+        <p className="small muted no-print">
+          Schon geteilt über {alsoIn.length === 1 ? 'den Sammel-Link' : 'die Sammel-Links'} {alsoIn.map((c) => `„${c.title}“`).join(', ')}:{' '}
+          <Link to="/admin/protokolle">Verwalten</Link>
+        </p>
+      )}
     </section>
   );
 }

@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Keyboard, LogOut, Settings, Share2 } from 'lucide-react';
+import { CircleHelp, Keyboard, LogOut, Settings, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useNavigate } from 'react-router';
 import { PresenterKeysHelp } from '../../components/PresenterKeysHelp.tsx';
+import { WelcomeGuide } from '../../components/admin/WelcomeGuide.tsx';
 import { BrandMark, FullScreenSpinner, useToast } from '../../components/ui.tsx';
 import { api, errorMessage, isUndeliverable } from '../../lib/api.ts';
 import { keepApp, purgeOffline } from '../../lib/offlineStore.ts';
@@ -56,6 +57,7 @@ export default function AdminLayout() {
   const toast = useToast();
   // Tastenübersicht für Steuerpult und Beamer – zum Nachschlagen vor dem Vortrag (im Steuerpult mit ? oder H)
   const [keys, setKeys] = useState(false);
+  const [guide, setGuide] = useState(false);
   if (loading) return <FullScreenSpinner />;
   if (!loggedIn) return <Navigate to="/login" replace />;
 
@@ -80,6 +82,9 @@ export default function AdminLayout() {
         </Link>
         <span className="grow" />
         {account && <span className="topbar-user">{account.username}</span>}
+        <button className="icon-btn" onClick={() => setGuide(true)} aria-label="Einführung" title="Einführung: TakePart in fünf Schritten">
+          <CircleHelp />
+        </button>
         <button className="icon-btn" onClick={() => setKeys(true)} aria-label="Tasten im Steuerpult" title="Tasten im Steuerpult">
           <Keyboard />
         </button>
@@ -94,6 +99,7 @@ export default function AdminLayout() {
         </button>
       </header>
       {keys && <PresenterKeysHelp onClose={() => setKeys(false)} />}
+      {guide && <WelcomeGuide onClose={() => setGuide(false)} />}
       <Outlet />
     </div>
   );

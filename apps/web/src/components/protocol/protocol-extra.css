@@ -56,6 +56,10 @@
   min-height: 38px;
   font-size: 0.9rem;
 }
+/* Im Dialog: Link in eigener Zeile, darunter alle drei Knöpfe nebeneinander */
+.dialog .protocol-share-link .input {
+  flex-basis: 100%;
+}
 .protocol-share-warning {
   margin: 0;
   padding: 10px 12px;
@@ -174,7 +178,6 @@
 .protocol-slide {
   position: relative;
 }
-
 
 /* Geteilter Link: Dateien der im Lauf freigegebenen Folien (nur am Bildschirm) – wie auf dem Handy */
 .protocol-downloads {

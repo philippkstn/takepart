@@ -49,14 +49,14 @@ export function ShareDialog({ presentationId, onClose }: { presentationId: numbe
     <div ref={dialog} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={onClose}>
       <div className="dialog card card-pad stack" onClick={(e) => e.stopPropagation()}>
         <div className="row-between">
-          <h2 id="share-title">Präsentation teilen</h2>
+          <h2 id="share-title">Zusammenarbeiten</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Schließen">
             <X />
           </button>
         </div>
         <p className="muted small">
-          Mit anderen Konten dieser TakePart-Installation. Wer bearbeiten darf, arbeitet gleichzeitig mit dir im Editor. Änderungen
-          erscheinen sofort, jede Bearbeitung landet in den Versionen.
+          Gib anderen Konten dieser TakePart-Installation Zugriff auf die Präsentation. Wer bearbeiten darf, arbeitet gleichzeitig mit dir
+          im Editor. Änderungen erscheinen sofort, jede Bearbeitung landet in den Versionen.
         </p>
         <form
           className="share-form"
@@ -83,7 +83,7 @@ export function ShareDialog({ presentationId, onClose }: { presentationId: numbe
             ))}
           </select>
           <button className="btn btn-primary" disabled={!username.trim() || save.isPending}>
-            <UserPlus /> Teilen
+            <UserPlus /> Hinzufügen
           </button>
         </form>
         <p className="small faint">{ROLE_HINTS[role]}</p>
