@@ -595,7 +595,7 @@ export function slideHeadline(slide: Pick<Slide, 'type' | 'config'>): string {
 
 /** Folientypen, auf die das Publikum antwortet (alles außer der Textfolie). */
 export function isInteractive(type: SlideType): boolean {
-  return type !== 'content' && type !== 'image' && type !== 'download' && type !== 'join' && type !== 'podium';
+  return type !== 'content' && type !== 'image' && type !== 'download' && type !== 'join' && type !== 'podium' && type !== 'pause';
 }
 
 /** Folientypen mit Unterlagen (Dateien und Links, Freigabe über `RunState.downloads`) */

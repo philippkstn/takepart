@@ -51,7 +51,7 @@ export function newDraft(runIds: number[], title: string): CollectionDraft {
   return {
     title,
     runIds,
-    withoutNames: false,
+    withoutNames: true,
     slides: false,
     files: false,
     expiry: defaultExpiry(),

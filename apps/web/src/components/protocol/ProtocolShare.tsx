@@ -37,7 +37,7 @@ export function ProtocolShare({
   const confirm = useConfirm();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [withoutNames, setWithoutNames] = useState(protocol ? !protocol.names : false);
+  const [withoutNames, setWithoutNames] = useState(protocol ? !protocol.names : true);
   const [withSlides, setWithSlides] = useState(protocol?.slides ?? false);
   const [withFiles, setWithFiles] = useState(protocol?.files ?? false);
   const [expiry, setExpiry] = useState<string | null>(protocol?.expiresAt ? dateInput(new Date(protocol.expiresAt)) : null);

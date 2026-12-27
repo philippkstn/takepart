@@ -20,7 +20,7 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
   const [sizes, setSizes] = useState({ size: slide.config.groupSize ?? 4, count: slide.config.groupCount ?? 4 });
   const n = sizes[mode];
   const setN = (v: number) => setSizes({ ...sizes, [mode]: v });
-  // Zusammensetzung: zufällig, gemischt, je Kategorie getrennt oder eigene Töpfe
+  // Zusammensetzung: zufällig, gemischt, je Kennzeichnung getrennt oder eigene Töpfe
   const [strategy, setStrategy] = useState<'random' | 'mix' | 'same' | 'custom'>(
     tags.length > 0 ? (slide.config.compose ?? 'mix') : 'random',
   );
@@ -117,10 +117,10 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
               aria-label="Zusammensetzung"
               onChange={(e) => setStrategy(e.target.value as typeof strategy)}
             >
-              <option value="mix">Gemischt: Kategorien verteilen ({tags.join(', ')})</option>
-              <option value="same">Nach Kategorie getrennt: jede für sich</option>
-              <option value="custom">Eigene Töpfe: Kategorien gezielt zusammenlegen</option>
-              <option value="random">Zufällig: Kategorien egal</option>
+              <option value="mix">Gemischt: Kennzeichnungen verteilen ({tags.join(', ')})</option>
+              <option value="same">Getrennt: je Kennzeichnung eigene Gruppen</option>
+              <option value="custom">Eigene Töpfe: Kennzeichnungen gezielt zusammenlegen</option>
+              <option value="random">Zufällig: Kennzeichnungen egal</option>
             </select>
             {strategy === 'custom' && (
               <div className="team-pools">
@@ -140,7 +140,7 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
                     </select>
                   </label>
                 ))}
-                <p className="small faint">Gruppen entstehen nur innerhalb eines Topfes, darin werden die Kategorien gemischt.</p>
+                <p className="small faint">Gruppen entstehen nur innerhalb eines Topfes, darin werden die Kennzeichnungen gemischt.</p>
               </div>
             )}
           </div>
