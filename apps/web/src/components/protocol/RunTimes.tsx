@@ -88,11 +88,18 @@ export function RunTimes({ runId, startedAt, endedAt }: { runId: number; started
     >
       <label className="stack-s small">
         Beginn
-        <input className="input" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} required />
+        <input className="input input-small" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} required />
       </label>
       <label className="stack-s small">
         Ende
-        <input className="input" type="datetime-local" value={end} min={start} onChange={(e) => setEnd(e.target.value)} required />
+        <input
+          className="input input-small"
+          type="datetime-local"
+          value={end}
+          min={start}
+          onChange={(e) => setEnd(e.target.value)}
+          required
+        />
       </label>
       <span className="small muted tabular">{valid ? durationLabel(start, end) : 'Ende muss nach dem Beginn liegen'}</span>
       <button className="btn btn-ghost btn-small" type="button" disabled={busy} onClick={() => setEditing(false)}>

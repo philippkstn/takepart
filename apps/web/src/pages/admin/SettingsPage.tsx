@@ -97,11 +97,7 @@ function AccountSettings({ account, hasPasskey }: { account: Account; hasPasskey
             required
           />
         </label>
-        <button
-          className="btn btn-ghost"
-          style={{ alignSelf: 'end' }}
-          disabled={rename.isPending || username.trim().length < 2 || username.trim() === account.username}
-        >
+        <button className="btn btn-ghost" disabled={rename.isPending || username.trim().length < 2 || username.trim() === account.username}>
           <BusyIcon busy={rename.isPending}>
             <Check />
           </BusyIcon>{' '}

@@ -168,7 +168,7 @@ export function TeamsPanel({ view, command, busy }: { view: HostView; command: C
         <span className="label">Person ohne Gerät hinzufügen</span>
         <div className="row">
           <input
-            className="input grow"
+            className="input input-small grow"
             value={guest}
             maxLength={40}
             placeholder="Name"

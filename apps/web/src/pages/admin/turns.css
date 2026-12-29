@@ -99,7 +99,6 @@
 }
 .turns-add .input {
   width: 12em;
-  min-height: 34px;
 }
 
 /* Ablage beim Clustern nach Person (BoardPanel) */

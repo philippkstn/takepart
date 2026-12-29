@@ -308,7 +308,7 @@ export function ParticipantList({
       </div>
       {people.length > (compact ? 20 : 8) && (
         <input
-          className="input"
+          className="input input-small"
           type="search"
           placeholder="Name suchen …"
           value={search}

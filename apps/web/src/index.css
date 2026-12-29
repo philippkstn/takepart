@@ -49,6 +49,9 @@
   --radius-s: 8px;
   --radius: 10px;
   --radius-l: 14px;
+  /* Kompakte Bedienelemente: kleine Knöpfe, Felder, Auswahlen und Umschalter stehen oft in einer Zeile und sind
+     deshalb überall gleich hoch. Touch und Teilnehmer-Seiten setzen nur diesen Wert höher. */
+  --control-small: 34px;
   --font: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -273,7 +276,7 @@ select {
   color: var(--danger-ink);
 }
 .btn-small {
-  min-height: 34px;
+  min-height: var(--control-small);
   padding: 0.3em 0.85em;
   font-size: 0.875rem;
 }
@@ -358,6 +361,20 @@ select {
   background-position: right 0.75em center;
   background-size: 16px;
 }
+/* Kompakt: so hoch wie .btn-small. Der Innenabstand muss mit – sonst wächst das Feld über die Mindesthöhe hinaus */
+.input-small,
+.select-small {
+  min-height: var(--control-small);
+  padding-block: 0.25em;
+  font-size: 0.875rem;
+}
+.input-small {
+  padding-inline: 0.6em;
+}
+.select-small {
+  padding-inline: 0.5em 2em;
+  background-position: right 0.5em center;
+}
 /* Gesperrt (z. B. nur Ansehen): nicht wie bedienbar aussehen */
 .switch:has(input:disabled) {
   opacity: 0.55;
@@ -438,6 +455,7 @@ select {
 
 .segmented {
   display: inline-flex;
+  min-height: var(--control-small);
   padding: 3px;
   border-radius: var(--radius-s);
   background: var(--surface-2);
@@ -447,7 +465,7 @@ select {
 .segmented button {
   border: 0;
   background: transparent;
-  padding: 0.35em 0.9em;
+  padding: 0.15em 0.9em;
   border-radius: 6px;
   font-weight: 600;
   font-size: 0.875rem;
@@ -550,6 +568,11 @@ a.pill:hover {
 /* Feld und Knopf in einer Zeile: Knopf so hoch wie das Feld */
 .row > .input.grow + .btn:last-child {
   align-self: stretch;
+}
+/* Ebenso neben einem beschrifteten Feld: unten bündig, Höhe wie .input */
+.row > .field.grow + .btn:last-child {
+  align-self: flex-end;
+  min-height: 46px;
 }
 .row-between {
   display: flex;

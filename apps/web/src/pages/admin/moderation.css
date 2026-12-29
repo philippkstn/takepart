@@ -68,9 +68,6 @@
   padding: 12px;
   box-shadow: var(--shadow-2);
 }
-.presence-panel .input {
-  min-height: 36px;
-}
 .presence-summary {
   display: flex;
   justify-content: space-between;

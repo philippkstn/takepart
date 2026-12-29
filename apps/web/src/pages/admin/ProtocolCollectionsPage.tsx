@@ -101,7 +101,7 @@ export default function ProtocolCollectionsPage() {
                 </div>
                 <div className="protocol-share-link">
                   <input
-                    className="input"
+                    className="input input-small"
                     readOnly
                     value={`${location.origin}${c.url}`}
                     aria-label={`Link zu „${c.title}“`}

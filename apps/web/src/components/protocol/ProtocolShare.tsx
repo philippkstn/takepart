@@ -96,7 +96,13 @@ export function ProtocolShare({
       )}
       {protocol && (
         <div className="protocol-share-link">
-          <input className="input" readOnly value={absolute} aria-label="Link zum Fotoprotokoll" onFocus={(e) => e.target.select()} />
+          <input
+            className="input input-small"
+            readOnly
+            value={absolute}
+            aria-label="Link zum Fotoprotokoll"
+            onFocus={(e) => e.target.select()}
+          />
           <button className={inDialog ? 'btn btn-small btn-primary' : 'btn btn-small'} onClick={copy} autoFocus={inDialog}>
             <Copy /> Kopieren
           </button>
@@ -186,7 +192,7 @@ export function ProtocolShare({
         </label>
         {expiry !== null && (
           <input
-            className="input"
+            className="input input-small"
             type="date"
             value={expiry}
             min={dateInput(new Date())}

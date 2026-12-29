@@ -1004,8 +1004,8 @@ button.board-group-name:hover {
   width: 40px;
   height: 40px;
 }
-.p-shell .btn-small {
-  min-height: 40px;
+.p-shell {
+  --control-small: 40px;
 }
 .p-shell .segmented button {
   min-height: 36px;

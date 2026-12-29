@@ -200,7 +200,7 @@ export function TurnsPanel({ view, command, busy }: { view: HostView; command: C
         {adding ? (
           <form className="turns-add" onSubmit={add}>
             <input
-              className="input"
+              className="input input-small"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={40}

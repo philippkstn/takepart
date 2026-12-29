@@ -202,7 +202,7 @@ export function CollectionDialog({
             </label>
             {draft.expiry !== null && (
               <input
-                className="input"
+                className="input input-small"
                 type="date"
                 value={draft.expiry}
                 min={dateInput(new Date())}

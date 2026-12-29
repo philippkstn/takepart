@@ -53,8 +53,6 @@
 }
 .protocol-share-link .input {
   flex: 1 1 260px;
-  min-height: 38px;
-  font-size: 0.9rem;
 }
 /* Im Dialog: Link in eigener Zeile, darunter alle drei Knöpfe nebeneinander */
 .dialog .protocol-share-link .input {
@@ -157,8 +155,11 @@
   align-items: flex-end;
   gap: 10px;
 }
-.run-times-form .input {
-  min-height: 36px;
+/* Dauer bzw. Hinweis auf Höhe der Felder daneben */
+.run-times-form > span {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-small);
 }
 .protocol-share-expiry {
   display: flex;
@@ -167,7 +168,6 @@
   gap: 8px;
 }
 .protocol-share-expiry .input {
-  min-height: 34px;
   width: auto;
 }
 .protocol-share-expired {

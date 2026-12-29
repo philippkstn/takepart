@@ -1008,8 +1008,8 @@ body.is-dragging-slide * {
 }
 .minutes-input {
   width: 72px;
-  min-height: 36px;
-  padding: 0.3em 0.5em;
+  min-height: var(--control-small);
+  padding: 0.2em 0.5em;
   text-align: right;
 }
 .slide-thumb {
@@ -1662,12 +1662,6 @@ fieldset.schedule-fields {
 
 /* ───────────── Kartenwand im Steuerpult ───────────── */
 
-.select-small {
-  padding: 0.3em 2em 0.3em 0.5em;
-  background-position: right 0.5em center;
-  font-size: 0.85rem;
-  min-height: 0;
-}
 .board-rights {
   flex-wrap: wrap;
   justify-self: start;
@@ -1961,10 +1955,14 @@ fieldset.schedule-fields {
   text-align: right;
   white-space: nowrap;
 }
+/* Text, Minuten und Symbol-Knöpfe einer Zeile gleich hoch */
+.phase-edit li > .input {
+  min-height: 36px;
+  padding-block: 0.25em;
+}
 .phase-edit li > .input:not(.minutes-input) {
   flex: 1;
   min-width: 0;
-  min-height: 38px;
 }
 /* Sehr schmale Handys: lange Knöpfe („Raum oder Link für Gruppe hinzufügen“) brechen um, statt das Formular zu verbreitern */
 @media (max-width: 380px) {
@@ -2654,6 +2652,10 @@ input.download-edit-name:focus {
 .pres-search .input {
   padding-left: 34px;
 }
+/* Umschalter so hoch wie das Suchfeld daneben */
+.pres-toolbar .segmented {
+  align-self: stretch;
+}
 .pres-item.is-trashed .pres-title {
   color: var(--ink-2);
 }
@@ -2871,11 +2873,15 @@ a.download-open-name:hover {
 
 /* ── Touch: Tippflächen mindestens 32 px hoch (mit Maus bleibt alles kompakt) ── */
 @media (hover: none) {
-  :is(.page, .editor, .control, .dialog) .segmented button {
-    min-height: 34px;
+  :root {
+    --control-small: 36px;
   }
-  :is(.page, .editor, .control, .dialog) .select-small {
-    min-height: 36px;
+  /* Rahmen + 1 px Rand: Tippfläche 32 px, außen so hoch wie die Knöpfe daneben */
+  :is(.page, .editor, .control, .dialog) .segmented {
+    padding: 1px;
+  }
+  :is(.page, .editor, .control, .dialog) .segmented button {
+    min-height: 32px;
   }
   .topbar .brand {
     min-height: 36px;
